@@ -1,0 +1,12 @@
+node_modules/
+data/*.sqlite
+data/*.sqlite-shm
+data/*.sqlite-wal
+.DS_Store
+*.log
+.env
+backups/
+release/
+
+# Local decision reports contain survey details
+data/AI-decision-*.md

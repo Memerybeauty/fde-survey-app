@@ -1,0 +1,523 @@
+import { chromium } from 'playwright-core';
+import { createApp } from '../server/app.js';
+import assert from 'node:assert/strict';
+import { writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+let firstIdea=true;
+const ctx = createApp({ dbPath: ':memory:', insightOptions:{key:'mock',request:async(_,options)=>{
+    const input=JSON.parse(JSON.parse(options.body).messages[1].content);
+    const response=input.candidates?{rows:input.candidates.map(v=>({id:v.id,value:75,feasibility:80,reason:'具备材料'}))}:input.demands?{paragraphs:Array(7).fill('试点核验')}:input.items?{groups:[{members:input.items.map(v=>v.id),title:'共性测试',shared:'核验',difference:'材料',plan:'分批'}]}:
+      input.demand?{boundary:'未知',boundaryReason:'材料不足',reach:null,overhead:null,scores:Array(13).fill(72),evidence:Array(13).fill('测试'),root:input.roots[0],cap:input.capabilities[0],tech:input.technologies[0],
+      confidence:'中',actions:'生成',plan:'人工核验',reason:'测试',cause:'重复劳动',gaps:'待核验'}:{ideas:firstIdea?[{title:'测试培训手册',cap:input.capabilities[0],kind:'全新机会',reason:'重复编辑',input:'材料',output:'手册',plan:'编排',checks:'核验',risk:'待确认',difficulty:'中',reuse:'培训'}]:[]};
+    if(input.activity&&!input.demand)firstIdea=false;
+    return {ok:true,json:async()=>({choices:[{message:{content:JSON.stringify(response)}}]})};
+  }}, draftModel:{
+  key:'mock', request:async (_url,opts)=>{
+    const payload=JSON.parse(JSON.parse(opts.body).messages[1].content);
+    assert.match(payload.描述,/差异清单/);
+    assert.ok(payload.关联活动.名称);
+    const proposal={name:'归档核查助手',problem:'人工比对耗时',input:'归档记录',output:'生成差异清单',acceptance:'由主管复核'};
+    return {ok:true,json:async()=>({choices:[{message:{content:JSON.stringify(proposal)}}]})};
+  }
+}});
+const server = await new Promise((resolve) => {
+  const instance = ctx.app.listen(0, '127.0.0.1', () => resolve(instance));
+});
+const origin = 'http://127.0.0.1:' + server.address().port;
+let browser;
+try {
+  browser = await chromium.launch({
+    executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    headless: true
+  });
+  const page = await browser.newPage({ reducedMotion: 'reduce' });
+  page.setDefaultTimeout(5000);
+  page.on('dialog', (dialog) => dialog.accept());
+  const errors = [];
+  page.on('pageerror', (err) => {
+    console.error(err);
+    errors.push(err.message);
+  });
+  page.on('console', (m) => {
+    if (m.type() === 'error') console.error(m.text());
+  });
+  page.on('response', (r) => {
+    if (r.status() >= 400) errors.push(r.status() + ' ' + r.url());
+  });
+  const by = (k) => page.locator('[data-do="' + k + '"]');
+  const click = async (k) => by(k).first().click();
+  const chip = async (k, v) =>
+    page
+      .locator('[data-field$=".' + k + '"][data-value="' + v + '"]')
+      .first()
+      .click();
+  const type = async (k, v) => page.locator('[data-key="s.' + k + '"]').fill(v);
+  const check = async () => {
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    assert.ok(overflow <= 1, 'horizontal overflow ' + overflow);
+    assert.deepEqual(errors, []);
+  };
+  const snap = async (name) => {
+    if (process.env.SHOTS) await page.screenshot({ path: join(tmpdir(), 'fde-' + name + '.png') });
+  };
+  await page.goto(origin);
+  await page.locator('#startSurveyBtn').waitFor();
+  await page.locator('.pipeline').waitFor();
+  await snap('home');
+  const help = page.locator('[data-action="open-logic"]');
+  assert.equal((await help.innerText()).trim(), '填写说明');
+  await help.click();
+  const guide = page.locator('.modal--logic');
+  await guide.locator('summary').filter({hasText:'04 AI 需求'}).click();
+  await guide.getByText('路径 C · 暂无需求').waitFor();
+  const download = page.waitForEvent('download');
+  await guide.locator('a[download]').click();
+  assert.equal(await (await download).failure(), null);
+  await guide.locator('.modal__foot button').click();
+  const theme = await page.locator('html').getAttribute('data-theme');
+  await page.locator('.theme-btn').click();
+  await page.locator('#startSurveyBtn').click();
+  await page.locator('.s01-grid').waitFor();
+  await help.click();
+  await guide.locator('details[open] summary').filter({hasText:'01 基础信息'}).waitFor();
+  await guide.locator('.modal__foot button').click();
+  assert.equal(await page.locator('.stepper .step').count(), 5);
+  await page.locator('.topbar [data-action="go-records"]').click();
+  await page.locator('.records-card').waitFor();
+  await page.locator('.brand').click();
+  await page.locator('.pipeline').waitFor();
+  const templates = (await (await fetch(origin + '/api/quick/settings')).json()).templates;
+  assert.notEqual(await page.locator('html').getAttribute('data-theme'), theme);
+  await page.locator('.theme-btn').click();
+  assert.equal(await page.locator('html').getAttribute('data-theme'), theme);
+  for (let i = 0; i < 6; i++) {
+    await page.setViewportSize(i % 2 ? { width: 390, height: 844 } : { width: 1366, height: 860 });
+    await check();
+    await page.locator('#startSurveyBtn').click();
+    await page.locator('.s01-grid').waitFor();
+    assert.equal(await page.locator('.step.is-done').count(), 0);
+    await page.locator('[data-bind="profile.employeeNo"]').fill('00' + i);
+    const dept = page.locator('[data-bind="profile.department"]');
+    assert.equal(await page.locator('[data-bind="profile.summary"]').count(),0);
+    assert.equal(await page.locator('[data-key="s.section"]').count(),0);
+    await dept.click();
+    assert.equal(await page.locator('#deptOptions button').filter({hasText:'顾问运维室'}).count(), 0);
+    await page.locator('[data-dept="系统运维部"]').click();
+    assert.equal(await dept.inputValue(), '系统运维部');
+    await page.locator('[data-bind="profile.name"]').fill('试填' + i);
+    await page.locator('[data-bind="profile.role"]').click();
+    assert.equal(await page.locator('[data-role-id="content"]:visible').count(),0);
+    await page.locator('#roleOptions').getByText(templates[i].label, {exact:true}).first().click();
+    await chip('usage', '从未使用');
+    await check();
+    if (i === 1) await snap('mobile');
+    await page.locator('[data-from="s01"]').click();
+    await page.locator('[data-step="s02"].is-active').waitFor();
+    assert.equal(await page.locator('.duty-fields .chips').count(),0);
+    assert.equal(await by('owners').count(),0);
+    assert.equal(await by('scope').count(),0);
+    if (i===0) {
+      await page.locator('[data-bind="profile.summary"]').fill('每周输出访谈纪要');
+      await page.locator('[data-action="suggest-duties"]').click();
+      await page.locator('#dutyPreview').getByText(/访谈纪要/).first().waitFor();
+    }
+
+    await check();
+    await page.locator('[data-from="s02"]').click();
+    await page
+      .locator('[data-step="s03"].is-active')
+      .waitFor()
+      .catch(async (err) => {
+        console.log(await page.locator('#toastHost').innerText());
+        throw err;
+      });
+    await check();
+    if (i === 0) {
+      assert.equal(await page.locator('[data-filter="quality"],[data-filter="candidates"]').count(),0);
+      assert.doesNotMatch(await page.locator('#actGrid').innerText(),/未进入候选|进入候选/);
+      assert.equal(await page.locator('.act-card__tags .badge').filter({hasText:/[有无] SOP/}).count(),await page.locator('.act-card').count());
+      assert.match(await page.locator('#actGrid').innerText(),/业务说明[\s\S]+交付物[\s\S]+预计节省工时/);
+      assert.ok(await page.locator('.act-card').count()>0);
+      await page.locator('[data-filter="all"]').click();
+      await page.locator('[data-action="add-activity"]').first().click();
+      await page.locator('[data-act-field="name"]').fill('仅用于验证删除的临时活动');
+      await page.locator('[data-act-field="deliverable"]').fill('验证记录');
+      await page.locator('.modal__foot-actions [data-action="close-modal"]').first().click();
+      const last=page.locator('.act-card').filter({hasText:'仅用于验证删除的临时活动'});
+      const deletedId=await last.getAttribute('data-id');
+      await last.locator('[data-action="delete-activity"]').click();
+      await page.locator('[data-dialog-ok]').click();
+      await page.locator('.act-card[data-id="'+deletedId+'"]').waitFor({state:'detached'});
+      await click('pause');
+      await page.locator('[data-action="open-survey"]:visible').first().click();
+      await by('focus:0').waitFor();
+      assert.equal(await page.locator('.act-card[data-id="'+deletedId+'"]').count(),0);
+      await page.locator('.act-card').first().click();
+      assert.ok(await page.locator('.duty-group').count()>1);
+      assert.equal(await page.locator('.modal__main select').first().getAttribute('data-key'),'s.activities.0.duty');
+      assert.equal(await page.locator('[data-act-field="freqDesc"]').count(),0);
+      await page.locator('[data-impact-host] button').nth(1).click();
+      assert.equal(await page.locator('[data-impact-host] .is-on').textContent(),'团队工作效率');
+      await page.locator('[data-act-field="participantDepartment"]').fill('运营部');
+      await page.locator('[data-act-field="minutes"]').fill('37');
+      await page.locator('.modal__foot-actions [data-action="close-modal"]').first().click();
+      await page.locator('.act-card').first().click();
+      assert.equal(await page.locator('[data-act-field="minutes"]').inputValue(),'37');
+      assert.equal(await page.locator('[data-impact-host] .is-on').count(),1);
+      await page.locator('.modal__foot-actions [data-action="close-modal"]').first().click();
+    }
+    assert.equal(await page.locator('.workTable').count(),0);
+    if (i === 4) await snap('work');
+    assert.equal(await page.locator('[data-field$=".response"]').count(),0);
+    if (i !== 1) {
+      for (let j = 0; j < (i === 4 ? 5 : 1); j++) {
+        await click('focus:' + j);
+        assert.equal(await page.locator('#matrixStats .stat--green b').textContent(),String(j+1));
+        assert.equal(await page.locator('.act-card [data-field$=".pains"]').count(),0);
+      }
+    }
+    await page.locator('[data-from="s03"]').click();
+    await page
+      .locator('[data-step="s04"].is-active')
+      .waitFor()
+      .catch(async (err) => {
+        console.log(await page.locator('#toastHost').innerText());
+        throw err;
+      });
+    await check();
+    if (i === 1) await page.locator('[data-key="s.skip"]').selectOption({ index: 1 });
+    if (i === 0) {
+      await page.locator('[data-action="add-req"]').first().click();
+      await page.locator('#dialogHost input').fill('   ');
+      if (await page.locator('[data-dialog-ok]').isEnabled()) throw Error('允许空需求');
+      await page.locator('[data-dialog-close]').first().click();
+      if (await page.locator('[data-req-card]').count()) throw Error('取消后创建了需求');
+      await page.locator('[data-action="add-req"]').first().click();
+      await page.locator('#dialogHost input').fill('临时需求');
+      await page.locator('[data-dialog-ok]').click();
+      await page.locator('[data-bind="req.problem"]').fill('验证连续编辑');
+      await page.locator('[data-action="delete-req"]').click();
+      await page.locator('[data-dialog-ok]').click();
+      await page.locator('[data-req-card]').waitFor({state:'detached'});
+      const newTab = page.waitForEvent('popup');
+      await page.locator('a.case-card').first().click();
+      const detail = await newTab;
+      await detail.locator('#detail h1').waitFor({timeout:5000});
+      assert.match(await detail.locator('#detail a').getAttribute('href'), /^https:/);
+      await detail.close();
+    }
+    assert.equal(await page.locator('[data-field$=".response"]').count(),0);
+    if (i !== 1) {
+      for (let j = 0; j < (i === 4 ? 5 : 1); j++) {
+        if (j) await click('nextScene:' + j);
+        await chip(j + '.pains', '重复劳动');
+        await chip(j + '.level', '明显');
+
+        if (i === 0) {
+          await page.getByRole('button',{name:'编辑活动详情'}).click();
+          assert.equal(await page.locator('[data-act-field="participantDepartment"]').inputValue(),'运营部');
+          await page.locator('.modal__foot-actions [data-action="close-modal"]').first().click();
+          await chip('production','是');
+          await page.locator('[data-key$=".productionSystem"]').fill('测试系统');
+          await page.locator('[data-key$=".productionApi"]').fill('更新状态');
+          await click('reuse');
+          assert.ok(await page.locator('[data-field$=".inputs"][aria-pressed="true"]').count());
+          assert.equal(await page.locator('[data-field$=".risk"][aria-pressed="true"]').count(), 0);
+        }
+        for (const [k, v] of Object.entries({
+          inputs: '业务表单',
+          steps: '资料整理',
+          actions: '提取信息',
+          outputs: '需求清单',
+          access: '直接获取',
+          rule: '明确',
+          risk: '不涉及',
+          production: '否',
+          goal: '减少错误',
+          benefit: '10%～30%'
+        }))
+          if (i !== 0 || !['inputs','steps','outputs'].includes(k)) await chip(k, v);
+      }
+    }
+    await page.locator('[data-from="s04"]').click();
+    await page.locator('[data-step="s05"].is-active').waitFor();
+    assert.equal(await by('sign').count(),0);
+    assert.deepEqual(await page.locator('.cand-table th').allTextContents(),['业务活动','业务描述','交付物','改善意愿','团队年工时上界','详情']);
+    if (i === 4) assert.equal(await page.locator('.cand-table tbody tr').filter({hasText:'希望改善'}).count(), 5);
+    assert.equal(await page.locator('.cand-table tbody tr').count(), templates[i].activities.length);
+    assert.doesNotMatch(await page.locator('body').innerText(), /P[012] ≥|快照冻结|工作量与数据核对/);
+    await page.locator('#submitBtn').click();
+    await page.locator('.submit-banner').waitFor();
+    if (i===1) {
+      const earlier = page.url().replace('/s05','/s02');
+      await page.goto(earlier);
+      await page.waitForURL(/s05$/);
+      assert.equal(await page.locator('#positioningInput, #submitBtn').count(),0);
+      await page.locator('.cand-table [data-action="open-activity"]').first().click();
+      assert.equal(await page.locator('.modal [data-act-field]:enabled').count(),0);
+      await page.locator('.modal__foot [data-action="close-modal"]').click();
+    }
+    await check();
+    await page.locator('.brand').click();
+    await page.locator('.pipeline').waitFor();
+    console.log('完成模板', i + 1);
+  }
+  await page.locator('a[href="/analysis.html#analysis"]').click();
+  await page.locator('.pool-dot').first().waitFor({timeout:15000});
+  await click('sort:1');
+  await click('sort:0');
+  await click('panel:2');
+  assert.equal(await page.locator('#advanced,#flow,#heat,#bubble').count(),0);
+  const graph=page.locator('#causeMap');
+  for(const kind of ['role','activity','pain','demand']){
+    await graph.locator('[data-node="'+kind+'"]:not(.dim)').first().click();
+  }
+  assert.equal(await graph.locator('path.lit').count(),7);
+  assert.ok((await graph.locator("svg").boundingBox()).width>0);
+  await graph.locator('[data-node=plan]:not(.dim)').first().waitFor();
+  await graph.locator('.kg-evidence').waitFor();
+  const scale=await graph.locator('output').innerText();
+  await graph.locator('[data-tool=plus]').click();
+  assert.notEqual(await graph.locator('output').innerText(),scale);
+  await graph.locator('[data-tool=full]').click();
+  await graph.locator('[data-tool=full]',{hasText:'退出全屏'}).waitFor();
+  await graph.locator('[data-tool=full]').click();
+  await graph.locator('[data-tool=reset]').click();
+  for(const axis of [0,1,2,3]){
+    await click('axis:'+axis);
+    await click('metric:'+axis);
+    const row=page.locator('.compare-row').first();
+    await row.locator(':scope > summary').click();
+    await row.locator('.op-tile details').first().waitFor();
+    assert.equal(await page.locator('.compare-row .op-tile details').count(),await page.locator('#related details').count());
+  }
+  await check();
+  await click('panel:3');
+  await click('mine');
+  await page.locator('#status0').waitFor({timeout:15000});
+  const reportFile=page.waitForEvent('download');
+  await click('exportSummary');
+  assert.equal(await (await reportFile).failure(),null);
+  await page.locator('#note0').fill('保留意见');
+  await page.reload();
+  await click('panel:3');
+  assert.equal(await page.locator('#note0').inputValue(),'保留意见');
+  await click('decision:1');
+  await click('decision:0');
+  assert.equal(await page.locator('#note0').inputValue(),'保留意见');
+  await page.locator('#status0').selectOption({label:'暂缓'});
+  await click('decide:0');
+  await page.getByText('暂缓 · 全新机会',{exact:false}).first().waitFor();
+  const exported=page.waitForEvent('download');
+  await page.getByText('全部分析 · 8 张表').click();
+  assert.equal(await (await exported).failure(),null);
+  await click('panel:1');
+  assert.equal(await page.locator('.pool-zone').count(),4);
+  const tracked=page.locator('details[data-keep^="demand"]').first();
+  await tracked.locator(':scope > summary').click();
+  await tracked.locator('details[data-entry] > summary').click();
+  await tracked.locator('input[type="number"]').fill('0');
+  await tracked.locator('[data-do^="pilot:"]').click();
+  await page.getByText('实际 0 h/年',{exact:false}).first().waitFor();
+  const size=await page.locator('.pool-item').count();
+  assert.ok(size>0);
+  await page.locator('.pool-zone').first().click();
+  assert.equal(await page.locator('.pool-item').count(),Number(await page.locator('.pool-zone strong').first().textContent()));
+  await page.locator('[data-pool="4"]').click();
+  await page.locator('[data-pool="all"]').click();
+  assert.equal(await page.locator('.pool-item').count(),size);
+  assert.equal(await page.locator('.pool-dot,.empty-dot').count(),size);
+  await page.locator('.pool-dot,.empty-dot').first().click();
+  assert.equal(await page.locator('.pool-item[open]').count(),1);
+  assert.equal(await page.locator('.report-source table:visible').count(),0);
+  await page.locator('.report-source summary').click();
+  await click('tab:AI需求池');
+  await page.getByText('需求状态分布').waitFor();
+  await click('tab:AI机会评估');
+  await check();
+  await click('review:1');
+  await page.locator('#score0').selectOption({ index: 3 });
+  await click('reviewSave:1');
+  await by('reviewSave:1').waitFor({ state: 'hidden' });
+  await page.setViewportSize({ width: 1366, height: 860 });
+  await snap('analysis');
+  const tabs = await (await fetch(origin + '/api/quick/report')).json();
+  assert.equal(tabs.人员画像.length, 7);
+  assert.equal(tabs.业务活动明细.length, 55);
+  assert.equal(tabs.AI机会评估.length, 10);
+  assert.equal(tabs.AI机会评估[1][11], 1);
+  const file = join(tmpdir(), 'fde-quick-test.xlsx');
+  await writeFile(
+    file,
+    Buffer.from(await (await fetch(origin + '/api/quick/report?format=xlsx')).arrayBuffer())
+  );
+  console.log('Excel', file);
+  await click('settings');
+  await page.locator('[data-dict="categories"]').fill('运营、审核');
+  assert.equal(await page.getByText('通用岗位名称').count(),0);
+  await page.locator('#departmentTree summary').filter({hasText:'信息部'}).click();
+  await page.locator('[data-department="信息部"][data-link-role="content"]').uncheck();
+  await page.locator('[data-forms]').fill('接口读取、文件导出、需申请、不可得');
+  await check();
+  await click('config');
+  await page.getByText('已保存，新调研将使用更新后的配置').waitFor();
+  const meta=await (await fetch(origin+'/api/meta')).json();
+  assert.deepEqual(meta.categories,['运营','审核']);
+  assert.deepEqual(meta.roleDepartments.content,['市场部']);
+  assert.equal(meta.dataForms[0].label,'接口读取');
+  await click('addRole');
+  const templateInput = key => page.locator('[data-key="c.templates.6.' + key + '"]');
+  await templateInput('label').fill('案例研究员');
+  await templateInput('positioning').fill('收集案例');
+  await templateInput('duties.0.name').fill('调研');
+  await click('addDuty');
+  assert.equal(await page.locator('.duty-row').count(), 2);
+  await click('removeDuty:1');
+  assert.equal(await page.locator('.duty-row').count(), 1);
+  await templateInput('duties.0.desc').fill('访谈与归纳');
+  await templateInput('duties.0.deliverable').fill('分析报告');
+  await page.locator('[data-keep="d6-0"] summary').click();
+  await click('addWork:0');
+  const workField = k => page.locator('[data-act-field="' + k + '"]');
+  await workField('name').fill('收集信息');
+  await workField('hasSop').selectOption('1');
+  await workField('sopName').fill('调研规范');
+  await workField('monthlyCount').fill('12');
+  await workField('minutes').fill('30');
+  await workField('people').fill('2');
+  await workField('dataUsed').fill('访谈记录');
+  await workField('deliverable').fill('分析报告');
+  await page.locator('[data-action="accept-work"]').click();
+  await click('editWork:0');
+  assert.equal(await workField('sopName').inputValue(), '调研规范');
+  await page.locator('.modal__foot [data-action="close-modal"]').click();
+  const savedRole = page.waitForResponse(r => r.url().endsWith('/settings') && r.request().method() === 'PUT');
+  await click('config');
+  assert.equal((await savedRole).status(), 200);
+  await page.getByRole('button', {name:'案例研究员'}).waitFor();
+  const created = await (await fetch(origin + '/api/quick/settings')).json();
+  const custom = created.templates.at(-1);
+  const post = async (path, body) => (await fetch(origin + '/api/surveys' + path, {
+    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)
+  })).json();
+  const record = await post('', {integrated:true, role:custom.label});
+  const applied = await post('/' + record.id + '/apply-preset', {roleId:custom.id});
+  assert.equal(applied.activities[0].sopName, '调研规范');
+  assert.equal(applied.activities[0].people, 2);
+  assert.equal(applied.form.activities[0].materials, '访谈记录');
+  assert.equal(applied.form.activities[0].included, true);
+  await click('library');
+  await page.locator('#case-solution').fill('结构化资料提取');
+  await page.locator('#caseTitle').fill('内部案例测试');
+  await page.locator('[data-do^="saveCase:"]').click();
+  await page.getByText('案例已保存').waitFor();
+  await page.reload();
+  await page.locator('#caseSearch').fill('结构化资料提取');
+  assert.equal(await page.locator('#case-solution').inputValue(), '结构化资料提取');
+  assert.equal(await page.locator('#caseTitle').inputValue(), '内部案例测试');
+  await page.locator('a[href="/#/records"]').click();
+  await page.locator('.records-card').waitFor();
+  await check();
+  await page.goto(origin + '/classic.html#/records');
+  await page.locator('.records-card').waitFor();
+  await check();
+  await page.goto(origin);
+  await page.locator('#startSurveyBtn').click();
+  await page.locator('[data-bind="profile.employeeNo"]').fill('T010');
+  await page.locator('[data-bind="profile.name"]').fill('无模板测试');
+  await page.locator('[data-bind="profile.role"]').fill('业务归档专员');
+  await chip('usage','每周');
+  await page.locator('[data-from="s01"]').click();
+  await page.locator('[data-bind="profile.summary"]').fill('每周输出归档清单，每月核对文件归档完整性');
+  await page.locator('[data-action="suggest-duties"]').click();
+  await page.locator('[data-action="apply-duties"]').click();
+  await page.locator('.duty-row').nth(1).waitFor();
+  for (const selector of ['.duty-desc','.duty-deliver']) {
+    const area=page.locator(selector).first();
+    const old=await area.inputValue();
+    await area.fill('测试内容'.repeat(80));
+    assert.ok(await area.evaluate(t=>t.scrollHeight<=t.clientHeight+1));
+    await area.fill(old);
+  }
+  await page.locator('[data-from="s02"]').click();
+  await page.locator('[data-action="toggle-activity"]').last().click();
+  await page.locator('.act-card:not(.is-in)').waitFor();
+  await page.locator('[data-from="s03"]').click();
+  await page.locator("#draftActivitySelect").selectOption({index:0});
+  assert.ok(await page.locator("#draftActivitySelect").inputValue());
+  await page.locator('#draftText').fill('人工归档耗时，希望 AI 根据归档记录，自动生成差异清单，由主管复核。');
+  await page.locator('[data-action="generate-draft"]').click();
+  assert.equal(await page.locator('[data-bind="req.name"]').inputValue(),'归档核查助手');
+  assert.equal(await page.locator('[data-bind="req.problem"]').inputValue(),'人工比对耗时');
+  assert.equal(await page.locator('[data-bind="req.acceptance"]').inputValue(),'由主管复核');
+  assert.equal(await page.locator('[data-bind="req.input"]').inputValue(),'归档记录');
+  assert.equal(await page.locator('[data-bind="req.output"]').inputValue(),'生成差异清单');
+  assert.equal(await page.locator('[data-action="req-phrase"]').count(),0);
+  const acceptance=page.locator('[data-bind="req.acceptance"]');
+  await acceptance.fill('主管复核并抽查原始记录。'.repeat(60));
+  assert.ok(await acceptance.evaluate(t=>t.scrollHeight<=t.clientHeight+1));
+  assert.match(await page.locator('[data-bind="req.acceptance"]').inputValue(),/主管复核/);
+  await page.locator('[data-from="s04"]').click();
+  await page.locator('.cand-table').waitFor();
+  assert.equal(await page.locator('.cand-table tbody tr').count(),1);
+  assert.doesNotMatch(await page.locator('.cand-table').innerText(),/未纳入|核对文件/);
+  await page.locator('#submitBtn').click();
+  await page.locator('.submit-banner').waitFor();
+  await check();
+  const submittedUrl = page.url();
+  await page.locator('[data-action="reopen-survey"]').click();
+  await page.locator('.dialog__foot [data-dialog-close]').click();
+  await page.locator('.submit-banner').waitFor();
+  await page.locator('.step-bar [data-action="go-records"]').click();
+  const surveyId = submittedUrl.split('/').at(-2);
+  await page.locator('[data-action="reopen-survey"][data-id="' + surveyId + '"]:visible').click();
+  await page.locator('[data-dialog-ok]').click();
+  await page.locator('[data-bind="profile.name"]').fill('二次修订');
+  await page.locator('.step[data-step="s05"]').click();
+  await page.getByRole('button',{name:'重新提交'}).click();
+  await page.locator('.submit-banner').waitFor();
+  assert.equal(page.url(),submittedUrl);
+  assert.match(await page.locator('.summary-card').innerText(),/二次修订/);
+  await check();
+  await page.goto(origin);
+  const beforeTrial=ctx.db.prepare('SELECT count(*) n FROM surveys').get().n;
+  await page.locator('#loadSampleBtn').click();
+  assert.equal(await page.locator('[data-bind="profile.name"]').inputValue(),'示例顾问');
+  await page.locator('.step[data-step="s05"]').click();
+  await page.locator('.cand-table').waitFor();
+  assert.equal(await page.locator('.cand-table tbody tr').count(),10);
+  assert.match(await page.locator('.summary-card').innerText(),/顾问运维室副主任/);
+  await check();
+  assert.equal(await page.locator('#submitBtn').count(),0);
+  await page.getByText('结束体验',{exact:true}).click();
+  await page.locator('#loadSampleBtn').waitFor();
+  assert.equal(ctx.db.prepare('SELECT count(*) n FROM surveys').get().n,beforeTrial);
+  await page.locator('#loadSampleBtn').click();
+  const trialName=page.locator('[data-bind="profile.name"]');
+  await trialName.waitFor();
+  const demoId=page.url().split('/').at(-2);
+  assert.match(demoId,/^demo_/);
+  await page.request.delete(origin+'/api/surveys/'+demoId);
+  await trialName.fill('过期后试填');
+  await page.getByText('退出体验',{exact:true}).click();
+  await page.locator('#loadSampleBtn').waitFor();
+  assert.equal(ctx.db.prepare('SELECT count(*) n FROM surveys').get().n,beforeTrial);
+  console.log('顾问运维室副主任示例载入、汇总及退出隔离检查通过');
+  console.log('原五阶段、六岗、统一记录、看板、评估、设置及旧地址检查通过');
+} finally {
+  await Promise.race([
+    browser?.close().catch(() => {}),
+    new Promise(resolve => setTimeout(resolve, 3000))
+  ]);
+  await Promise.race([
+    new Promise(resolve => {
+      server.close(resolve);
+      server.closeAllConnections?.();
+    }),
+    new Promise(resolve => setTimeout(resolve, 3000))
+  ]);
+  ctx.close();
+}
+process.exit(0);

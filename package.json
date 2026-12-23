@@ -1,0 +1,30 @@
+{
+  "name": "fde-survey-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "九典 AI 业务调研（FDE 版）— 前后端完整项目：岗位调研 5 阶段填写、工时初筛、本地案例匹配、汇总提交与导出",
+  "type": "module",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "test": "node --test tests/*.test.js",
+    "test:all": "npm test && npm run test:browser",
+    "build:roles": "node scripts/build-roles.mjs",
+    "init:data": "node scripts/init-data.mjs",
+    "backup:db": "node scripts/backup-db.mjs",
+    "reset:db": "node scripts/reset-db.mjs",
+    "test:browser": "node scripts/try-quick.mjs",
+    "release:pack": "node scripts/package-release.mjs"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "fflate": "0.8.3"
+  },
+  "devDependencies": {
+    "playwright-core": "1.60.0"
+  }
+}
