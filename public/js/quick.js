@@ -140,10 +140,10 @@ function analysis() {
     title(
       'AI 应用机会分析中心',
       '默认分析已提交调研。打开页面后，DeepSeek 自动评估筛选内新增或有变化的需求。',
-      download('xlsx', '导出 12 张表') + download('json', 'JSON')
+      download('xlsx', '导出 13 张表') + download('json', 'JSON')
     ) +
     filterBar() + centre(info,report,state,stats,scope) +
-    '<details class="card pad report-source" data-keep="source"><summary>查看原始报表与指标口径</summary>' +
+    '<details class="card pad report-source" data-keep="source"><summary>查看汇总分析与原始报表口径</summary>' +
     stats(summary.slice(1, 6).map(([k, v]) => [k, v])) +
     (summary.length > 6
       ? '<p>已提交用时中位数 ' + summary[6][1] + ' 分钟 · 超过 20 分钟 ' + summary[7][1] + ' 份</p>'

@@ -1,6 +1,6 @@
 import {esc} from './ui.js';
 
-const colors=['#148979','#477ce8','#b27820','#8373cb','#8292ab'];
+const colors=['#148979','#477ce8','#b27820','#8373cb','#8292ab','#b85c78'];
 const zones=['优先实施 · 双高','重点攻关 · 高价值','快速提效 · 高可行','暂缓实施 · 双低','待评分'];
 const key=row=>JSON.stringify(row.slice(0,2));
 
@@ -112,6 +112,7 @@ export function detailChart(tab,rows,report) {
     业务活动明细:['已纳入活动 · 业务类别',data.filter(r=>r[4]==='是'),19],
     业务痛点:['痛点影响程度',data,4],
     AI需求池:['需求状态分布',data,2],
+    在用AI场景:['在用 AI 场景 · 使用状态',data,4],
     AI机会评估:['专业评估建议',data,10],
     数据准备清单:['资料获取方式',data,4],
     待补充事项:['待补充事项 · 按岗位',data,1]
@@ -158,8 +159,8 @@ function painMap(rows) {
 function stages(report) {
   const rows=report.指标口径.slice(1).filter(r=>r[0].endsWith('平均秒数'));
   const total=rows.reduce((s,r)=>s+r[1],0);
-  if(!total) return panel('五阶段平均用时','');
-  return panel('五阶段平均用时',`<div class="stage-track">${rows.map((r,i)=>`<i style="width:${100*r[1]/total}%;background:${colors[i]}"></i>`).join('')}</div>
+  if(!total) return panel('六阶段平均用时','');
+  return panel('六阶段平均用时',`<div class="stage-track">${rows.map((r,i)=>`<i style="width:${100*r[1]/total}%;background:${colors[i%colors.length]}"></i>`).join('')}</div>
     ${rows.map(([label,n],i)=>`<div class="ring-legend"><i style="background:${colors[i]}"></i>${esc(label.replace('平均秒数',''))}<b>${Math.floor(n/60)} 分 ${n%60} 秒</b></div>`).join('')}`);
 }
 function flow(rows) {
@@ -167,6 +168,102 @@ function flow(rows) {
   const totals=[rows.filter(r=>r[4]==='是').length,rows.filter(r=>r[20]==='是').length];
   return {steps,totals};
 }
+
+export function adoptedSummary(report = {}) {
+  const rows = (report.在用AI场景 || []).slice(1);
+  const answers = new Map();
+  for (const row of rows) {
+    if (row[0] && !answers.has(row[0])) answers.set(row[0], row[1] || '');
+  }
+  const values = [...answers.values()];
+  const withUseCount = values.filter((value) => value === '有').length;
+  const noUseCount = values.filter((value) => value === '无').length;
+  const unknownCount = values.filter((value) => !['有', '无'].includes(value)).length;
+  const confirmedCount = withUseCount + noUseCount;
+  const scenarios = rows.filter((row) => row[1] === '有' && Number(row[2]) > 0);
+  const scenarioSurveys = new Set(scenarios.map((row) => row[0]).filter(Boolean)).size;
+  return {
+    rows,
+    scenarios,
+    withUseCount,
+    noUseCount,
+    unknownCount,
+    confirmedCount,
+    scenarioSurveys,
+    adoptionRate: confirmedCount ? Math.round(withUseCount * 100 / confirmedCount) : null,
+    agentCount: scenarios.filter((row) => row[14] === '是').length,
+    hardwareCount: scenarios.filter((row) => row[16] === '是').length,
+    embeddedCount: scenarios.filter((row) => row[18] === '是').length
+  };
+}
+
+const percent = (part, total) => total ? Math.round(part * 100 / total) + '%' : '—';
+const splitList = (value) => String(value || '').split(/[、,，;；/\n]+/).map((v) => v.trim()).filter(Boolean);
+
+export function adoptedAnalysis(report = {}) {
+  const summary = adoptedSummary(report);
+  const { scenarios, confirmedCount, withUseCount, noUseCount, unknownCount, adoptionRate } = summary;
+  if (!summary.rows.length || (!confirmedCount && !scenarios.length)) {
+    return '<p class="adopted-empty">当前筛选范围内尚无已确认的在用 AI 场景数据。历史调研可能未包含第五阶段，或尚未提交。</p>';
+  }
+  const profiles = new Map((report.人员画像 || []).slice(1).map((row) => [
+    row[0], { department: row[2] || '', role: row[4] || '', name: row[6] || '' }
+  ]));
+  const roles = scenarios.map((row) => profiles.get(row[0])?.role).filter(Boolean);
+  const departments = scenarios.map((row) => profiles.get(row[0])?.department).filter(Boolean);
+  const productForms = scenarios.flatMap((row) => Array.isArray(row[12]) ? row[12] : splitList(row[12]));
+  const integrationModes = scenarios.filter((row) => row[18] === '是').map((row) => row[20]);
+  const embeddedSystems = scenarios.filter((row) => row[18] === '是').flatMap((row) => splitList(row[19]));
+  const kpis = `<div class="stats adopted-kpis">
+    <div><small>已记录在用 AI 场景</small><strong>${scenarios.length}<small> 项</small></strong><p>覆盖 ${summary.scenarioSurveys} 份调研 · ${new Set(roles).size} 个岗位</p></div>
+    <div><small>已有在用场景占比</small><strong>${adoptionRate == null ? '—' : adoptionRate + '%'}</strong><p>已确认 ${confirmedCount} 份：有 ${withUseCount} · 暂无 ${noUseCount}${unknownCount ? ' · 未采集 ' + unknownCount : ''}</p></div>
+    <div><small>智能体场景</small><strong>${summary.agentCount}<small> 项</small></strong><p>占已记录场景 ${percent(summary.agentCount, scenarios.length)}</p></div>
+    <div><small>嵌入业务系统</small><strong>${summary.embeddedCount}<small> 项</small></strong><p>软硬件结合 ${summary.hardwareCount} 项 · 占场景 ${percent(summary.embeddedCount, scenarios.length)}</p></div>
+  </div>`;
+  if (!scenarios.length) {
+    return kpis + '<p class="adopted-empty">当前筛选范围已确认暂无在用 AI 场景，因此没有场景结构分布。</p>';
+  }
+  const details = scenarios.map((row) => {
+    const profile = profiles.get(row[0]) || {};
+    const products = Array.isArray(row[12]) ? row[12].join('、') : String(row[12] || '—');
+    return `<tr>
+      <td>${esc([profile.department, profile.role].filter(Boolean).join(' · ') || row[0])}</td>
+      <td><b>${esc(row[3] || '未命名场景')}</b></td>
+      <td>${esc(row[4] || '—')}</td>
+      <td>${esc(row[9] || '—')}</td>
+      <td>${esc(products || '—')}</td>
+      <td>${esc(row[14] || '—')}${row[15] ? ' · ' + esc(row[15]) : ''}</td>
+      <td>${esc(row[16] || '—')}</td>
+      <td>${esc(row[18] || '—')}${row[19] ? ' · ' + esc(row[19]) : ''}</td>
+      <td>${esc(row[21] || '—')}</td>
+    </tr>`;
+  }).join('');
+  return kpis + `
+    <div class="charts">
+      ${ring('使用状态', scenarios.map((row) => row[4]))}
+      ${ring('SOP 覆盖情况', scenarios.map((row) => row[9]))}
+      ${bars('产品形态 · 可多选', productForms)}
+    </div>
+    <div class="charts">
+      ${ring('是否智能体', scenarios.map((row) => row[14]))}
+      ${ring('是否软硬件结合', scenarios.map((row) => row[16]))}
+      ${ring('是否嵌入业务系统', scenarios.map((row) => row[18]))}
+    </div>
+    <div class="charts">
+      ${bars('场景分布 · 按岗位', roles)}
+      ${bars('系统集成方式', integrationModes)}
+      ${bars('嵌入的业务系统', embeddedSystems)}
+    </div>
+    <details class="card pad adopted-scenarios" data-keep="adopted-scenarios">
+      <summary>查看在用 AI 场景明细 · ${scenarios.length} 项</summary>
+      <div class="scroll"><table>
+        <thead><tr><th>部门 / 岗位</th><th>场景</th><th>使用状态</th><th>SOP</th><th>产品形态</th><th>智能体</th><th>软硬件结合</th><th>系统嵌入</th><th>工具 / 模型</th></tr></thead>
+        <tbody>${details}</tbody>
+      </table></div>
+      <small>以上按当前已应用筛选条件统计。产品形态可多选，占比按选择次数计算；同一调研可记录多个场景。</small>
+    </details>`;
+}
+
 export function dashboard(report) {
   const rows=name=>report[name].slice(1);
   const profiles=rows('人员画像'), opportunities=rows('AI机会评估'), readiness=rows('数据准备清单');
@@ -183,6 +280,8 @@ export function dashboard(report) {
     ${bars('改善方向',rows('AI需求池').flatMap(r=>r[8]||[]).filter(Boolean))}
     </div><div class="board-pair">${painMap(rows('业务痛点'))}
     ${bars('共性需求 · 覆盖人数',rows('共性需求').map(r=>[r[0],r[3]]),'人',true)}</div>
+    <h3 class="board-title">已有 AI 场景分析</h3>
+    <section id="adoptedAnalysis">${adoptedAnalysis(report)}</section>
     <h3 class="board-title">岗位投入与工作负荷</h3>
     <div class="board-pair">${detailChart('工作量分析',report.工作量分析,report)}
     ${bars('职责 · 已确认个人年工时',rows('岗位职责').map(r=>[r[2],r[6]]),'小时',true)}</div>

@@ -1,5 +1,7 @@
+import { aiScenarioIssues } from './ai-scenarios.js';
+
 // Shared by the browser, submission validation and analysis exports.
-export const stages = ['个人画像', '工作确认', '工作量与痛点', '重点场景', '确认提交'];
+export const stages = ['个人画像', '工作确认', '工作量与痛点', '重点场景', '在用 AI 场景', '确认提交'];
 export const units = ['每天', '每周', '每月', '每季度', '每年', '每项目', '不定期'];
 export const sources = ['本人估算', '系统统计', '历史记录', '模板核定', '待核定'];
 export const impacts=['个人工作效率','团队工作效率','跨部门业务协同','关键业务运行','生产经营与合规安全'];
@@ -106,7 +108,7 @@ export function sceneError(a) {
     return '';
 }
 export function issues(s) {
-  const errors = Array.from({ length: 5 }, () => []);
+  const errors = Array.from({ length: 6 }, () => []);
   if (
     ![s.name, s.employeeNo, s.department, s.role].every(filled) ||
     !(s.config.usage || usage).includes(s.usage)
@@ -125,6 +127,7 @@ export function issues(s) {
     if (error) errors[3].push(error);
     else if (!statuses.includes(a.response)) errors[3].push(a.name + ' · 请补全改善场景');
   }
+  errors[4].push(...aiScenarioIssues(s));
 
   return errors;
 }

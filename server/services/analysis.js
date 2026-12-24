@@ -96,6 +96,35 @@ export function analyze(surveys, reviews = {}) {
         '参考案例'
       ]
     ],
+    在用AI场景: [
+      [
+        '调研编号',
+        '是否有在用场景',
+        '场景序号',
+        '场景名称',
+        '使用状态',
+        '场景内容',
+        '关联业务活动',
+        '使用范围',
+        '使用频率',
+        '是否有 SOP',
+        'SOP 名称',
+        'SOP 关键步骤',
+        '产品形态',
+        '其他产品形态',
+        '是否智能体',
+        '智能体工作方式',
+        '是否软硬件结合',
+        '软硬件组成',
+        '是否嵌入业务系统',
+        '嵌入的业务系统',
+        '系统集成方式',
+        '工具 / 模型 / 平台',
+        '实际效果',
+        '问题与限制',
+        '暂无场景说明'
+      ]
+    ],
     AI机会评估: [
       [
         '调研编号',
@@ -199,6 +228,24 @@ export function analyze(surveys, reviews = {}) {
         r.refCase?.t
       ]);
       tabs.AI需求池.at(-1).sourceId=r.id;
+    }
+    const adopted = s.aiScenarioUse === '有' && Array.isArray(s.aiScenarios) ? s.aiScenarios : [];
+    if (adopted.length) {
+      adopted.forEach((item, i) => {
+        const linked = s.activities.find((a) => a.id === item.linkedActivityId)?.name || '';
+        tabs.在用AI场景.push([
+          id, s.aiScenarioUse || '', i + 1, item.name, item.status, item.content, linked,
+          item.scope, item.frequency, item.hasSop, item.sopName, item.sopSteps,
+          item.productForms || [], item.productOther, item.isAgent, item.agentMode,
+          item.hardwareSoftware, item.hardwareDetails, item.embeddedInSystem,
+          item.embeddedSystems, item.integrationMode, item.toolPlatform,
+          item.effect, item.limitations, ''
+        ]);
+      });
+    } else {
+      tabs.在用AI场景.push([
+        id, s.aiScenarioUse || '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', s.noAiScenarioNote || ''
+      ]);
     }
     if (!s.integrated) tabs.待补充事项.push([id, s.role, '历史调研，无个人工时确认记录']);
     for (const w of s.integrated ? warnings(s) : []) tabs.待补充事项.push([id, s.role, w]);
@@ -357,12 +404,12 @@ export function analyze(surveys, reviews = {}) {
       ['提交用时中位数（分钟）', +(median / 60).toFixed(1)],
       ['超过20分钟的提交', seconds.filter((v) => v > 1200).length]
     );
-    const stages = ['画像', '工作确认', '工时', '重点场景', '提交'];
+    const stages = ['画像', '工作确认', '工时', '重点场景', '在用场景', '提交'];
     stages.forEach((name, i) =>
       tabs.指标口径.push([
         name + '平均秒数',
         Math.round(
-          surveys.filter((s) => s.status === '已提交' && s.seconds > 0).reduce((t, s) => t + s.times[i], 0) /
+          surveys.filter((s) => s.status === '已提交' && s.seconds > 0).reduce((t, s) => t + (s.times?.[i] || 0), 0) /
             n
         )
       ])
