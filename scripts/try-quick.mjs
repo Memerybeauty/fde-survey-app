@@ -88,6 +88,9 @@ try {
   assert.equal(await page.locator('.stepper .step').count(), 6);
   await page.locator('.topbar [data-action="go-records"]').click();
   await page.locator('.records-card').waitFor();
+  const disabledRecordActions = page.locator('.page-head__right .row-actions button:disabled');
+  assert.equal(await disabledRecordActions.count(), 2);
+  assert.deepEqual(await disabledRecordActions.allTextContents(), ['分析筛选结果', '基础数据']);
   await page.locator('.brand').click();
   await page.locator('.pipeline').waitFor();
   const templates = (await (await fetch(origin + '/api/quick/settings')).json()).templates;

@@ -123,7 +123,7 @@ export function renderRecords(state) {
       ${pageHeader({
         eyebrow: 'RECORDS · 本地持久化',
         title: '调研记录',
-        right: `<div class="row-actions"><a class="btn btn--ghost btn--sm" href="/analysis.html?${esc(new URLSearchParams({q,status:({draft:'草稿',submitted:'已提交'})[status]||''}))}#analysis">分析筛选结果</a><a class="btn btn--ghost btn--sm" href="/analysis.html#settings">基础数据</a></div>`,
+        right: `<div class="row-actions"><button type="button" class="btn btn--ghost btn--sm" disabled aria-disabled="true">分析筛选结果</button><button type="button" class="btn btn--ghost btn--sm" disabled aria-disabled="true">基础数据</button></div>`,
         desc: '所有草稿与已提交调研都保存在服务端 SQLite；可继续填写、导出交付物、复制为新调研或删除。'
       })}
       <div class="stat-grid stat-grid--4">
