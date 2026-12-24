@@ -129,7 +129,7 @@ const section = (title, content, hint = '') =>
   `<section class="card pad"><h3 class="card-title">${title}</h3>${hint ? `<p>${hint}</p>` : ''}${content}</section>`;
 const tag = (x) => `<span class="tag">${e(x)}</span>`;
 const fmt = (n) => Number(n.toFixed(1)).toLocaleString('zh-CN');
-const minutes = [2, 2, 6, 6, 1];
+const minutes = [2, 2, 5, 5, 4, 1];
 function track() {
   const now = Date.now();
   if (edit() && s && s === state.survey.form && !document.hidden && now - lastAction < 90000) {
@@ -287,7 +287,8 @@ export function mount() {
   }
   if (state.step === 's03') page.querySelector('.act-grid').after(box);
   if (state.step === 's04') page.querySelector('.kp-grid').after(box);
-  if (state.step === 's05') { current(); return; }
+  if (state.step === 's05') page.querySelector('.ai-stage-anchor')?.after(box);
+  if (state.step === 's06') { current(); return; }
   render();
 }
 const activityKey = (a) => 's.activities.' + s.activities.indexOf(a) + '.';

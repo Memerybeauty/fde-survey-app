@@ -1,4 +1,6 @@
 /** Client-side mirror of server/services/calc.js — used for instant feedback while typing. */
+import { aiScenarioProgress } from './ai-scenarios.js';
+
 export const THRESHOLDS = { minAnnualHours: 40, p0: 120, p1: 60 };
 
 export const CHECK_LABELS = {
@@ -100,8 +102,9 @@ export function progressOf(survey) {
   const step2 = !!(String(survey.positioning || '').trim() && (survey.duties || []).length >= 1);
   const step3 = acts.filter(a => a.included).length >= 1;
   const step4 = reqs.some(r => r.complete)||!!survey.form?.skip||!!survey.form?.activities.some(a=>a.included&&a.focus&&a.response);
-  const step5 = survey.status === 'submitted';
-  return { step1, step2, step3, step4, step5, completed: [step1, step2, step3, step4, step5] };
+  const step5 = survey.status === 'submitted' || aiScenarioProgress(survey.form || {});
+  const step6 = survey.status === 'submitted';
+  return { step1, step2, step3, step4, step5, step6, completed: [step1, step2, step3, step4, step5, step6] };
 }
 
 /** Apply local computed fields to an activity in-place (keeps UI instant). */

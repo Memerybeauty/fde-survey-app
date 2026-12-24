@@ -9,9 +9,9 @@ function statusBadge(status) {
 }
 
 function progressPips(progress) {
-  const done = progress?.completed || [false, false, false, false, false];
+  const done = progress?.completed || [false, false, false, false, false, false];
   const count = done.filter(Boolean).length;
-  return `<span class="pips" title="已完成 ${count} / 5 个阶段">${done.map((d, i) => `<i class="${d ? 'is-on' : ''}"></i>`).join('')}</span><span class="pips__txt">${count}/5</span>`;
+  return `<span class="pips" title="已完成 ${count} / ${done.length} 个阶段">${done.map((d, i) => `<i class="${d ? 'is-on' : ''}"></i>`).join('')}</span><span class="pips__txt">${count}/${done.length}</span>`;
 }
 
 function rowActions(item) {
@@ -49,7 +49,7 @@ export function renderRecords(state) {
   });
 
   const exports = [
-    ['xlsx','Excel 工作簿'], ['summary', '调研汇总'], ['activities', '活动明细'], ['requirements', 'AI 需求'], ['json', '完整 JSON']
+    ['xlsx','Excel 工作簿'], ['summary', '调研汇总'], ['activities', '活动明细'], ['requirements', 'AI 需求'], ['aiScenarios', '在用 AI 场景'], ['json', '完整 JSON']
   ].map(([format, label]) => {
     const params = new URLSearchParams({ format, status, q });
     return `<a class="btn btn--sm btn--primary-soft" download href="/api/surveys/export?${esc(params)}">${icons.download(14)}${label}</a>`;
@@ -136,7 +136,7 @@ export function renderRecords(state) {
         <div class="records-card__head">${toolbar}</div>
         ${items.length ? `
           <div class="analysis-export">
-            <div><b>导出筛选结果 · ${items.length} 份</b><div class="td-sub">工时按个人与团队分列，工作簿包含 12 张表。文件含个人信息，请妥善保管。</div></div>
+            <div><b>导出筛选结果 · ${items.length} 份</b><div class="td-sub">工时按个人与团队分列，工作簿包含 13 张表。文件含个人信息，请妥善保管。</div></div>
             <div class="analysis-links">${exports}</div>
           </div>
           <div class="table-wrap records-table-wrap">

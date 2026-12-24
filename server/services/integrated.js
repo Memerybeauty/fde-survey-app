@@ -1,5 +1,6 @@
 import {qualityActivities} from '../../public/js/activity-quality.js';
 import {hasDemand} from '../../public/js/requirement-content.js';
+import {isAiScenarioListShape} from '../../public/js/ai-scenarios.js';
 import {isThreeReady,isRequirementComplete,computeMetrics,progressOf} from './calc.js';
 import { randomUUID } from 'node:crypto';
 import { badRequest, conflict } from '../errors.js';
@@ -183,7 +184,10 @@ export function enrich(service, s) {
     systems: [],
     uses: [],
     blocks: [],
-    times: [0, 0, 0, 0, 0],
+    aiScenarioUse: '',
+    aiScenarios: [],
+    noAiScenarioNote: '',
+    times: [0, 0, 0, 0, 0, 0],
     seconds: 0,
     revision: 0,
     ...f,
@@ -202,6 +206,7 @@ export function enrich(service, s) {
     config,
     positioning: s.positioning
   };
+  form.times = Array.from({ length: 6 }, (_, i) => Number.isFinite(Number(form.times?.[i])) ? Number(form.times[i]) : 0);
   form.seconds = Math.round(form.times.reduce((x, y) => x + y, 0));
   s.form = form;
   s.duties = duties;
@@ -233,18 +238,23 @@ export function enrich(service, s) {
     s.progress.step4 = true;
     s.progress.completed[3] = true;
   }
+  s.progress = progressOf(s, qualityOnly ? qualityActivities(s.activities) : s.activities, s.requirements);
   return s;
 }
 export function saveFields(service, id, f) {
   const db = service.db,
     before = service.aggregate(id);
   if (!f || f.revision !== before.form.revision) throw conflict('其他窗口已更新这份调研，请先核对修改');
+  const times = Array.isArray(f.times) && f.times.length === 5 ? [...f.times, 0] : f.times;
   if (
-    !Array.isArray(f.times) ||
-    f.times.length !== 5 ||
-    !f.times.every((n) => Number.isFinite(n) && n >= 0) ||
+    !Array.isArray(times) ||
+    times.length !== 6 ||
+    !times.every((n) => Number.isFinite(n) && n >= 0) ||
     !Array.isArray(f.activities) ||
-    !Array.isArray(f.duties)
+    !Array.isArray(f.duties) ||
+    !isAiScenarioListShape(f.aiScenarios || []) ||
+    (f.aiScenarioUse != null && !['', '有', '无'].includes(f.aiScenarioUse)) ||
+    (f.noAiScenarioNote != null && typeof f.noAiScenarioNote !== 'string')
   )
     throw badRequest('调研数据格式不正确');
   const config = before.form.config;
@@ -324,12 +334,19 @@ export function saveFields(service, id, f) {
     'uses',
     'blocks',
     'times',
+    'aiScenarioUse',
+    'aiScenarios',
+    'noAiScenarioNote',
     'status',
     'skip',
     'signed',
     'scope'
   ])
     data[key] = f[key];
+  data.times = times;
+  data.aiScenarioUse ||= '';
+  data.aiScenarios ||= [];
+  data.noAiScenarioNote ||= '';
   db.prepare(
     'INSERT INTO survey_details VALUES(?,?) ON CONFLICT(survey) DO UPDATE SET payload=excluded.payload'
   ).run(id, JSON.stringify(data));

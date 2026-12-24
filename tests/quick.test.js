@@ -40,7 +40,7 @@ async function fixture() {
     201
   );
   const { form: s } = await call('surveys/' + id + '/apply-preset', 'POST', { roleId: t.id });
-  Object.assign(s, { scope: true, signed: true, usage: '每天', step: 4 });
+  Object.assign(s, { scope: true, signed: true, usage: '每天', step: 4, aiScenarioUse: '无' });
   for (const d of s.duties) d.owner = '主要负责';
   for (const a of s.activities) a.checked = true;
   return s;
@@ -124,7 +124,7 @@ test('全部活动均可选为改善场景、风险分流、人工评估、过�
   await call('reviews/' + s.id + '/' + a.id, 'PUT', { api: 1, tech: 0.5, cost: 0, note: '测试' });
   const report = 'report?id=' + s.id;
   const tabs = await call(report);
-  assert.equal(Object.keys(tabs).length, 12);
+  assert.equal(Object.keys(tabs).length, 13);
   const submitted = await call(path);
   assert.equal(submitted.metrics.focusCount, s.activities.length);
   // One pending response is excluded from scoring, plus one header row.
@@ -133,7 +133,7 @@ test('全部活动均可选为改善场景、风险分流、人工评估、过�
   assert.equal(tabs.AI机会评估[1][10], '风险专项评估');
   assert.equal(tabs.AI机会评估[2][9], 60);
   const book = await call(report + '&format=xlsx');
-  assert.equal(Object.keys(book).filter((k) => k.startsWith('xl/worksheets/')).length, 12);
+  assert.equal(Object.keys(book).filter((k) => k.startsWith('xl/worksheets/')).length, 13);
   const people = strFromU8(book['xl/worksheets/sheet2.xml']);
   assert.match(people, /0009/);
   assert.doesNotMatch(people, /<f>/);
@@ -277,7 +277,7 @@ test('无模板岗位可预览、部分采纳、去重、空工时提交并保�
   assert.equal(saved.activities.length,2);
   assert.equal(saved.form.activities[1].duty,saved.duties[1].id);
   assert.equal(saved.activities[0].minutes,null);
-  await call(path,'PATCH',{form:{...saved.form,usage:'每周',skip:'目前无需改善'}});
+  await call(path,'PATCH',{form:{...saved.form,usage:'每周',skip:'目前无需改善',aiScenarioUse:'无'}});
   const done=await call(path+'/submit','POST',{});
   assert.equal(done.status,'submitted');
   assert.equal(done.metrics.personalHours,0);

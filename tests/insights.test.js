@@ -23,7 +23,10 @@ test('隔离评分与挖掘，按内容缓存，采纳和撤回不改调查，�
  }}});
  t.after(()=>ctx.close());
  const service=ctx.service,engine=service.insights;
- const {id}=service.copySurvey(service.sample);service.submit(id);
+ const {id}=service.copySurvey(service.sample);
+ const initial=service.aggregate(id);
+ service.updateSurvey(id,{form:{...initial.form,aiScenarioUse:'无'}});
+ service.submit(id);
  const raw=service.aggregate(id),records=[{...raw.form,raw,requirements:raw.requirements.filter(r=>!r.focusCard)}];
  const build=()=>engine.build(records,analyze(records));
  const run=async mode=>{

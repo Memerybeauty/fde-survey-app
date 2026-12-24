@@ -6,7 +6,8 @@ export const STEPS = [
   { key: 's02', num: '02', label: '岗位描述', en: 'JOB', desc: '按岗位预设补全岗位说明书', output: '→ 岗位说明书 job' },
   { key: 's03', num: '03', label: '业务矩阵', en: 'MATRIX', desc: '罗列候选任务，逐条纳入细填', output: '→ 盘点表 acts' },
   { key: 's04', num: '04', label: 'AI 需求', en: 'REQ', desc: '问题 · 输入 · 输出三件事，匹配 698 条案例', output: '→ 需求卡片 reqs' },
-  { key: 's05', num: '05', label: '汇总提交', en: 'SUBMIT', desc: '查看全部业务活动与需求，提交并导出', output: '→ 交付包' }
+  { key: 's05', num: '05', label: '在用 AI', en: 'ADOPTED', desc: '盘点已使用的 AI 场景、SOP、形态与系统融合', output: '→ 在用场景 adopted' },
+  { key: 's06', num: '06', label: '汇总提交', en: 'SUBMIT', desc: '查看岗位、业务活动、AI 需求与在用场景，提交并导出', output: '→ 交付包' }
 ];
 
 export function stepIndex(key) {
@@ -112,7 +113,7 @@ export function emptyState({ icon = 'doc', title, desc = '', action = '' }) {
 export function logicModalBody(guide, step) {
   const [intro, ...sections] = guide.trim().split(/^## /m);
   return `<div class="logic">
-    <div class="logic__core"><span class="logic__tag">五阶段 · 目标 20 分钟</span>
+    <div class="logic__core"><span class="logic__tag">六阶段 · 目标 20 分钟</span>
       <p>${esc(intro.split('\n').slice(1).join('').trim())}</p>
     </div>
     ${sections.map(section => {

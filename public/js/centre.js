@@ -4,7 +4,7 @@ import {matrix} from './analysis-charts.js';
 const uniq=a=>[...new Set(a)];
 const line=(k,v)=>v?`<p><b>${k}</b>　${e(v)}</p>`:'';
 const button=(cmd,label,on=false)=>`<button class="btn btn--${on?'primary-soft':'ghost'}" data-do="${cmd}">${e(label)}</button>`;
-const source=v=>`<a href="/#/survey/${encodeURIComponent(v.sid)}/s05" target="_blank" rel="noopener">${e([v.department,v.role,v.activity].filter(Boolean).join(' · '))||'查看来源'} ↗</a>`;
+const source=v=>`<a href="/#/survey/${encodeURIComponent(v.sid)}/s06" target="_blank" rel="noopener">${e([v.department,v.role,v.activity].filter(Boolean).join(' · '))||'查看来源'} ↗</a>`;
 const rank=(a,b)=>Number(b.high)-Number(a.high)||(b.score?.value??-1)-(a.score?.value??-1)||(b.score?.feasibility??-1)-(a.score?.feasibility??-1);
 export function evidence(v,dims){
  const s=v.score;
@@ -142,7 +142,7 @@ function mining({ideas,analyzed,total,items,job,available,missing},state){
  <div class="row">${choices.map((v,i)=>button('decision:'+i,v,i===state.status)).join('')}${button(state.recommend===1?'recommend:0':'recommend:1','优先推荐 '+ideas.filter(v=>v.priority&&v.status==='待评审').length,state.recommend===1)}${state.recommend?button('recommend:0','取消评级筛选'): ''}</div><details data-keep="moreFilters"><summary>更多筛选 · ${kinds[state.kind]} / ${['全部评级',...recommendations][state.recommend]}</summary><div class="row">${kinds.map((v,i)=>button('kind:'+i,v,i===state.kind)).join('')}</div>
  <div class="row">${['全部评级',...recommendations].map((v,i)=>button('recommend:'+i,v,i===state.recommend)).join('')}</div></details>
  <div class="row batch-menu"><b>已勾选</b>${button('batch:0','批量暂缓')+button('batch:1','批量不采纳')}</div></section>`+
- (visible.map(list=>`<section class="card pad op-groups"><div class="spread"><div><small>${e(list[0].department)} · ${e(list[0].role)}</small><h3><a href="/#/survey/${encodeURIComponent(list[0].sid)}/s05" target="_blank" rel="noopener">${e(list[0].activity)} ↗</a></h3></div><small>${list.length} 条建议 · 本人年工时 ${list[0].hours??'待核定'}</small></div><div class="op-grid">${list.filter(v=>!v.mergedInto||state.recommend||state.status).map(card).join('')}</div>${!state.recommend&&!state.status&&list.some(v=>v.mergedInto)?'<details data-keep="merged'+list[0].id+'"><summary>已归并的相似建议 · '+list.filter(v=>v.mergedInto).length+'</summary><div class="op-grid">'+list.filter(v=>v.mergedInto).map(card).join('')+'</div></details>':''}</section>`).join('')||'<p>当前范围暂无建议。</p>')+(grouped.size>visible.length?button('moreIdeas','展开其余 '+(grouped.size-visible.length)+' 项业务活动的建议',true):'');
+ (visible.map(list=>`<section class="card pad op-groups"><div class="spread"><div><small>${e(list[0].department)} · ${e(list[0].role)}</small><h3><a href="/#/survey/${encodeURIComponent(list[0].sid)}/s06" target="_blank" rel="noopener">${e(list[0].activity)} ↗</a></h3></div><small>${list.length} 条建议 · 本人年工时 ${list[0].hours??'待核定'}</small></div><div class="op-grid">${list.filter(v=>!v.mergedInto||state.recommend||state.status).map(card).join('')}</div>${!state.recommend&&!state.status&&list.some(v=>v.mergedInto)?'<details data-keep="merged'+list[0].id+'"><summary>已归并的相似建议 · '+list.filter(v=>v.mergedInto).length+'</summary><div class="op-grid">'+list.filter(v=>v.mergedInto).map(card).join('')+'</div></details>':''}</section>`).join('')||'<p>当前范围暂无建议。</p>')+(grouped.size>visible.length?button('moreIdeas','展开其余 '+(grouped.size-visible.length)+' 项业务活动的建议',true):'');
 }
 function pilot(v){
  const i=v.index,p=v.pilot||{};

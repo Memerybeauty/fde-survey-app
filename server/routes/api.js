@@ -6,7 +6,7 @@ import { workbook } from '../services/workbook.js';
 import { quickRouter } from './quick.js';
 import express from 'express';
 import { HttpError } from '../errors.js';
-import { buildAnalysisCsv, buildMarkdown, buildActivitiesCsv, buildRequirementsCsv, exportFilename } from '../services/export.js';
+import { buildAnalysisCsv, buildMarkdown, buildActivitiesCsv, buildRequirementsCsv, buildAiScenariosCsv, exportFilename } from '../services/export.js';
 
 const wrap = fn => (req, res, next) => {
   try { fn(req, res, next); } catch (err) { next(err); }
@@ -88,7 +88,7 @@ export function createApiRouter(service, trial, draftModel) {
 
   r.get('/surveys/export', wrap((req, res) => {
     const { format = 'summary', q = '', status = 'all' } = req.query;
-    if (!['xlsx','summary', 'activities', 'requirements', 'json'].includes(format)
+    if (!['xlsx','summary', 'activities', 'requirements', 'aiScenarios', 'json'].includes(format)
         || !['all', 'draft', 'submitted'].includes(status) || typeof q !== 'string') {
       throw new HttpError(400, 'BAD_REQUEST', '导出格式或筛选条件无效');
     }
@@ -165,8 +165,10 @@ export function createApiRouter(service, trial, draftModel) {
       res.type('text/csv; charset=utf-8').send(buildActivitiesCsv(agg));
     } else if (format === 'csv-requirements') {
       res.type('text/csv; charset=utf-8').send(buildRequirementsCsv(agg));
+    } else if (format === 'csv-ai-scenarios') {
+      res.type('text/csv; charset=utf-8').send(buildAiScenariosCsv(agg));
     } else {
-      throw new HttpError(400, 'BAD_REQUEST', '不支持的导出格式，可选：json / md / csv-activities / csv-requirements');
+      throw new HttpError(400, 'BAD_REQUEST', '不支持的导出格式，可选：json / md / csv-activities / csv-requirements / csv-ai-scenarios');
     }
   }));
 

@@ -916,7 +916,51 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; }
 .req-ref__spacer { flex: 1; }
 .mini-select--inline .mini-select__el { max-width: 250px; }
 
-/* ============================== S05 summary ============================== */
+/* ============================== S05 adopted AI ============================== */
+.ai-use-gate { margin-bottom: 14px; }
+.choice-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.choice-card {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0;
+  padding: 15px 16px; border-radius: 12px; border: 1px solid var(--c-neu-line-26);
+  background: var(--c-neu-surf-08); color: var(--muted); text-align: left; font-family: inherit; cursor: pointer;
+  transition: border-color .15s, background-color .15s, color .15s;
+}
+.choice-card:hover { border-color: var(--c-neu-line-43); color: var(--text-2); }
+.choice-card b { font-size: 14px; font-weight: 600; color: var(--text); }
+.choice-card span { font-size: 12px; line-height: 1.65; }
+.choice-card.is-on { border-color: var(--blue); background: var(--blue-bg); box-shadow: inset 3px 0 0 var(--blue); }
+.choice-card.is-on b { color: var(--blue-soft); }
+.scenario-stats { margin-top: 14px; }
+.scenario-list { display: flex; flex-direction: column; gap: 14px; }
+.scenario-card { padding: 0 20px; overflow: hidden; }
+.scenario-card__head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 16px 0 14px; border-bottom: 1px solid var(--c-neu-line-12);
+}
+.scenario-card__title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.scenario-card__title > div { min-width: 0; }
+.scenario-card__title h3 { margin: 0; font-size: 16px; color: var(--text); }
+.scenario-card__title .hint { display: block; margin-top: 2px; }
+.scenario-section { padding: 16px 0; border-bottom: 1px solid var(--c-neu-line-08); }
+.scenario-section:last-child { border-bottom: none; }
+.scenario-section__head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.scenario-section__head h4 { margin: 0; font-size: 14px; font-weight: 600; color: var(--text); }
+.scenario-choice { margin-bottom: 12px; }
+.scenario-choice > .field__label { margin-bottom: 7px; }
+.scenario-tri-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.scenario-tri-grid > div { min-width: 0; }
+.scenario-conditional { margin-top: 12px; }
+.scenario-textarea { min-height: 78px; field-sizing: content; }
+.scenario-summary-list { display: flex; flex-direction: column; }
+.scenario-summary { padding: 13px 2px; border-bottom: 1px solid var(--c-neu-line-01); }
+.scenario-summary:last-child { border-bottom: none; }
+.scenario-summary__head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.scenario-summary__head b { font-size: 13px; color: var(--text); }
+.scenario-summary > p { margin: 8px 0; font-size: 12.5px; line-height: 1.7; color: var(--c-neu-ink-23); overflow-wrap: anywhere; }
+.scenario-summary__meta { display: flex; gap: 6px 16px; flex-wrap: wrap; font-size: 11.5px; color: var(--muted); }
+.scenario-summary__meta b { margin-right: 4px; color: var(--c-neu-ink-15); font-weight: 500; }
+
+/* ============================== S06 summary ============================== */
 .submit-banner {
   display: flex; justify-content: space-between; align-items: center; gap: 12px 16px; flex-wrap: wrap;
   margin-bottom: 14px; padding: 12px 16px; border-radius: 12px;
@@ -1190,6 +1234,7 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; }
   .check-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; }
   .live__formula { display: none; }
   .req-grid { grid-template-columns: minmax(0, 1fr); }
+  .scenario-tri-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 860px) {
@@ -1309,6 +1354,8 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; }
   .tabs .tab { flex: none; }
   .case-grid { grid-template-columns: minmax(0, 1fr); }
   .case-card { min-height: 0; }
+  .choice-grid { grid-template-columns: minmax(0, 1fr); }
+  .scenario-card { padding: 0 14px; }
   .draft-row .btn { flex: 1 1 100%; justify-content: center; }
   .select-wrap { flex-basis: 100%; }
   .req-card { padding: 14px 12px; }

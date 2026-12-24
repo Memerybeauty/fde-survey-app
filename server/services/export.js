@@ -83,6 +83,31 @@ export function buildMarkdown(agg) {
     L.push('_暂无 AI 需求。_', '');
   }
 
+  L.push('## 六、在用 AI 场景', '');
+  const adopted = agg.form?.aiScenarios || [];
+  if (agg.form?.aiScenarioUse === '无') {
+    L.push(`当前暂无在用 AI 场景。${agg.form.noAiScenarioNote ? ` 说明：${agg.form.noAiScenarioNote}` : ''}`, '');
+  } else if (adopted.length) {
+    adopted.forEach((item, i) => {
+      const linked = agg.activities.find((a) => a.id === item.linkedActivityId)?.name;
+      L.push(`### AI-${String(i + 1).padStart(2, '0')} ${item.name || '（未命名场景）'}`, '');
+      L.push(`- 使用状态：${item.status || '—'}`);
+      L.push(`- 场景内容：${item.content || '—'}`);
+      L.push(`- 使用范围 / 频率：${item.scope || '—'} / ${item.frequency || '—'}`);
+      L.push(`- 关联已盘点活动：${linked || '未关联'}`);
+      L.push(`- 是否有 SOP：${item.hasSop || '—'}${item.sopName ? `；名称：${item.sopName}` : ''}${item.sopSteps ? `；关键步骤：${item.sopSteps}` : ''}`);
+      L.push(`- 产品形态：${item.productForms?.join('、') || '—'}${item.productOther ? `（${item.productOther}）` : ''}`);
+      L.push(`- 是否智能体：${item.isAgent || '—'}${item.agentMode ? `；工作方式：${item.agentMode}` : ''}`);
+      L.push(`- 是否软硬件结合：${item.hardwareSoftware || '—'}${item.hardwareDetails ? `；组成：${item.hardwareDetails}` : ''}`);
+      L.push(`- 是否嵌入业务系统：${item.embeddedInSystem || '—'}${item.embeddedSystems ? `；系统：${item.embeddedSystems}` : ''}${item.integrationMode ? `；集成方式：${item.integrationMode}` : ''}`);
+      L.push(`- 工具 / 模型 / 平台：${item.toolPlatform || '—'}`);
+      L.push(`- 实际效果：${item.effect || '—'}`);
+      L.push(`- 问题与限制：${item.limitations || '—'}`, '');
+    });
+  } else {
+    L.push('_尚未填写在用 AI 场景。_', '');
+  }
+
   L.push('## 附录 A：全部业务活动清单', '');
   L.push('| # | 业务活动 | 类别 | 纳入盘点 | 年工时上界 | 有 SOP | 初筛结论 | 未通过项 | 建议 AI 形态 | 改善意愿 |', '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |');
   agg.activities.forEach((a, i) => {
@@ -148,6 +173,37 @@ export function buildRequirementsCsv(agg) {
   return csv([headers, ...rows]);
 }
 
+function aiScenariosTable(agg, analysis = false) {
+  const headers = [
+    '是否有在用场景', '场景序号', '场景名称', '使用状态', '场景内容', '关联业务活动',
+    '使用范围', '使用频率', '是否有 SOP', 'SOP 名称', 'SOP 关键步骤', '产品形态', '其他产品形态',
+    '是否智能体', '智能体工作方式', '是否软硬件结合', '软硬件组成', '是否嵌入业务系统',
+    '嵌入的业务系统', '系统集成方式', '工具 / 模型 / 平台', '实际效果', '问题与限制', '暂无场景说明'
+  ];
+  const items = agg.form?.aiScenarioUse === '有' ? agg.form?.aiScenarios || [] : [];
+  const activityName = new Map((agg.activities || []).map((a) => [a.id, a.name]));
+  const rows = items.length ? items.map((item, i) => [
+    agg.form?.aiScenarioUse || '', i + 1, item.name, item.status, item.content,
+    activityName.get(item.linkedActivityId) || '', item.scope, item.frequency, item.hasSop,
+    item.sopName, item.sopSteps, item.productForms, item.productOther, item.isAgent, item.agentMode,
+    item.hardwareSoftware, item.hardwareDetails, item.embeddedInSystem, item.embeddedSystems,
+    item.integrationMode, item.toolPlatform, item.effect, item.limitations, ''
+  ]) : [[
+    agg.form?.aiScenarioUse || '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '',
+    agg.form?.noAiScenarioNote || ''
+  ]];
+  if (analysis) {
+    headers.unshift('调研编号');
+    rows.forEach((row) => row.unshift(agg.id));
+  }
+  return { headers, rows };
+}
+
+export function buildAiScenariosCsv(agg) {
+  const { headers, rows } = aiScenariosTable(agg);
+  return csv([headers, ...rows]);
+}
+
 export function exportFilename(agg, ext) {
   const safeName = (agg.profile.name || '未命名').replace(/[\\/:*?"<>|\s]+/g, '');
   const role = (agg.profile.role || '岗位').replace(/[\\/:*?"<>|\s]+/g, '');
@@ -172,7 +228,7 @@ function summaryTable(agg) {
 }
 
 export function buildAnalysisCsv(surveys, format) {
-  const table = { summary: summaryTable, activities: activitiesTable, requirements: requirementsTable }[format];
+  const table = { summary: summaryTable, activities: activitiesTable, requirements: requirementsTable, aiScenarios: aiScenariosTable }[format];
   const output = [];
   for (const agg of surveys) {
     const { headers, rows } = table(agg, true);

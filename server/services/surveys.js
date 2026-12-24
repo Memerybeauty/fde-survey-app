@@ -238,7 +238,7 @@ export class SurveyService {
     const vals = [];
     if (patch.step !== undefined) {
       const st = Number(patch.step);
-      if (!Number.isInteger(st) || st < 1 || st > 5) throw badRequest('step 必须为 1–5 的整数');
+      if (!Number.isInteger(st) || st < 1 || st > 6) throw badRequest('step 必须为 1–6 的整数');
       sets.push('step = ?'); vals.push(st);
     }
     if (patch.positioning !== undefined) {
@@ -363,7 +363,7 @@ export class SurveyService {
     if(src.form?.integrated){
       const f=structuredClone(src.form);
       f.activities.forEach(a=>a.id=actIdMap.get(a.id));
-      Object.assign(f,{revision:0,status:'草稿',signed:false,times:[0,0,0,0,0]});
+      Object.assign(f,{revision:0,status:'草稿',signed:false,times:[0,0,0,0,0,0]});
       saveFields(this,nid,f);
     }
     return this.aggregate(nid);
@@ -647,7 +647,7 @@ export class SurveyService {
     }
     if (errors.length) throw unprocessable('提交前还有未完成的必填项，请按提示补齐', errors);
     const ts = now();
-    this.db.prepare("UPDATE surveys SET status = 'submitted', submitted_at = ?, updated_at = ?, step = 5 WHERE id = ?").run(ts, ts, id);
+    this.db.prepare("UPDATE surveys SET status = 'submitted', submitted_at = ?, updated_at = ?, step = 6 WHERE id = ?").run(ts, ts, id);
     if (f?.qualityOnly) this.db.prepare("UPDATE survey_details SET payload=json_set(payload,'$.qualityOnly',json('true')) WHERE survey=?").run(id);
     const finalAgg = this.aggregate(id);
     this.db.prepare('UPDATE surveys SET snapshot_json = ? WHERE id = ?').run(JSON.stringify(finalAgg), id);

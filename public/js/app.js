@@ -1,4 +1,5 @@
 import {hasDemand} from './requirement-content.js';
+import {aiScenarioIssues, newAiScenario} from './ai-scenarios.js';
 import * as fields from './fields.js';
 import { api, ApiError } from './api.js';
 import { icons } from './icons.js';
@@ -243,7 +244,7 @@ function localRefresh() {
 }
 
 function normalizeStep(step) {
-  return ['s01', 's02', 's03', 's04', 's05'].includes(step) ? step : 's01';
+  return ['s01', 's02', 's03', 's04', 's05', 's06'].includes(step) ? step : 's01';
 }
 
 function parseRoute() {
@@ -418,9 +419,9 @@ async function handleRoute() {
       return;
     }
   }
-  if (state.survey.status === 'submitted' && state.step !== 's05') {
-    state.step = 's05';
-    history.replaceState(null, '', '#/survey/' + state.survey.id + '/s05');
+  if (state.survey.status === 'submitted' && state.step !== 's06') {
+    state.step = 's06';
+    history.replaceState(null, '', '#/survey/' + state.survey.id + '/s06');
   }
   if (r.activityId) {
     const exists = state.survey.activities.some(a => a.id === r.activityId);
@@ -577,7 +578,7 @@ async function maybeAutoPreset() {
 }
 
 async function goStep(target) {
-  if (state.survey?.status === 'submitted' && target !== 's05') return;
+  if (state.survey?.status === 'submitted' && target !== 's06') return;
   if (!state.survey) return;
   const idx = stepIndex(target);
   if (idx < 0) return;
@@ -866,6 +867,106 @@ async function removeRef(rid) {
   renderScrollKeep();
 }
 
+function saveScenarioForm() {
+  if (!state.survey?.form) return;
+  const form = state.survey.form;
+  form.aiScenarios ||= [];
+  localRefresh();
+  queueSurveySave({ form });
+}
+
+function updateScenarioFoot() {
+  const foot = $('#aiScenarioFoot');
+  const form = state.survey?.form;
+  if (!foot || !form?.aiScenarioUse) return;
+  const missing = aiScenarioIssues(form);
+  const count = form.aiScenarios?.length || 0;
+  foot.textContent = missing.length
+    ? `还有 ${missing.length} 项待补充：${missing[0]}`
+    : `已完成 ${count || 0} 项在用 AI 场景记录`;
+}
+
+function setAiScenarioUse(value) {
+  if (!isEditable() || !state.survey?.form) return;
+  const form = state.survey.form;
+  form.aiScenarioUse = value;
+  form.aiScenarios ||= [];
+  if (value === '有' && !form.aiScenarios.length) form.aiScenarios.push(newAiScenario());
+  saveScenarioForm();
+  renderScrollKeep();
+}
+
+function addAiScenario() {
+  if (!isEditable() || !state.survey?.form) return;
+  const form = state.survey.form;
+  form.aiScenarioUse = '有';
+  form.aiScenarios ||= [];
+  form.aiScenarios.push(newAiScenario());
+  saveScenarioForm();
+  renderScrollKeep();
+  const cards = document.querySelectorAll('.scenario-card');
+  const last = cards[cards.length - 1];
+  if (last) {
+    last.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    last.querySelector('[data-bind="aiScenario.name"]')?.focus();
+  }
+}
+
+async function deleteAiScenario(index) {
+  if (!isEditable() || !state.survey?.form) return;
+  const list = state.survey.form.aiScenarios || [];
+  const item = list[index];
+  if (!item) return;
+  const hasContent = [item.name, item.content, item.sopName, item.sopSteps].some((v) => String(v || '').trim());
+  if (hasContent) {
+    const ok = await confirmDialog({
+      title: '删除在用 AI 场景',
+      message: `确定删除「<b>${esc(item.name || '未命名场景')}</b>」？该场景的 SOP、产品形态和系统融合信息将一并移除。`,
+      confirmText: '删除', danger: true
+    });
+    if (!ok) return;
+  }
+  list.splice(index, 1);
+  saveScenarioForm();
+  renderScrollKeep();
+  toast('已删除在用 AI 场景', 'info', 1800);
+}
+
+function setScenarioAttr(index, field, value) {
+  if (!isEditable()) return;
+  const item = state.survey?.form?.aiScenarios?.[index];
+  if (!item) return;
+  item[field] = value;
+  const dependents = {
+    hasSop: ['sopName', 'sopSteps'],
+    isAgent: ['agentMode'],
+    hardwareSoftware: ['hardwareDetails'],
+    embeddedInSystem: ['embeddedSystems', 'integrationMode']
+  }[field];
+  if (dependents && !(
+    (field === 'hasSop' && ['有完整 SOP', '有部分 SOP'].includes(value)) || value === '是'
+  )) {
+    for (const key of dependents) item[key] = '';
+  }
+  saveScenarioForm();
+  renderScrollKeep();
+}
+
+function toggleScenarioForm(index, value) {
+  if (!isEditable()) return;
+  const item = state.survey?.form?.aiScenarios?.[index];
+  if (!item) return;
+  item.productForms ||= [];
+  const at = item.productForms.indexOf(value);
+  if (at >= 0) {
+    item.productForms.splice(at, 1);
+    if (value === '其他') item.productOther = '';
+  }
+  else item.productForms.push(value);
+  saveScenarioForm();
+  renderScrollKeep();
+}
+
 async function submitSurvey(btn) {
   fields.checkpoint();
   const missed=fields.missing(4);
@@ -906,7 +1007,7 @@ async function reopenSurvey(id) {
   const label = [record.profile.name, record.profile.role].filter(Boolean).join(' · ') || id;
   const ok = await confirmDialog({
     title: '修改已提交的调研？',
-    message: `「<b>${esc(label)}</b>」将转回草稿，保留原编号和填写内容。<br>修改期间暂不计入已提交统计，请在第五阶段重新提交。`,
+    message: `「<b>${esc(label)}</b>」将转回草稿，保留原编号和填写内容。<br>修改期间暂不计入已提交统计，请在第六阶段重新提交。`,
     confirmText: '开始修改'
   });
   if (!ok) return;
@@ -949,7 +1050,7 @@ async function deleteSurvey(id) {
 
 async function openSurveyRecord(id) {
   const item = state.records?.items.find(x => x.id === id);
-  const step = item ? (item.status === 'submitted' ? 's05' : `s0${Math.min(5, Math.max(1, item.step || 1))}`) : 's01';
+  const step = item ? (item.status === 'submitted' ? 's06' : `s0${Math.min(6, Math.max(1, item.step || 1))}`) : 's01';
   navigate(`survey/${id}/${step}`);
 }
 
@@ -1008,6 +1109,17 @@ function handleBoundInput(t) {
     d[field] = val;
     localRefresh();
     queueSurveySave({ duties: s.duties.map(x => ({ ...x })) });
+  } else if (bind === 'noAiScenarioNote') {
+    s.form.noAiScenarioNote = val;
+    saveScenarioForm();
+  } else if (bind.startsWith('aiScenario.')) {
+    const i = Number(t.dataset.index);
+    const field = bind.slice('aiScenario.'.length);
+    const scenario = s.form.aiScenarios?.[i];
+    if (!scenario) return;
+    scenario[field] = val;
+    saveScenarioForm();
+    updateScenarioFoot();
   } else if (bind.startsWith('req.')) {
     const rid = t.dataset.rid;
     const field = bind.slice(4);
@@ -1110,7 +1222,7 @@ const actionHandlers = {
     if (!response.ok) throw new Error('填写说明加载失败，请重试');
     const guide = await response.text();
     if (route !== location.hash || state.ui.modal) return;
-    state.ui.modal = { type: 'logic', guide, step: route.match(/s0[1-5]$/)?.[0] };
+    state.ui.modal = { type: 'logic', guide, step: route.match(/s0[1-6]$/)?.[0] };
     renderOverlaysOnly();
   }, '填写说明'),
   'close-modal': () => closeModal(),
@@ -1198,6 +1310,11 @@ const actionHandlers = {
   'delete-req': (el) => guard(() => deleteRequirement(el.dataset.rid), '删除 AI 需求'),
   'remove-ref': (el) => guard(() => removeRef(el.dataset.rid), '移除参考案例'),
   'view-req': (el) => { state.ui.modal = { type: 'req', rid: el.dataset.rid }; renderOverlaysOnly(); },
+  'set-ai-scenario-use': (el) => setAiScenarioUse(el.dataset.value),
+  'add-ai-scenario': () => addAiScenario(),
+  'delete-scenario': (el) => guard(() => deleteAiScenario(Number(el.dataset.index)), '删除在用 AI 场景'),
+  'set-scenario-attr': (el) => setScenarioAttr(Number(el.dataset.index), el.dataset.field, el.dataset.value),
+  'toggle-scenario-form': (el) => toggleScenarioForm(Number(el.dataset.index), el.dataset.value),
   'submit-survey': (el) => guard(() => submitSurvey(el), '提交调研'),
   'open-survey': (el) => guard(() => openSurveyRecord(el.dataset.id), '打开调研'),
   'toggle-theme': () => toggleTheme(),
