@@ -145,7 +145,7 @@ test('顾问运维室副主任示例保留工时和场景关联，多次载入�
   assert.equal(s.metrics.completeRequirementCount,6);
   assert.equal(s.requirements.filter(r=>r.focusCard).length,2);
   assert.ok(s.requirements.every(r=>r.complete && s.activities.some(a=>a.id===r.activityId)));
-  assert.deepEqual(s.progress.completed, [true,true,true,true,false]);
+  assert.deepEqual(s.progress.completed, [true,true,true,true,false,false]);
   const other=(await api('POST','/surveys/sample')).json;
   assert.notEqual(s.id,other.id);
   assert.ok(other.activities.every(a=>!s.activities.some(b=>b.id===a.id)));
@@ -163,6 +163,7 @@ test('顾问运维室副主任示例保留工时和场景关联，多次载入�
   assert.equal((await api('DELETE',path)).status,200);
   assert.equal((await api('GET',path)).status,404);
   const real=ctx.service.copySurvey(ctx.service.sample);
+  ctx.service.updateSurvey(real.id,{form:{...real.form,aiScenarioUse:'无'}});
   assert.equal((await api('POST','/surveys/'+real.id+'/submit')).status,200);
 });
 
@@ -409,8 +410,8 @@ test('提交：未完成返回 422 明细；完成后提交成功并冻结只读
   assert.equal(ok.status, 200);
   assert.equal(ok.json.status, 'submitted');
   assert.ok(ok.json.submittedAt);
-  assert.equal(ok.json.step, 5);
-  assert.equal(ok.json.progress.step5, true);
+  assert.equal(ok.json.step, 6);
+  assert.equal(ok.json.progress.step6, true);
 
   // 只读
   const blockedPatch = await api('PATCH', `/surveys/${id}`, { positioning: '改' });

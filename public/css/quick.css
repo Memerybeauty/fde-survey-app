@@ -324,6 +324,16 @@ body:has(main.quick) #toastHost:not(:empty) {
 }
 
 .quick .board-title {margin:28px 0 14px;font-size:16px;letter-spacing:.02em}
+.adopted-kpis {grid-template-columns:repeat(4,minmax(0,1fr));margin:12px 0}
+.adopted-kpis>div {min-width:0}
+.adopted-kpis p {margin:6px 0 0;font-size:12px;line-height:1.55}
+.adopted-empty {padding:18px;border:1px dashed var(--line-3);border-radius:12px;color:var(--text-3);background:var(--panel)}
+.adopted-scenarios {margin-top:20px}
+.adopted-scenarios>summary {font-weight:600;color:var(--blue-soft)}
+.adopted-scenarios .scroll {max-height:420px;margin:14px 0}
+.adopted-scenarios td:first-child {min-width:150px}
+.adopted-scenarios td:nth-child(2) {min-width:170px}
+.adopted-scenarios td:nth-child(5) {min-width:190px}
 .board-pair,.review-grid {display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr));margin:12px 0}
 .review-grid {grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr))}
 .review-card {border:1px solid var(--line-2);border-radius:12px;background:var(--panel);padding:16px;overflow-wrap:anywhere}
@@ -351,6 +361,7 @@ body:has(main.quick) #toastHost:not(:empty) {
 .pool .pool-zone strong {font-size:16px}
 .quick .report-source {margin-top:22px}
 @media(max-width:800px){
+  .adopted-kpis {grid-template-columns:repeat(2,minmax(0,1fr))}
   .board-pair {grid-template-columns:minmax(0,1fr)}
   .pool .pool-plot {height:290px}
   .pain-map small {font-size:10px}

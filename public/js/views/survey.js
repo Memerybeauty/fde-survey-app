@@ -1,4 +1,14 @@
-import { savingRange, workload } from '../model.js';
+import { issues, savingRange, workload } from '../model.js';
+import {
+  aiAgentModes,
+  aiIntegrationModes,
+  aiProductForms,
+  aiScenarioFrequencies,
+  aiScenarioScopes,
+  aiScenarioSopOptions,
+  aiScenarioStatuses,
+  aiTriStates
+} from '../ai-scenarios.js';
 import { qualityActivities } from '../activity-quality.js';
 import { dutyEditor } from './duties.js';
 import { icons } from '../icons.js';
@@ -641,7 +651,7 @@ function s04Html(state) {
         <div class="step-bar__actions">
           <button type="button" class="btn btn--ghost" data-action="goto-step" data-step="s03">上一步</button>
 
-          <button type="button" class="btn btn--primary" data-action="next-step" data-from="s04">进入第五阶段，查看汇总 ${icons.chevronRight(14)}</button>
+          <button type="button" class="btn btn--primary" data-action="next-step" data-from="s04">进入第五阶段：在用 AI 场景 ${icons.chevronRight(14)}</button>
         </div>
       </footer>
     </div>
@@ -650,7 +660,181 @@ function s04Html(state) {
 
 /* ------------------------------- S05 ------------------------------- */
 
+function scenarioLabel(label) {
+  const required = label.endsWith(' *');
+  return `${esc(required ? label.slice(0, -2) : label)}${required ? ' <i class="req">*</i>' : ''}`;
+}
+
+function scenarioSelect(index, field, label, values, current, empty = '请选择') {
+  return `<label class="field"><span class="field__label">${scenarioLabel(label)}</span>
+    <select class="input" data-bind="aiScenario.${field}" data-index="${index}" aria-label="${esc(label)}">
+      <option value="">${esc(empty)}</option>
+      ${values.map((value) => `<option value="${esc(value)}" ${value === current ? 'selected' : ''}>${esc(value)}</option>`).join('')}
+    </select>
+  </label>`;
+}
+
+function scenarioText(index, field, label, value, placeholder = '', multiline = false, hint = '') {
+  const control = multiline
+    ? `<textarea class="input scenario-textarea" rows="3" data-bind="aiScenario.${field}" data-index="${index}" placeholder="${esc(placeholder)}">${esc(value || '')}</textarea>`
+    : `<input class="input" type="text" data-bind="aiScenario.${field}" data-index="${index}" value="${esc(value || '')}" placeholder="${esc(placeholder)}">`;
+  return `<label class="field ${multiline ? 'field--block' : ''}"><span class="field__label">${scenarioLabel(label)}${hint ? `<span class="field__hint">${esc(hint)}</span>` : ''}</span>${control}</label>`;
+}
+
+function scenarioChoice(index, field, label, options, current) {
+  return `<div class="scenario-choice"><span class="field__label">${scenarioLabel(label)}</span>
+    <div class="chips">${options.map((value) => `<button type="button" class="chip ${current === value ? 'is-on' : ''}" data-action="set-scenario-attr" data-index="${index}" data-field="${field}" data-value="${esc(value)}" aria-pressed="${current === value}">${esc(value)}</button>`).join('')}</div>
+  </div>`;
+}
+
+function scenarioCardHtml(scenario, index, state) {
+  const s = state.survey;
+  const activities = s.activities.filter((a) => a.included);
+  const formOptions = aiProductForms.map((value) => {
+    const chosen = scenario.productForms?.includes(value);
+    return `<button type="button" class="chip ${chosen ? 'is-on' : ''}" data-action="toggle-scenario-form" data-index="${index}" data-value="${esc(value)}" aria-pressed="${!!chosen}">${esc(value)}</button>`;
+  }).join('');
+  const hasSopDetail = ['有完整 SOP', '有部分 SOP'].includes(scenario.hasSop);
+  return `<article class="card scenario-card" data-scenario-card="${esc(scenario.id)}">
+    <header class="scenario-card__head">
+      <div class="scenario-card__title">
+        <span class="req-code">AI-${String(index + 1).padStart(2, '0')}</span>
+        <div><h3>在用场景 ${index + 1}</h3><span class="hint">按实际使用情况填写，不确定项请明确选择「不确定」</span></div>
+      </div>
+      <button type="button" class="link-btn link-btn--danger" data-action="delete-scenario" data-index="${index}">删除场景</button>
+    </header>
+
+    <section class="scenario-section">
+      <div class="scenario-section__head"><span class="sec-no">01</span><h4>场景概况</h4></div>
+      <div class="form-grid form-grid--2">
+        ${scenarioText(index, 'name', '场景名称 *', scenario.name, '例如：合同条款自动审查')}
+        ${scenarioSelect(index, 'status', '使用状态 *', aiScenarioStatuses, scenario.status)}
+        ${scenarioSelect(index, 'scope', '使用范围', aiScenarioScopes, scenario.scope, '不填写')}
+        ${scenarioSelect(index, 'frequency', '使用频率', aiScenarioFrequencies, scenario.frequency, '不填写')}
+        <label class="field"><span class="field__label">关联已盘点活动</span>
+          <select class="input" data-bind="aiScenario.linkedActivityId" data-index="${index}">
+            <option value="">不关联</option>
+            ${activities.map((a) => `<option value="${esc(a.id)}" ${a.id === scenario.linkedActivityId ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}
+          </select>
+        </label>
+        ${scenarioText(index, 'toolPlatform', '工具 / 模型 / 平台', scenario.toolPlatform, '例如：企业微信 + DeepSeek')}
+      </div>
+      ${scenarioText(index, 'content', '场景内容 *', scenario.content, '写清楚谁在什么触发条件下使用、AI 具体处理什么、输入是什么、产出交给谁。', true, '这是本次调研的核心内容')}
+    </section>
+
+    <section class="scenario-section">
+      <div class="scenario-section__head"><span class="sec-no">02</span><h4>流程与 SOP</h4></div>
+      ${scenarioChoice(index, 'hasSop', '是否已有 SOP *', aiScenarioSopOptions, scenario.hasSop)}
+      ${hasSopDetail ? `<div class="form-grid form-grid--2 scenario-conditional">
+        ${scenarioText(index, 'sopName', 'SOP 名称 / 编号', scenario.sopName, '例如：合同审查作业指导书 V2')}
+        ${scenarioText(index, 'sopSteps', 'SOP 关键步骤', scenario.sopSteps, '简述输入检查、模型处理、人工复核、异常处理等关键步骤')}
+      </div>` : ''}
+    </section>
+
+    <section class="scenario-section">
+      <div class="scenario-section__head"><span class="sec-no">03</span><h4>产品形态与技术属性</h4></div>
+      <div class="scenario-choice"><span class="field__label">产品形态 <i class="req">*</i><span class="field__hint">可多选</span></span><div class="chips">${formOptions}</div></div>
+      ${scenario.productForms?.includes('其他') ? scenarioText(index, 'productOther', '其他产品形态 *', scenario.productOther, '请补充实际产品形态') : ''}
+      <div class="scenario-tri-grid">
+        <div>
+          ${scenarioChoice(index, 'isAgent', '是否为智能体（Agent）*', aiTriStates, scenario.isAgent)}
+          ${scenario.isAgent === '是' ? scenarioSelect(index, 'agentMode', '智能体工作方式 *', aiAgentModes, scenario.agentMode) : ''}
+        </div>
+        <div>
+          ${scenarioChoice(index, 'hardwareSoftware', '是否软硬件结合 *', aiTriStates, scenario.hardwareSoftware)}
+          ${scenario.hardwareSoftware === '是' ? scenarioText(index, 'hardwareDetails', '软硬件组成 *', scenario.hardwareDetails, '例如：摄像头 + 边缘盒子 + 识别平台') : ''}
+        </div>
+        <div>
+          ${scenarioChoice(index, 'embeddedInSystem', '是否嵌入业务系统 *', aiTriStates, scenario.embeddedInSystem)}
+          ${scenario.embeddedInSystem === '是' ? `<div class="scenario-conditional">
+            ${scenarioText(index, 'embeddedSystems', '嵌入的业务系统 *', scenario.embeddedSystems, '例如：OA、ERP、CRM')}
+            ${scenarioSelect(index, 'integrationMode', '系统集成方式 *', aiIntegrationModes, scenario.integrationMode)}
+          </div>` : ''}
+        </div>
+      </div>
+    </section>
+
+    <section class="scenario-section">
+      <div class="scenario-section__head"><span class="sec-no">04</span><h4>实际效果与限制</h4></div>
+      <div class="form-grid form-grid--2">
+        ${scenarioText(index, 'effect', '实际效果（选填）', scenario.effect, '例如：处理时长、准确率、覆盖人数或业务反馈')}
+        ${scenarioText(index, 'limitations', '问题与限制（选填）', scenario.limitations, '例如：数据权限、准确率、维护成本或使用门槛')}
+      </div>
+    </section>
+  </article>`;
+}
+
 function s05Html(state) {
+  const s = state.survey;
+  const form = s.form || {};
+  const use = form.aiScenarioUse || '';
+  const scenarios = Array.isArray(form.aiScenarios) ? form.aiScenarios : [];
+  const issuesNow = issues(form)[4];
+  const stats = {
+    total: scenarios.length,
+    agents: scenarios.filter((x) => x.isAgent === '是').length,
+    embedded: scenarios.filter((x) => x.embeddedInSystem === '是').length,
+    hardware: scenarios.filter((x) => x.hardwareSoftware === '是').length
+  };
+  const gate = `<section class="card pad ai-use-gate">
+    <div class="card-title-row"><h3 class="card-title">当前是否已有正在使用的 AI 场景？<i class="req">*</i></h3><span class="hint">只调研已经投入实际使用的场景，不含仅听说或计划尝试的工具。</span></div>
+    <div class="choice-grid">
+      <button type="button" class="choice-card ${use === '有' ? 'is-on' : ''}" data-action="set-ai-scenario-use" data-value="有" aria-pressed="${use === '有'}">
+        <b>有在用场景</b><span>逐项记录场景内容、SOP、产品形态、智能体、软硬件结合与系统嵌入情况。</span>
+      </button>
+      <button type="button" class="choice-card ${use === '无' ? 'is-on' : ''}" data-action="set-ai-scenario-use" data-value="无" aria-pressed="${use === '无'}">
+        <b>暂无在用场景</b><span>明确记录目前没有已投入使用的 AI 场景，可直接进入汇总。</span>
+      </button>
+    </div>
+  </section>`;
+  const noUse = use === '无' ? `<section class="card pad">
+    <div class="card-title-row"><h3 class="card-title">补充说明</h3><span class="hint">选填</span></div>
+    <label class="field field--block"><span class="field__label">暂无在用 AI 场景的说明</span>
+      <textarea class="input scenario-textarea" rows="3" data-bind="noAiScenarioNote" placeholder="例如：尚未引入；只有个人临时试用，未形成固定场景；需要先解决数据和权限问题。">${esc(form.noAiScenarioNote || '')}</textarea>
+    </label>
+  </section>` : '';
+  const withUse = use === '有' ? `
+    <div class="stat-grid stat-grid--4 scenario-stats">
+      <div class="stat"><span class="stat__label">已记录在用场景</span><div class="stat__val"><b>${stats.total}</b><small>项</small></div></div>
+      <div class="stat stat--green"><span class="stat__label">智能体场景</span><div class="stat__val"><b>${stats.agents}</b><small>项</small></div></div>
+      <div class="stat"><span class="stat__label">嵌入业务系统</span><div class="stat__val"><b>${stats.embedded}</b><small>项</small></div></div>
+      <div class="stat"><span class="stat__label">软硬件结合</span><div class="stat__val"><b>${stats.hardware}</b><small>项</small></div></div>
+    </div>
+    <div class="scenario-list" id="scenarioList">
+      ${scenarios.length ? scenarios.map((item, i) => scenarioCardHtml(item, i, state)).join('') : `<div class="card card--empty">${emptyState({
+        icon: 'spark',
+        title: '还没有在用 AI 场景',
+        desc: '点击下方按钮，至少添加一项已经投入使用的场景。'
+      })}</div>`}
+    </div>
+    <button type="button" class="btn btn--primary-soft wide-add" data-action="add-ai-scenario">${icons.plus(18)} 添加一项在用 AI 场景</button>` : '';
+  return `
+  <section class="screen screen--survey">
+    ${topbar({ variant: 'survey', survey: s, step: 's05', saveState: state.saveState, saveAt: state.saveAt })}
+    <div class="page page--survey">
+      ${pageHeader({
+        eyebrow: '第五阶段 · 在用 AI 场景',
+        title: '盘点现在已经用起来的 AI，而不只是计划做什么',
+        desc: '逐项写清实际场景内容、是否有 SOP、产品形态、是否智能体、是否软硬件结合，以及是否嵌入业务系统。没有在用场景也可明确选择。'
+      })}
+      <div class="ai-stage-anchor"></div>
+      ${gate}
+      ${noUse}
+      ${withUse}
+      <footer class="step-bar">
+        <div class="step-bar__hint" id="aiScenarioFoot">${use ? (issuesNow.length ? `还有 ${issuesNow.length} 项待补充：${esc(issuesNow[0])}` : `已完成 ${stats.total || 0} 项在用 AI 场景记录`) : '请先选择当前是否有正在使用的 AI 场景'}</div>
+        <div class="step-bar__actions">
+          <button type="button" class="btn btn--ghost" data-action="goto-step" data-step="s04">上一步</button>
+          <button type="button" class="btn btn--primary" data-action="next-step" data-from="s05">检查并进入第六阶段：查看汇总 ${icons.chevronRight(14)}</button>
+        </div>
+      </footer>
+    </div>
+  </section>`;
+}
+
+/* ------------------------------- S06 ------------------------------- */
+
+function s06Html(state) {
   const s = state.survey;
   const p = s.profile;
   const m = s.metrics;
@@ -669,18 +853,19 @@ function s05Html(state) {
         <a class="btn btn--ghost btn--sm" href="${exportUrl(s.id, 'md')}">${icons.download(14)} Markdown 报告</a>
         <a class="btn btn--ghost btn--sm" href="${exportUrl(s.id, 'csv-activities')}">${icons.download(14)} 活动 CSV</a>
         <a class="btn btn--ghost btn--sm" href="${exportUrl(s.id, 'csv-requirements')}">${icons.download(14)} 需求 CSV</a>
+        <a class="btn btn--ghost btn--sm" href="${exportUrl(s.id, 'csv-ai-scenarios')}">${icons.download(14)} 在用 AI CSV</a>
         <a class="btn btn--ghost btn--sm" href="${exportUrl(s.id, 'json')}">${icons.download(14)} JSON</a>
       </div>
     </div>` : '';
 
   return `
   <section class="screen screen--survey">
-    ${topbar({ variant: 'survey', survey: s, step: 's05', saveState: state.saveState, saveAt: state.saveAt })}
+    ${topbar({ variant: 'survey', survey: s, step: 's06', saveState: state.saveState, saveAt: state.saveAt })}
     <div class="page page--survey">
       ${pageHeader({
-        eyebrow: `第五阶段 · 汇总提交 · ${p.surveyDate || '未填日期'}`,
+        eyebrow: `第六阶段 · 汇总提交 · ${p.surveyDate || '未填日期'}`,
         title: s.demo ? '示例体验汇总' : submitted ? '这份岗位调研已经提交' : '这份岗位调研可以交出去了',
-        desc: s.demo ? '试填内容只在本次体验中保留，不参与调研统计和 AI 需求池。' : submitted ? '可查看、导出或选择「修改调研」更新原记录。' : '查看岗位、全部业务活动和需求清单，确认后提交。'
+        desc: s.demo ? '试填内容只在本次体验中保留，不参与调研统计和 AI 需求池。' : submitted ? '可查看、导出或选择「修改调研」更新原记录。' : '查看岗位、全部业务活动、AI 需求与在用 AI 场景，确认后提交。'
       })}
       ${banner}
 
@@ -748,9 +933,34 @@ function s05Html(state) {
         </div>` : emptyState({ icon: 'spark', title: '暂无 AI 需求', desc: esc(s.form?.skip || (submitted ? '未提交独立需求' : '可回到第四阶段生成需求草案或手写一条。')), action: submitted ? '' : `<button class="btn btn--ghost btn--sm" data-action="goto-step" data-step="s04">回到 AI 需求</button>` })}
       </section>
 
+      <section class="card s05-block">
+        <div class="card-head">
+          <div><h3 class="card-title">在用 AI 场景</h3><span class="sub">${s.form?.aiScenarioUse === '无' ? '当前暂无在用场景' : `共 ${s.form?.aiScenarios?.length || 0} 项`}</span></div>
+          ${!submitted ? `<button type="button" class="link-btn" data-action="goto-step" data-step="s05">${icons.edit(13)} 编辑在用场景</button>` : ''}
+        </div>
+        ${s.form?.aiScenarioUse === '有' && s.form?.aiScenarios?.length ? `<div class="scenario-summary-list">
+          ${s.form.aiScenarios.map((item, i) => `<article class="scenario-summary">
+            <div class="scenario-summary__head">
+              <span class="req-code">AI-${String(i + 1).padStart(2, '0')}</span>
+              <b>${esc(item.name || '未命名场景')}</b>
+              <span class="badge badge--dim">${esc(item.status || '状态未填')}</span>
+              <span class="badge ${item.isAgent === '是' ? 'badge--green' : 'badge--dim'}">${item.isAgent === '是' ? '智能体' : '非智能体'}</span>
+              <span class="badge ${item.embeddedInSystem === '是' ? 'badge--green' : 'badge--dim'}">${item.embeddedInSystem === '是' ? '已嵌入系统' : '未嵌入系统'}</span>
+            </div>
+            <p>${esc(item.content || '场景内容待补充')}</p>
+            <div class="scenario-summary__meta">
+              <span><b>SOP</b> ${esc(item.hasSop || '—')}</span>
+              <span><b>产品形态</b> ${esc((item.productForms || []).join('、') || '—')}</span>
+              <span><b>软硬件结合</b> ${esc(item.hardwareSoftware || '—')}</span>
+              <span><b>业务系统</b> ${esc(item.embeddedSystems || '—')}</span>
+            </div>
+          </article>`).join('')}
+        </div>` : s.form?.aiScenarioUse === '无' ? emptyState({ icon: 'doc', title: '当前暂无在用 AI 场景', desc: s.form?.noAiScenarioNote || '填写人已确认目前没有投入使用的 AI 场景。' }) : emptyState({ icon: 'spark', title: '尚未填写在用 AI 场景', desc: '请回到第五阶段确认当前是否有正在使用的 AI 场景。', action: submitted ? '' : `<button class="btn btn--ghost btn--sm" data-action="goto-step" data-step="s05">去第五阶段填写</button>` })}
+      </section>
+
       <footer class="step-bar step-bar--submit">
         ${s.demo ? `<span>仅供体验 · 退出后清除</span>
-          <div class="step-bar__actions"><button class="btn btn--ghost" data-action="goto-step" data-step="s04">上一步</button>
+          <div class="step-bar__actions"><button class="btn btn--ghost" data-action="goto-step" data-step="s05">上一步</button>
           <button class="btn btn--primary" data-action="home">结束体验</button></div>` : `
         <a class="btn btn--ghost btn--sm" href="/api/quick/report?format=xlsx&status=&id=${esc(s.id)}" download>导出 Excel</a>
         <div class="step-bar__actions">
@@ -759,7 +969,7 @@ function s05Html(state) {
             <button type="button" class="btn btn--ghost" data-action="duplicate-survey"  data-id="${s.id}">${icons.copy(14)} 复制为新调研</button>
             <button type="button" class="btn btn--primary" data-action="go-records">返回调研记录</button>
           ` : `
-            <button type="button" class="btn btn--ghost" data-action="goto-step" data-step="s04">上一步</button>
+            <button type="button" class="btn btn--ghost" data-action="goto-step" data-step="s05">上一步</button>
             <a class="btn btn--ghost" href="${exportUrl(s.id, 'md')}">${icons.download(14)} 导出 Markdown</a>
             <button type="button" class="btn btn--primary btn--lg" data-action="submit-survey" id="submitBtn">${s.revising ? '重新提交' : '提交整体需求'}</button>
           `}
@@ -821,6 +1031,7 @@ function renderExportModal(state, surveyId) {
     ['md', 'Markdown 调研报告', '完整汇总 + 附录清单，适合贴进文档 / 飞书', icons.doc(18)],
     ['csv-activities', '业务活动 CSV', '全量活动字段，含初筛未通过项，可用 Excel 打开', icons.download(18)],
     ['csv-requirements', 'AI 需求 CSV', '12 列需求清单，含三件事、验收标准与参考案例', icons.download(18)],
+    ['csv-ai-scenarios', '在用 AI 场景 CSV', '场景内容、SOP、产品形态、智能体、软硬件结合与系统嵌入明细', icons.download(18)],
     ['json', 'JSON 原始数据', '完整结构化数据，便于二次处理或归档', icons.copy(18)]
   ];
   return `<div class="modal-backdrop" data-action="close-modal-backdrop">
@@ -856,6 +1067,7 @@ export function renderSurvey(state) {
     case 's03': return s03Html(state);
     case 's04': return s04Html(state);
     case 's05': return s05Html(state);
+    case 's06': return s06Html(state);
     default: return s01Html(state);
   }
 }

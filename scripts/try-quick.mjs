@@ -72,6 +72,8 @@ try {
   const guide = page.locator('.modal--logic');
   await guide.locator('summary').filter({hasText:'04 AI 需求'}).click();
   await guide.getByText('路径 C · 暂无需求').waitFor();
+  await guide.locator('summary').filter({hasText:'05 在用 AI 场景'}).click();
+  await guide.getByText('是否为智能体').waitFor();
   const download = page.waitForEvent('download');
   await guide.locator('a[download]').click();
   assert.equal(await (await download).failure(), null);
@@ -83,7 +85,7 @@ try {
   await help.click();
   await guide.locator('details[open] summary').filter({hasText:'01 基础信息'}).waitFor();
   await guide.locator('.modal__foot button').click();
-  assert.equal(await page.locator('.stepper .step').count(), 5);
+  assert.equal(await page.locator('.stepper .step').count(), 6);
   await page.locator('.topbar [data-action="go-records"]').click();
   await page.locator('.records-card').waitFor();
   await page.locator('.brand').click();
@@ -243,6 +245,43 @@ try {
     }
     await page.locator('[data-from="s04"]').click();
     await page.locator('[data-step="s05"].is-active').waitFor();
+    if (i === 0 || i === 1) {
+      await page.locator('[data-action="set-ai-scenario-use"][data-value="有"]').click();
+      await page.locator('.scenario-card').waitFor();
+      await page.locator('[data-bind="aiScenario.name"]').fill('合同条款审查');
+      await page.locator('[data-bind="aiScenario.status"]').selectOption('稳定使用');
+      await page.locator('[data-bind="aiScenario.content"]').fill('法务上传合同后，AI 标记风险条款并给出修改建议，法务复核后进入审批。');
+      await page.locator('[data-bind="aiScenario.scope"]').selectOption('跨部门');
+      await page.locator('[data-bind="aiScenario.frequency"]').selectOption('每天');
+      await page.locator('[data-action="set-scenario-attr"][data-field="hasSop"][data-value="有完整 SOP"]').click();
+      await page.locator('[data-bind="aiScenario.sopName"]').fill('合同审查作业指导书 V2');
+      await page.locator('[data-bind="aiScenario.sopSteps"]').fill('检查附件，模型识别条款风险，法务复核并记录结论。');
+      await page.locator('[data-action="toggle-scenario-form"][data-value="办公助手 / Copilot"]').click();
+      await page.locator('[data-action="toggle-scenario-form"][data-value="工作流 / 自动化"]').click();
+      await page.locator('[data-action="set-scenario-attr"][data-field="isAgent"][data-value="是"]').click();
+      await page.locator('[data-bind="aiScenario.agentMode"]').selectOption('调用工具执行');
+      await page.locator('[data-action="set-scenario-attr"][data-field="hardwareSoftware"][data-value="是"]').click();
+      await page.locator('[data-bind="aiScenario.hardwareDetails"]').fill('高拍仪 + 审查终端');
+      await page.locator('[data-action="set-scenario-attr"][data-field="embeddedInSystem"][data-value="是"]').click();
+      await page.locator('[data-bind="aiScenario.embeddedSystems"]').fill('OA、合同管理系统');
+      await page.locator('[data-bind="aiScenario.integrationMode"]').selectOption('API 接口');
+      await page.locator('[data-bind="aiScenario.toolPlatform"]').fill('企业私有化模型 + DeepSeek');
+      await page.locator('[data-bind="aiScenario.effect"]').fill('单份初审从 20 分钟缩短到 5 分钟。');
+      await page.waitForFunction(() => document.getElementById('aiScenarioFoot')?.textContent.includes('已完成 1 项在用 AI 场景记录'));
+      if (i === 0) {
+        await page.locator('[data-action="add-ai-scenario"]').click();
+        assert.equal(await page.locator('.scenario-card').count(), 2);
+        await page.locator('[data-action="delete-scenario"]').last().click();
+        assert.equal(await page.locator('.scenario-card').count(), 1);
+      }
+      await snap('ai-scenarios-' + i);
+      await check();
+    } else {
+      await page.locator('[data-action="set-ai-scenario-use"][data-value="无"]').click();
+      if (i === 2) await page.locator('[data-bind="noAiScenarioNote"]').fill('尚未引入形成固定流程的 AI 场景。');
+    }
+    await page.locator('[data-from="s05"]').click();
+    await page.locator('[data-step="s06"].is-active').waitFor();
     assert.equal(await by('sign').count(),0);
     assert.deepEqual(await page.locator('.cand-table th').allTextContents(),['业务活动','业务描述','交付物','改善意愿','团队年工时上界','详情']);
     if (i === 4) assert.equal(await page.locator('.cand-table tbody tr').filter({hasText:'希望改善'}).count(), 5);
@@ -251,9 +290,9 @@ try {
     await page.locator('#submitBtn').click();
     await page.locator('.submit-banner').waitFor();
     if (i===1) {
-      const earlier = page.url().replace('/s05','/s02');
+      const earlier = page.url().replace('/s06','/s02');
       await page.goto(earlier);
-      await page.waitForURL(/s05$/);
+      await page.waitForURL(/s06$/);
       assert.equal(await page.locator('#positioningInput, #submitBtn').count(),0);
       await page.locator('.cand-table [data-action="open-activity"]').first().click();
       assert.equal(await page.locator('.modal [data-act-field]:enabled').count(),0);
@@ -332,7 +371,18 @@ try {
   await page.locator('.pool-dot,.empty-dot').first().click();
   assert.equal(await page.locator('.pool-item[open]').count(),1);
   assert.equal(await page.locator('.report-source table:visible').count(),0);
-  await page.locator('.report-source summary').click();
+  await page.locator('.report-source > summary').click();
+  const adopted=page.locator('#adoptedAnalysis');
+  await adopted.locator('.adopted-kpis').waitFor();
+  assert.match(await adopted.innerText(),/已记录在用 AI 场景[\s\S]+已有在用场景占比/);
+  assert.match(await adopted.innerText(),/SOP 覆盖情况/);
+  assert.match(await adopted.innerText(),/是否智能体/);
+  assert.match(await adopted.innerText(),/是否软硬件结合/);
+  assert.match(await adopted.innerText(),/是否嵌入业务系统/);
+  await adopted.locator('.adopted-scenarios summary').click();
+  assert.equal(await adopted.locator('.adopted-scenarios tbody tr').count(),2);
+  await adopted.scrollIntoViewIfNeeded();
+  await snap('adopted-analysis');
   await click('tab:AI需求池');
   await page.getByText('需求状态分布').waitFor();
   await click('tab:AI机会评估');
@@ -348,6 +398,7 @@ try {
   assert.equal(tabs.业务活动明细.length, 55);
   assert.equal(tabs.AI机会评估.length, 10);
   assert.equal(tabs.AI机会评估[1][11], 1);
+  assert.equal(tabs.在用AI场景.length, 7);
   const file = join(tmpdir(), 'fde-quick-test.xlsx');
   await writeFile(
     file,
@@ -460,6 +511,10 @@ try {
   assert.ok(await acceptance.evaluate(t=>t.scrollHeight<=t.clientHeight+1));
   assert.match(await page.locator('[data-bind="req.acceptance"]').inputValue(),/主管复核/);
   await page.locator('[data-from="s04"]').click();
+  await page.locator('[data-step="s05"].is-active').waitFor();
+  await page.locator('[data-action="set-ai-scenario-use"][data-value="无"]').click();
+  await page.locator('[data-from="s05"]').click();
+  await page.locator('[data-step="s06"].is-active').waitFor();
   await page.locator('.cand-table').waitFor();
   assert.equal(await page.locator('.cand-table tbody tr').count(),1);
   assert.doesNotMatch(await page.locator('.cand-table').innerText(),/未纳入|核对文件/);
@@ -475,7 +530,7 @@ try {
   await page.locator('[data-action="reopen-survey"][data-id="' + surveyId + '"]:visible').click();
   await page.locator('[data-dialog-ok]').click();
   await page.locator('[data-bind="profile.name"]').fill('二次修订');
-  await page.locator('.step[data-step="s05"]').click();
+  await page.locator('.step[data-step="s06"]').click();
   await page.getByRole('button',{name:'重新提交'}).click();
   await page.locator('.submit-banner').waitFor();
   assert.equal(page.url(),submittedUrl);
@@ -486,6 +541,8 @@ try {
   await page.locator('#loadSampleBtn').click();
   assert.equal(await page.locator('[data-bind="profile.name"]').inputValue(),'示例顾问');
   await page.locator('.step[data-step="s05"]').click();
+  await page.locator('[data-action="set-ai-scenario-use"][data-value="无"]').click();
+  await page.locator('[data-from="s05"]').click();
   await page.locator('.cand-table').waitFor();
   assert.equal(await page.locator('.cand-table tbody tr').count(),10);
   assert.match(await page.locator('.summary-card').innerText(),/顾问运维室副主任/);
@@ -505,7 +562,7 @@ try {
   await page.locator('#loadSampleBtn').waitFor();
   assert.equal(ctx.db.prepare('SELECT count(*) n FROM surveys').get().n,beforeTrial);
   console.log('顾问运维室副主任示例载入、汇总及退出隔离检查通过');
-  console.log('原五阶段、六岗、统一记录、看板、评估、设置及旧地址检查通过');
+  console.log('六阶段、六岗、在用 AI 场景、统一记录、看板、评估、设置及旧地址检查通过');
 } finally {
   await Promise.race([
     browser?.close().catch(() => {}),

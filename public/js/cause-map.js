@@ -86,7 +86,7 @@ function evidence(v,report){
  ${field('岗位职责',duty?.[2])}${field('业务活动',v.activity)}${field('工作描述',a?.[15])}
  ${field('工作步骤',a?.[18])}${field('填报痛点',pains)}${field('业务问题',row[4])}
  <details><summary>输入、输出与验收</summary>${field('输入',row[5])}${field('输出',row[6])}${field('验收',row[7])}</details>
- <a href="/#/survey/${encodeURIComponent(v.sid)}/s05" target="_blank" rel="noopener">查看调研原文 ↗</a></div>
+ <a href="/#/survey/${encodeURIComponent(v.sid)}/s06" target="_blank" rel="noopener">查看调研原文 ↗</a></div>
  <div><small>DeepSeek 推断 · 置信度${e(v.score.confidence)}</small><h4>${e(v.score.root)}</h4>
  ${field('判断依据',v.score.cause)}${field('涉及动作',v.score.actions)}${field('待核实',v.score.gaps)}
  ${field('建议能力',v.score.cap)}${field('技术选择',v.score.tech)}${field('验证建议',v.score.plan)}</div></div>`;

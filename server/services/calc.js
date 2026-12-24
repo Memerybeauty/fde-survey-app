@@ -1,3 +1,5 @@
+import { aiScenarioProgress } from '../../public/js/ai-scenarios.js';
+
 /**
  * Deterministic domain calculations shared by API, exports and tests.
  * All rules here are mirrored in the "业务逻辑" sheet on the frontend.
@@ -107,7 +109,11 @@ export function progressOf(survey, activities, requirements) {
   const step1 = !!(p.employeeNo && p.name && p.department && p.role);
   const step2 = !!(String(survey.positioning || '').trim() && (survey.duties || []).length >= 1);
   const step3 = activities.filter(a => a.included).length >= 1;
-  const step4 = requirements.some(r => r.complete);
-  const step5 = survey.status === 'submitted';
-  return { step1, step2, step3, step4, step5, completed: [step1, step2, step3, step4, step5] };
+  const step4 = requirements.some(r => r.complete) ||
+    !!String(survey.form?.skip || '').trim() ||
+    !!survey.form?.activities?.some(a => a.included && a.focus && a.response);
+  const submitted = survey.status === 'submitted';
+  const step5 = submitted || aiScenarioProgress(survey.form || {});
+  const step6 = submitted;
+  return { step1, step2, step3, step4, step5, step6, completed: [step1, step2, step3, step4, step5, step6] };
 }
