@@ -18,7 +18,7 @@
 | --- | --- | --- |
 | 页面入口 | `public/*.html` | 调研、分析、案例详情与旧地址兼容 |
 | 前端状态 | `public/js/app.js`、`quick.js` | 路由、自动保存、表单和交互状态 |
-| 前端规则 | `public/js/model.js`、`calc.js` | 与后端一致的工时、初筛、完整度和阶段规则 |
+| 前端规则 | `public/js/model.js`、`calc.js` | 与后端一致的工时、初筛、完整度、阶段规则和预设描述句转换 |
 | 可视化 | `analysis-charts.js`、`cause-map.js`、`centre.js` | 四象限、对比图、知识图谱和报告界面 |
 | HTTP 路由 | `server/routes/` | 参数校验、资源聚合、导出和任务触发 |
 | 领域服务 | `server/services/` | 调研生命周期、案例、AI 评估、机会模型和工作簿 |

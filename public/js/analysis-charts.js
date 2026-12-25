@@ -199,7 +199,6 @@ export function adoptedSummary(report = {}) {
 }
 
 const percent = (part, total) => total ? Math.round(part * 100 / total) + '%' : '—';
-const splitList = (value) => String(value || '').split(/[、,，;；/\n]+/).map((v) => v.trim()).filter(Boolean);
 
 export function adoptedAnalysis(report = {}) {
   const summary = adoptedSummary(report);
@@ -213,7 +212,6 @@ export function adoptedAnalysis(report = {}) {
   const roles = scenarios.map((row) => profiles.get(row[0])?.role).filter(Boolean);
   const departments = scenarios.map((row) => profiles.get(row[0])?.department).filter(Boolean);
   const integrationModes = scenarios.filter((row) => row[19] === '是').map((row) => row[21]);
-  const embeddedSystems = scenarios.filter((row) => row[19] === '是').flatMap((row) => splitList(row[20]));
   const kpis = `<div class="stats adopted-kpis">
     <div><small>已记录在用 AI 场景</small><strong>${scenarios.length}<small> 项</small></strong><p>覆盖 ${summary.scenarioSurveys} 份调研 · ${new Set(roles).size} 个岗位</p></div>
     <div><small>已有在用场景占比</small><strong>${adoptionRate == null ? '—' : adoptionRate + '%'}</strong><p>已确认 ${confirmedCount} 份：有 ${withUseCount} · 暂无 ${noUseCount}${unknownCount ? ' · 未采集 ' + unknownCount : ''}</p></div>
@@ -251,7 +249,6 @@ export function adoptedAnalysis(report = {}) {
     <div class="charts">
       ${bars('场景分布 · 按岗位', roles)}
       ${bars('系统集成方式', integrationModes)}
-      ${bars('嵌入的业务系统', embeddedSystems)}
     </div>
     <details class="card pad adopted-scenarios" data-keep="adopted-scenarios">
       <summary>查看在用 AI 场景明细 · ${scenarios.length} 项</summary>

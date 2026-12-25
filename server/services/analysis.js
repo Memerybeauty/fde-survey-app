@@ -327,8 +327,8 @@ export function analyze(surveys, reviews = {}) {
         : Math.round(
             Math.min(30, low / 4) +
               4 * (1 + levels.indexOf(a.level)) +
-              (a.pains.includes('重复劳动') ? 15 : 0) +
-              (a.pains.includes('容易出错') || a.goal === '减少错误' ? 15 : 0) +
+              (a.pains.some((value) => value.includes('重复劳动')) ? 15 : 0) +
+              (a.pains.some((value) => value.includes('容易出错')) || a.goal === '减少错误' ? 15 : 0) +
               (g.roles.size > 1 ? 10 : 0) +
               (a.goal === '提高响应速度' ? 10 : 0)
           );

@@ -40,7 +40,7 @@ test('在用 AI 场景字段校验覆盖 SOP、智能体、Skill、软硬件与�
     agentMode: ''
   }), /智能体工作方式/, '旧记录仍可从产品形态识别智能体');
   assert.match(scenarioError({ ...validScenario(), hardwareSoftware: '是', hardwareDetails: '' }), /软硬件组成/);
-  assert.match(scenarioError({ ...validScenario(), embeddedInSystem: '是', embeddedSystems: '', integrationMode: '' }), /业务系统/);
+  assert.match(scenarioError({ ...validScenario(), embeddedInSystem: '是', embeddedSystems: '', integrationMode: '' }), /集成方式/);
   assert.match(scenarioError({ ...validScenario(), embeddedInSystem: '是', embeddedSystems: 'OA', integrationMode: '' }), /集成方式/);
   assert.equal(scenarioError({
     ...validScenario(),

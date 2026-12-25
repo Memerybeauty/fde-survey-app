@@ -96,8 +96,6 @@ export function scenarioError(scenario = {}) {
     return `${scenario.name} · 请说明软硬件组成`;
   if (!oneOf(scenario.embeddedInSystem, aiTriStates))
     return `${scenario.name} · 请选择是否嵌入业务系统`;
-  if (scenario.embeddedInSystem === '是' && !filled(scenario.embeddedSystems))
-    return `${scenario.name} · 请填写嵌入的业务系统`;
   if (scenario.embeddedInSystem === '是' && !oneOf(scenario.integrationMode, aiIntegrationModes))
     return `${scenario.name} · 请选择系统集成方式`;
   return '';

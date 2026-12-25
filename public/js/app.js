@@ -473,9 +473,11 @@ async function loadCases({ force = false } = {}) {
 
 /* ============================== modal ============================== */
 
-function openActivityModal(id, readOnly = false) {
-  state.ui.modal = { type: 'activity', id, readOnly };
+function openActivityModal(id, readOnly = false, focusTime = false) {
+  state.ui.modal = { type: 'activity', id, readOnly, focusTime };
   renderOverlaysOnly();
+  if (focusTime && !readOnly)
+    document.querySelector('[data-act-field="monthlyCount"]')?.focus();
 }
 
 function closeModal() {
@@ -783,8 +785,7 @@ async function generateDraft() {
   await flushSaves();
   if (hasPending() || !isEditable() || state.survey.id !== sid) return;
   const resp = await api.post(`/api/surveys/${sid}/requirements`,{
-    ...fields,
-    form:'AI 助手 / 问答'
+    ...fields
   });
   if (state.survey?.id !== sid) return;
   if (state.ui.draftText.trim() === text) state.ui.draftText = '';
@@ -1273,12 +1274,6 @@ async function handleChangeBinding(t) {
     localRefresh();
     queueReqSave(rid, { activityId: val });
     renderScrollKeep();
-  } else if (ch === 'req-form') {
-    const rid = t.dataset.rid;
-    const r = state.survey.requirements.find(x => x.id === rid);
-    if (!r) return;
-    r.form = t.value;
-    queueReqSave(rid, { form: r.form });
   } else if (ch === 'req-ref') {
     const rid = t.dataset.rid;
     const r = state.survey.requirements.find(x => x.id === rid);
@@ -1378,7 +1373,7 @@ const actionHandlers = {
   'add-activity': () => guard(addActivity, '添加业务活动'),
   'open-activity': (el) => {
     const ro = el.dataset.readonly === '1' || (state.survey && state.survey.status === 'submitted');
-    openActivityModal(el.dataset.id, ro);
+    openActivityModal(el.dataset.id, ro, el.dataset.focusTime === '1');
   },
   'delete-activity': (el) => guard(() => deleteActivity(el.dataset.id), '删除业务活动'),
   'add-req': () => guard(addRequirement, '新增 AI 需求'),
@@ -1393,6 +1388,7 @@ const actionHandlers = {
   'delete-req': (el) => guard(() => deleteRequirement(el.dataset.rid), '删除 AI 需求'),
   'remove-ref': (el) => guard(() => removeRef(el.dataset.rid), '移除参考案例'),
   'view-req': (el) => { state.ui.modal = { type: 'req', rid: el.dataset.rid }; renderOverlaysOnly(); },
+  'view-activity-detail': (el) => { state.ui.modal = { type: 'activity-detail', id: el.dataset.id }; renderOverlaysOnly(); },
   'set-ai-scenario-use': (el) => setAiScenarioUse(el.dataset.value),
   'add-ai-scenario': () => addAiScenario(),
   'delete-scenario': (el) => guard(() => deleteAiScenario(Number(el.dataset.index)), '删除在用 AI 场景'),

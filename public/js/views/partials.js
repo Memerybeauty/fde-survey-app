@@ -4,9 +4,9 @@ import { esc } from '../ui.js';
 export const STEPS = [
   { key: 's01', num: '01', label: '基础信息', en: 'PROFILE', desc: '谁、在哪个部门、有什么工具', output: '→ 画像 meta' },
   { key: 's02', num: '02', label: '岗位描述', en: 'JOB', desc: '按岗位预设补全岗位说明书', output: '→ 岗位说明书 job' },
-  { key: 's03', num: '03', label: '业务矩阵', en: 'MATRIX', desc: '罗列候选任务，逐条纳入细填', output: '→ 盘点表 acts' },
+  { key: 's03', num: '03', label: '业务矩阵', en: 'MATRIX', desc: '纳入实际活动并填写预计耗时', output: '→ 盘点表 acts' },
   { key: 's04', num: '04', label: 'AI 需求', en: 'REQ', desc: '问题 · 输入 · 输出三件事，匹配 698 条案例', output: '→ 需求卡片 reqs' },
-  { key: 's05', num: '05', label: '在用 AI', en: 'ADOPTED', desc: '盘点已使用的 AI 场景、SOP、形态与系统融合', output: '→ 在用场景 adopted' },
+  { key: 's05', num: '05', label: '在用 AI', en: 'ADOPTED', desc: '盘点已使用 AI 场景、SOP、智能体与 Skill', output: '→ 在用场景 adopted' },
   { key: 's06', num: '06', label: '汇总提交', en: 'SUBMIT', desc: '查看岗位、业务活动、AI 需求与在用场景，提交并导出', output: '→ 交付包' }
 ];
 

@@ -1,4 +1,4 @@
-import { issues, savingRange, workload } from '../model.js';
+import { issues, sceneTextValue } from '../model.js';
 import {
   aiAgentModes,
   aiIntegrationModes,
@@ -22,6 +22,72 @@ export function currentRole(state) {
   return state.meta.roles.find(r => r.id === s.rolePresetId) || null;
 }
 
+const surveyGuides = {
+  s01: {
+    step: '01',
+    title: '先确认填写人，再记录 AI 使用情况',
+    intro: '这一页只建立岗位画像，不评价 AI 使用水平。',
+    items: [
+      ['工号', '已有调研档案时，会自动带出姓名、部门和岗位；未匹配可手工填写。'],
+      ['姓名、部门、岗位', '自动带出后按实际情况核对。岗位匹配后会作为下一阶段模板起点。'],
+      ['AI 使用频率', '选择最接近日常实际情况的一项；没有用过就选「从未使用」。'],
+      ['AI 工具与模型', '选填，直接勾选当前实际使用的工具和模型，不清楚可以留空。']
+    ],
+    output: '填写人画像 + 岗位模板起点'
+  },
+  s02: {
+    step: '02',
+    title: '一条职责，就是一件能交付的事',
+    intro: '只描述这个岗位长期负责的工作，具体怎么做留到业务活动阶段。',
+    items: [
+      ['岗位定位', '说明这个岗位为谁解决什么问题，以及承担的核心责任。'],
+      ['职责描述', '写清负责什么、做到什么程度；避免只写「沟通」「支持」等抽象词。'],
+      ['关键交付物', '写这项职责最终产生的结果，例如清单、方案、报告或已完成的处理记录。'],
+      ['智能拆解', '可粘贴脱敏后的日常工作说明，先预览、勾选，再添加到职责表。']
+    ],
+    output: '岗位定位 + 职责与交付物清单'
+  },
+  s03: {
+    step: '03',
+    title: '只标记真正希望改善的活动',
+    intro: '不必逐项细填。先纳入本人实际承担的工作，再选出最希望 AI 介入的活动。',
+    items: [
+      ['纳入盘点', '只保留本人实际承担且确有交付结果的活动；其他活动可以取消纳入。'],
+      ['希望改善', '每张卡片都可标记，数量不限；后续只针对这些活动填写 AI 需求和预计耗时。'],
+      ['预计耗时填写', '填写月发生次数和单次耗时，系统自动折算年工时；无法估算时可暂时留空。'],
+      ['工时换算', '每周约 4.3 次/月，每天约 22 次/月；年工时 = 月次数 × 单次耗时 ÷ 60 × 12。']
+    ],
+    output: '业务活动范围 + 希望改善的重点场景'
+  },
+  s04: {
+    step: '04',
+    title: '用四句话说明希望 AI 解决什么',
+    intro: '每个重点活动只填写四段文字，不再选择大量选项。',
+    items: [
+      ['痛点描述', '哪里最耗时、最容易出错，或最依赖个人经验。'],
+      ['用到哪些资料', '需要哪些文件、系统数据或历史记录，写清来源和关键字段即可。'],
+      ['希望 AI 做什么', '说明希望 AI 接手的具体动作，例如提取、核对、归纳、生成初稿。'],
+      ['希望得到什么结果', '写清最终产出、交给谁使用，以及哪些结果需要人工复核。']
+    ],
+    output: '重点场景描述 + 自动生成的 AI 需求'
+  }
+};
+
+function surveyGuideHtml(step) {
+  const guide = surveyGuides[step];
+  if (!guide) return '';
+  return `<aside class="survey-guide" data-guide-step="${step}" aria-label="${esc(guide.title)}">
+    <div class="survey-guide__eyebrow">${icons.info(14)}<span>本页填写说明</span></div>
+    <div class="survey-guide__step">${guide.step}</div>
+    <h2>${esc(guide.title)}</h2>
+    <p class="survey-guide__intro">${esc(guide.intro)}</p>
+    <div class="survey-guide__items">
+      ${guide.items.map(([label, text]) => `<div class="survey-guide__item"><b>${esc(label)}</b><span>${esc(text)}</span></div>`).join('')}
+    </div>
+    <div class="survey-guide__output"><b>本页产出</b><span>${esc(guide.output)}</span></div>
+  </aside>`;
+}
+
 function roleHitKeyword(state, role) {
   if (!role) return '';
   const s = state.survey;
@@ -33,18 +99,12 @@ const opt = (value, label, current, extra = '') =>
   `<option value="${esc(value)}" ${String(value) === String(current ?? '') ? 'selected' : ''} ${extra}>${esc(label)}</option>`;
 
 function activityCardHtml(a,s) {
-  const detail=s.form.activities.find(x=>x.id===a.id);
-  const hours=detail && workload(detail,s.form.config);
-  const [low,high]=savingRange(hours,detail?.focus && detail.benefit);
-  const estimate=detail?.benefit==='无法判断' ? '暂无法估算' : low!==null ? fmt1(low)+'–'+fmt1(high)+' h / 年' :
-    !hours ? '工时未填（选填）' : detail?.focus ? '已标记希望改善' : '标记希望改善后评估';
   return `<article class="act-card ${a.included ? 'is-in' : ''}" data-action="open-activity" data-id="${a.id}" tabindex="0" role="button" aria-label="细填 ${esc(a.name)}">
     <div class="act-card__head">
       <h4 class="act-card__name">${esc(a.name || '未命名活动')}</h4>
     </div>
     <p class="act-card__desc" title="${esc(a.description)}"><b>业务说明</b>　${esc(a.description || '待补充')}</p>
     <div class="act-card__desc"><b>交付物</b>　${esc(a.deliverable || '待补充')}</div>
-    <div class="act-card__meta"><span>预计节省工时（个人）</span><b class="act-hours">${estimate}</b></div>
     <div class="activity-options quick" data-activity-options="${esc(a.id)}"></div>
     <div class="act-card__foot">
       <button type="button" class="toggle-btn ${a.included ? 'is-on' : ''}" data-action="toggle-activity" data-id="${a.id}" aria-pressed="${a.included}">
@@ -52,7 +112,7 @@ function activityCardHtml(a,s) {
       </button>
       <span data-improve></span>
       <button type="button" class="link-btn c-red" style="margin-right:auto" data-action="delete-activity" data-id="${esc(a.id)}">删除</button>
-      <button type="button" class="link-btn" data-action="open-activity" data-id="${a.id}">细填 →</button>
+      <button type="button" class="link-btn" data-action="open-activity" data-id="${a.id}" data-focus-time="1">预计耗时填写 →</button>
     </div>
   </article>`;
 }
@@ -153,7 +213,9 @@ function s01Html(state) {
   return `
   <section class="screen screen--survey">
     ${topbar({ variant: 'survey', survey: s, step: 's01', saveState: state.saveState, saveAt: state.saveAt })}
-    <div class="page page--survey">
+    <div class="page page--survey page--guided">
+      ${surveyGuideHtml('s01')}
+      <div class="survey-flow">
       ${pageHeader({
         eyebrow: '第一阶段 · 基础信息',
         title: '先认识一下填写人和岗位',
@@ -215,6 +277,7 @@ function s01Html(state) {
           <button type="button" class="btn btn--primary" data-action="next-step" data-from="s01">确认无误，进入第二阶段 ${icons.chevronRight(14)}</button>
         </div>
       </footer>
+      </div>
     </div>
   </section>`;
 }
@@ -229,7 +292,9 @@ function s02Html(state) {
   return `
   <section class="screen screen--survey">
     ${topbar({ variant: 'survey', survey: s, step: 's02', saveState: state.saveState, saveAt: state.saveAt })}
-    <div class="page page--survey">
+    <div class="page page--survey page--guided">
+      ${surveyGuideHtml('s02')}
+      <div class="survey-flow">
       ${pageHeader({
         eyebrow: '第二阶段 · 岗位描述',
         title: '把这个岗位的活，逐条拆开说清楚',
@@ -253,6 +318,7 @@ function s02Html(state) {
           <button type="button" class="btn btn--primary" data-action="next-step" data-from="s02">职责确认，进入第三阶段：业务矩阵 ${icons.chevronRight(14)}</button>
         </div>
       </footer>
+      </div>
     </div>
   </section>`;
 }
@@ -304,11 +370,13 @@ function s03Html(state) {
   return `
   <section class="screen screen--survey">
     ${topbar({ variant: 'survey', survey: s, step: 's03', saveState: state.saveState, saveAt: state.saveAt })}
-    <div class="page page--survey">
+    <div class="page page--survey page--guided">
+      ${surveyGuideHtml('s03')}
+      <div class="survey-flow">
       ${pageHeader({
         eyebrow: '第三阶段 · 业务矩阵',
         title: '把岗位的活拆成一条条可盘点的业务活动',
-        desc: '不需要逐项补全所有活动。先浏览并标记「希望改善」的重点活动，后续只为这些重点场景补充 AI 需求和评估信息。',
+        desc: '不需要逐项补全所有活动。先浏览并标记「希望改善」的重点活动，后续只为这些重点场景填写 AI 需求。',
         right: role
           ? `<div class="head-chip">模板：${esc(role.label)}${kw ? ` · 命中「${esc(kw)}」` : ''} · 带入职责 ${s.duties.length} 条</div>`
           : `<div class="head-chip head-chip--dim">未匹配岗位模板 · 可手动添加业务活动</div>`
@@ -337,6 +405,7 @@ function s03Html(state) {
           <button type="button" class="btn btn--primary" data-action="next-step" data-from="s03">进入第四阶段：写 AI 需求 ${icons.chevronRight(14)}</button>
         </div>
       </footer>
+      </div>
     </div>
   </section>`;
 }
@@ -353,12 +422,12 @@ export function modalLiveHtml(a, meta) {
   return `<div class="live">
     <div class="live__head"><span class="live__tag">实时初筛</span><span class="live__hint">${a.hoursFilled ? '已按公式计算' : '待填工时三数'}</span></div>
     <div class="live__num">${a.hoursFilled ? fmt1(a.annualHours) : '—'} <small>h / 年</small></div>
-    <div class="live__sub">${a.hoursFilled ? `月工时 ${fmt1(a.annualHours / 12)} h/月` : '补齐月次数 / 单次耗时 / 人数后自动计算'}</div>
+    <div class="live__sub">${a.hoursFilled ? `月工时 ${fmt1(a.annualHours / 12)} h/月` : '补齐月次数和单次耗时后自动计算'}</div>
     <div class="live__badges">
       <span class="badge ${a.isCandidate ? 'badge--green' : 'badge--dim'}">${a.isCandidate ? '进入候选' : '未进入候选'}</span>
       ${a.isCandidate ? `<span class="live__form">建议：${esc(a.suggestedForm)}</span>` : ''}
     </div>
-    <div class="live__formula">年工时上界 = 月次数 × 单次耗时 × 人数 ÷ 60 × 12</div>
+    <div class="live__formula">年工时上界 = 月次数 × 单次耗时 ÷ 60 × 12</div>
     <div class="live__sep"></div>
     <div class="live__check-title">初筛清单 <span>阈值 ${th.minAnnualHours} h/年</span></div>
     <ul class="check-list">${checks}</ul>
@@ -385,34 +454,34 @@ export function renderActivityModal(state, modal) {
   const ro = !!modal.readOnly;
   const dis = ro ? 'disabled' : '';
   const secNum = n => `<span class="sec-no">${n}</span>`;
+  const overview = `<section class="msec">
+    <div class="msec__head">${secNum(modal.focusTime ? '02' : '01')}<h4>活动概况</h4></div>
+    ${template ? `<div class="form-grid form-grid--2">${actField('默认纳入业务矩阵', boolSel('included', a.included))}</div>` : ''}
+    ${actField('工作内容描述', `<textarea class="input" rows="3" data-act-field="description" placeholder="从哪里取得资料？经过哪些步骤、反复做什么、最终交给谁？" ${dis}>${esc(a.description)}</textarea>`, 'field--block')}
+    ${actField('主要交付成果', `<input class="input" type="text" placeholder="如提交给科室负责人的图文操作手册" data-act-field="deliverable" value="${esc(a.deliverable)}" ${dis}>`, 'field--block')}
+  </section>`;
+  const workload = `<section class="msec">
+    <div class="msec__head">${secNum(modal.focusTime ? '01' : '02')}<h4>预计耗时</h4></div>
+    <div class="form-grid form-grid--2">
+      ${actField('月发生次数', `<div class="input-unit"><input class="input" type="number" min="0" step="1" data-act-field="monthlyCount" data-act-num="1" value="${a.monthlyCount ?? ''}" placeholder="如 66" ${dis}><span>次 / 月</span></div>`)}
+      ${actField('单次耗时', `<div class="input-unit"><input class="input" type="number" min="0" step="1" data-act-field="minutes" data-act-num="1" value="${a.minutes ?? ''}" placeholder="如 15" ${dis}><span>分钟</span></div>`)}
+    </div>
+    <div class="hint-line">${icons.info(13)}<span>月发生次数可把日均 / 周均折算进来：每天 ≈ 22 次/月，每周 ≈ 4.3 次/月；年工时 = 月次数 × 单次耗时 ÷ 60 × 12。</span></div>
+  </section>`;
 
   const body = `
     <div class="modal__body">
       <div class="modal__main">
-        <section class="msec">
-          <div class="msec__head">${secNum('01')}<h4>活动概况</h4></div>
-          ${template ? `<div class="form-grid form-grid--2">${actField('默认纳入业务矩阵', boolSel('included', a.included))}</div>` : ''}
-          ${actField('工作内容描述', `<textarea class="input" rows="3" data-act-field="description" placeholder="从哪里取得资料？经过哪些步骤、反复做什么、最终交给谁？" ${dis}>${esc(a.description)}</textarea>`, 'field--block')}
-          ${actField('主要交付成果', `<input class="input" type="text" placeholder="如提交给科室负责人的图文操作手册" data-act-field="deliverable" value="${esc(a.deliverable)}" ${dis}>`, 'field--block')}
-        </section>
-
-        <section class="msec">
-          <div class="msec__head">${secNum('02')}<h4>费多少工</h4></div>
-          <div class="form-grid form-grid--2">
-            ${actField('月发生次数', `<div class="input-unit"><input class="input" type="number" min="0" step="1" data-act-field="monthlyCount" data-act-num="1" value="${a.monthlyCount ?? ''}" placeholder="如 66" ${dis}><span>次 / 月</span></div>`)}
-            ${actField('单次耗时', `<div class="input-unit"><input class="input" type="number" min="0" step="1" data-act-field="minutes" data-act-num="1" value="${a.minutes ?? ''}" placeholder="如 15" ${dis}><span>分钟</span></div>`)}
-          </div>
-          <div class="hint-line">${icons.info(13)}<span>月发生次数可把日均 / 周均折算进来：每天 ≈ 22 次/月，每周 ≈ 4.3 次/月；年工时 = 月次数 × 单次耗时 ÷ 60 × 12。</span></div>
-        </section>
+        ${modal.focusTime ? workload + overview : overview + workload}
       </div>
 
       <aside class="modal__aside" id="modalLive">${modalLiveHtml(a, meta)}</aside>
     </div>`;
 
   return `<div class="modal-backdrop" data-action="close-modal-backdrop">
-    <div class="modal modal--activity" role="dialog" aria-modal="true" aria-label="细填业务活动">
+    <div class="modal modal--activity" role="dialog" aria-modal="true" aria-label="${modal.focusTime ? '预计耗时填写' : '细填业务活动'}">
       <header class="modal__head">
-        <div class="modal__eyebrow">DETAIL · 细填细节<span class="sep">·</span>来源：${a.source === 'manual' ? '手动添加' : '岗位模板'}<span class="sep">·</span>${template ? '模板编辑 · 保存配置后生效' : ro ? '只读查看' : '改动实时保存 · 关闭后卡片概览同步刷新'}</div>
+        <div class="modal__eyebrow">${modal.focusTime ? 'WORKLOAD · 预计耗时填写' : 'DETAIL · 活动细节'}<span class="sep">·</span>来源：${a.source === 'manual' ? '手动添加' : '岗位模板'}<span class="sep">·</span>${template ? '模板编辑 · 保存配置后生效' : ro ? '只读查看' : '改动实时保存 · 关闭后卡片概览同步刷新'}</div>
         <button type="button" class="icon-btn" data-action="close-modal" aria-label="关闭">${icons.close(18)}</button>
       </header>
       <div class="modal__title-row">
@@ -471,9 +540,6 @@ function casePanelHtml(state) {
 }
 
 function reqCardHtml(state, r) {
-  const s = state.survey;
-  const meta = state.meta;
-  const forms = [...new Set([r.form, ...(meta.forms || [])].filter(Boolean))];
   const cr = state.ui.caseResult;
   const caseItems = cr && cr.activityId === r.activityId && cr.items ? cr.items : [];
   const refCls = r.refCase?.rel === '高' ? 'badge--green' : r.refCase?.rel === '中' ? 'badge--amber' : 'badge--dim';
@@ -489,7 +555,6 @@ function reqCardHtml(state, r) {
       <input class="input req-name" type="text" data-bind="req.name" data-rid="${r.id}" value="${esc(r.name)}" placeholder="需求名称（未命名）" aria-label="需求名称">
       <span class="badge ${r.complete ? 'badge--green' : 'badge--amber'}" data-req-badge="${r.id}">${r.complete ? '三件事已写齐' : (r.threeReady ? '缺需求名称' : '三件事待补齐')}</span>
       <div class="req-controls">
-        <label class="mini-select"><span>形态</span><select class="mini-select__el" data-change="req-form" data-rid="${r.id}">${forms.map(f => opt(f, f, r.form)).join('')}</select></label>
         <button type="button" class="icon-btn icon-btn--danger" data-action="delete-req" data-rid="${r.id}" title="删除这条需求" aria-label="删除需求 ${r.code}">${icons.trash(15)}</button>
       </div>
     </div>
@@ -527,13 +592,14 @@ function reqFooterText(s) {
 
 function s04Html(state) {
   const s = state.survey;
-  const meta = state.meta;
   const reqs = (s.requirements || []).filter(r=>!r.focusCard);
   const m = s.metrics;
   return `
   <section class="screen screen--survey">
     ${topbar({ variant: 'survey', survey: s, step: 's04', saveState: state.saveState, saveAt: state.saveAt })}
-    <div class="page page--survey">
+    <div class="page page--survey page--guided">
+      ${surveyGuideHtml('s04')}
+      <div class="survey-flow">
       ${pageHeader({
         eyebrow: '第四阶段 · 明确的 AI 需求清单',
         title: '把值得做的场景，逐条加进 AI 需求清单',
@@ -576,6 +642,7 @@ function s04Html(state) {
           <button type="button" class="btn btn--primary" data-action="next-step" data-from="s04">进入第五阶段：在用 AI 场景 ${icons.chevronRight(14)}</button>
         </div>
       </footer>
+      </div>
     </div>
   </section>`;
 }
@@ -652,7 +719,6 @@ function scenarioCardHtml(scenario, index, state) {
         <div>
           ${scenarioChoice(index, 'embeddedInSystem', '是否嵌入业务系统 *', aiTriStates, scenario.embeddedInSystem)}
           ${scenario.embeddedInSystem === '是' ? `<div class="scenario-conditional">
-            ${scenarioText(index, 'embeddedSystems', '嵌入的业务系统 *', scenario.embeddedSystems, '例如：OA、ERP、CRM')}
             ${scenarioSelect(index, 'integrationMode', '系统集成方式 *', aiIntegrationModes, scenario.integrationMode)}
           </div>` : ''}
         </div>
@@ -803,7 +869,7 @@ function s06Html(state) {
             <td>${esc(a.deliverable || '—')}</td>
             <td>${focusIds.has(a.id) ? '希望改善' : '—'}</td>
             <td>${a.hoursFilled ? fmt1(a.annualHours)+' h' : '—'}</td>
-            <td><button type="button" class="link-btn" data-action="open-activity" data-id="${esc(a.id)}" data-readonly="1">查看详情</button></td></tr>`).join('')}</tbody>
+            <td><button type="button" class="link-btn" data-action="view-activity-detail" data-id="${esc(a.id)}">查看详情</button></td></tr>`).join('')}</tbody>
         </table></div>
       </section>
 
@@ -815,7 +881,6 @@ function s06Html(state) {
           ${s.requirements.map(r => `<div class="s05-req-row">
             <span class="req-code">${r.code}</span>
             <div class="s05-req-name"><b>${esc(r.name || '未命名需求')}</b><span class="td-sub">${esc(r.activityName || '未关联活动')}</span></div>
-            <span class="s05-req-form">${esc(r.form || '形态待定')}</span>
             <span class="badge ${r.complete ? 'badge--green' : 'badge--amber'}">${r.complete ? '三件事已写齐' : (r.threeReady ? '缺需求名称' : '三件事待补齐')}</span>
             <button type="button" class="link-btn" data-action="view-req" data-rid="${r.id}">查看详情 ${icons.chevronRight(12)}</button>
           </div>`).join('')}
@@ -842,7 +907,7 @@ function s06Html(state) {
               <span><b>SOP</b> ${esc(item.hasSop || '—')}</span>
               <span><b>是否 Skill</b> ${esc(item.isSkill || '—')}</span>
               <span><b>软硬件结合</b> ${esc(item.hardwareSoftware || '—')}</span>
-              <span><b>业务系统</b> ${esc(item.embeddedSystems || '—')}</span>
+              <span><b>系统集成方式</b> ${esc(item.integrationMode || '—')}</span>
             </div>
           </article>`).join('')}
         </div>` : s.form?.aiScenarioUse === '无' ? emptyState({ icon: 'doc', title: '当前暂无在用 AI 场景', desc: s.form?.noAiScenarioNote || '填写人已确认目前没有投入使用的 AI 场景。' }) : emptyState({ icon: 'spark', title: '尚未填写在用 AI 场景', desc: '请回到第五阶段确认当前是否有正在使用的 AI 场景。', action: submitted ? '' : `<button class="btn btn--ghost btn--sm" data-action="goto-step" data-step="s05">去第五阶段填写</button>` })}
@@ -890,7 +955,6 @@ function renderReqModal(state, rid) {
       </div>
       <div class="req-detail__meta">
         <div><span>关联活动</span><b>${esc(r.activityName || '未关联')}</b></div>
-        <div><span>AI 形态</span><b>${esc(r.form || '—')}</b></div>
         <div><span>更新时间</span><b>${esc(fmtDate(r.updatedAt))}</b></div>
       </div>
       <div class="req-detail__body">
@@ -907,6 +971,47 @@ function renderReqModal(state, rid) {
         <div class="modal__foot-hint">${s.status === 'submitted' ? '已提交 · 只读' : '可回到第四阶段继续修改'}</div>
         <div class="modal__foot-actions">
           ${s.status !== 'submitted' ? `<button type="button" class="btn btn--ghost" data-action="goto-step" data-step="s04">去第四阶段编辑</button>` : ''}
+          <button type="button" class="btn btn--primary" data-action="close-modal">关闭</button>
+        </div>
+      </footer>
+    </div>
+  </div>`;
+}
+
+function renderActivityDetailModal(state, id) {
+  const s = state.survey;
+  const activity = s.activities.find((item) => item.id === id);
+  if (!activity) return '';
+  const detail = (s.form?.activities || []).find((item) => item.id === id) || {};
+  const duty = s.duties.find((item) => item.id === detail.duty);
+  const focused = !!detail.focus;
+  const block = (label, text) => `<div class="req-detail__block"><span>${esc(label)}</span><p>${esc(text || '—')}</p></div>`;
+  return `<div class="modal-backdrop" data-action="close-modal-backdrop">
+    <div class="modal modal--req" role="dialog" aria-modal="true" aria-label="活动填写详情">
+      <header class="modal__head">
+        <div class="modal__eyebrow">FILL DETAIL · 当前填写详情</div>
+        <button type="button" class="icon-btn" data-action="close-modal" aria-label="关闭">${icons.close(18)}</button>
+      </header>
+      <div class="req-detail__title">
+        <h3>${esc(activity.name || '未命名活动')}</h3>
+        <span class="badge ${focused ? 'badge--green' : 'badge--dim'}">${focused ? '希望改善' : '未标记希望改善'}</span>
+      </div>
+      <div class="req-detail__meta">
+        <div><span>自动匹配职责</span><b>${esc(duty?.name || '待关联')}</b></div>
+        <div><span>预计年工时</span><b>${activity.hoursFilled ? fmt1(activity.annualHours) + ' h / 年' : '未填写'}</b></div>
+        <div><span>预计耗时</span><b>${activity.hoursFilled ? `${fmt1(activity.monthlyCount)} 次/月 · ${fmt1(activity.minutes)} 分钟/次` : '—'}</b></div>
+      </div>
+      <div class="req-detail__body">
+        ${focused
+          ? block('痛点描述', sceneTextValue(detail, 'pains', s.form?.config)) +
+            block('用到哪些资料', sceneTextValue(detail, 'inputs', s.form?.config)) +
+            block('希望 AI 帮忙做什么', sceneTextValue(detail, 'actions', s.form?.config)) +
+            block('希望得到什么结果', sceneTextValue(detail, 'outputs', s.form?.config))
+          : '<div class="req-detail__block"><span>AI 需求详细填写</span><p>该活动未标记「希望改善」，因此只记录了预计耗时。</p></div>'}
+      </div>
+      <footer class="modal__foot">
+        <div class="modal__foot-hint">${s.status === 'submitted' ? '已提交 · 只读' : '当前填写内容与第 3、4 阶段保持一致'}</div>
+        <div class="modal__foot-actions">
           <button type="button" class="btn btn--primary" data-action="close-modal">关闭</button>
         </div>
       </footer>
@@ -982,6 +1087,7 @@ export function renderOverlays(state) {
   }
   if (m.type === 'activity' && state.survey) return renderActivityModal(state, m);
   if (m.type === 'req' && state.survey) return renderReqModal(state, m.rid);
+  if (m.type === 'activity-detail' && state.survey) return renderActivityDetailModal(state, m.id);
   if (m.type === 'export') return renderExportModal(state, m.surveyId);
   return '';
 }

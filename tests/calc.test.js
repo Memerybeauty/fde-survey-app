@@ -4,6 +4,7 @@ import {
   THRESHOLDS, toNum, hasHours, annualHours, suggestForm, priorityOf,
   evaluateActivity, isThreeReady, isRequirementComplete, computeMetrics, progressOf
 } from '../server/services/calc.js';
+import { proposal, sceneTextValue } from '../public/js/model.js';
 
 const base = {
   name: '日常巡检', category: '运维', hasSop: false, monthlyCount: 10, minutes: 30, people: 1,
@@ -122,4 +123,23 @@ test('汇总指标与阶段进度', () => {
   assert.equal(p2.step6, true);
   const p3 = progressOf({ status: 'draft', profile: {}, duties: [] }, [], []);
   assert.deepEqual(p3.completed, [false, false, false, false, false, false]);
+});
+
+test('旧选项值转成预设描述句，已经填写的自然语言保持不变', () => {
+  const activity = {
+    name: 'AI智能体评测',
+    materials: '评测集（业务提供）',
+    deliverable: 'agent评估报告',
+    pains: ['重复劳动'],
+    inputs: ['评测集（业务提供）'],
+    actions: ['执行固定操作'],
+    outputs: ['agent评估报告', '测试用例', '其他']
+  };
+  assert.equal(sceneTextValue(activity, 'pains'), '当前主要痛点是重复劳动，希望优先改善这一环节。');
+  assert.equal(sceneTextValue(activity, 'inputs'), '需要用到评测集（业务提供）等资料。');
+  assert.equal(sceneTextValue(activity, 'actions'), '希望 AI 能执行固定操作，并保留必要的人工确认。');
+  assert.equal(sceneTextValue(activity, 'outputs'), '希望产出agent评估报告、测试用例、其他，由填写人复核后使用。');
+  const natural = { ...activity, inputs: ['业务系统导出的合同明细，需包含签署日期和金额字段。'] };
+  assert.equal(sceneTextValue(natural, 'inputs'), '业务系统导出的合同明细，需包含签署日期和金额字段。');
+  assert.match(proposal(activity).input, /需要用到评测集（业务提供）等资料/);
 });

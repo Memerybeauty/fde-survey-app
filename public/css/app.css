@@ -618,6 +618,28 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; }
 .screen { min-height: 100vh; }
 .page { max-width: 1320px; margin: 0 auto; padding: 26px clamp(16px, 3.2vw, 44px) 110px; }
 .page--wide { max-width: 1380px; }
+.page--guided { max-width: 1560px; display: grid; grid-template-columns: 216px minmax(0, 1fr); gap: 26px; align-items: start; }
+.survey-flow { min-width: 0; }
+.survey-guide {
+  position: sticky; top: calc(var(--topbar-h) + 22px); min-width: 0; padding: 4px 0 4px 17px;
+  border-left: 2px solid rgba(59, 130, 245, .42);
+}
+.survey-guide__eyebrow {
+  display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600;
+  color: var(--blue-soft); letter-spacing: .04em;
+}
+.survey-guide__step {
+  margin-top: 18px; font-family: var(--font-mono); font-size: 34px; font-weight: 600;
+  line-height: 1; color: rgba(59, 130, 245, .42);
+}
+.survey-guide h2 { margin: 10px 0 8px; font-size: 16px; line-height: 1.5; color: var(--text); }
+.survey-guide__intro { margin: 0 0 18px; font-size: 12px; line-height: 1.7; color: var(--muted); }
+.survey-guide__items { display: flex; flex-direction: column; gap: 14px; }
+.survey-guide__item b { display: block; margin-bottom: 3px; font-size: 12.5px; font-weight: 600; color: var(--text-2); }
+.survey-guide__item span { display: block; font-size: 11.5px; line-height: 1.7; color: var(--muted); overflow-wrap: anywhere; }
+.survey-guide__output { margin-top: 20px; padding-top: 12px; border-top: 1px solid var(--c-neu-line-16); }
+.survey-guide__output b { display: block; margin-bottom: 4px; font-size: 10.5px; color: var(--c-neu-ink-07); }
+.survey-guide__output span { display: block; font-size: 11.5px; line-height: 1.6; color: var(--blue-soft); }
 .page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
 .page-head__main { min-width: 0; flex: 1 1 420px; }
 .page-head__right { min-width: 0; max-width: 100%; }
@@ -1228,6 +1250,11 @@ details.optional.card.pad[open] > summary { margin-bottom: 10px; }
   .case-grid { grid-template-columns: repeat(auto-fit, minmax(176px, 1fr)); }
   .stepper { gap: 2px; }
   .step { padding-right: 8px; gap: 6px; }
+}
+
+@media (max-width: 1100px) {
+  .page--guided { max-width: 1320px; grid-template-columns: minmax(0, 1fr); }
+  .survey-guide { display: none; }
 }
 
 @media (max-width: 1024px) {

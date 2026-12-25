@@ -65,12 +65,43 @@ export const verified = (a) => ['本人确认','修改确认','自动生成'].in
 export const confirmedHours = (a, c) => (a.checked ? workload(a, c) : null);
 export const total = (s) =>
   Math.round(active(s).reduce((n, a) => n + (confirmedHours(a, s.config) || 0), 0) * 10) / 10;
+
+export const sceneTextKeys = ['pains', 'inputs', 'actions', 'outputs'];
+
+export function sceneTextValue(a, key, config = {}) {
+  const values = Array.isArray(a?.[key])
+    ? [...new Set(a[key].map((value) => String(value || '').trim()).filter(Boolean))]
+    : [];
+  if (!values.length) return '';
+  const allowed = {
+    pains: config.pains || defaults.pains,
+    inputs: [...(config.inputs || defaults.inputs), a.materials].filter(Boolean),
+    actions: config.actions || defaults.actions,
+    outputs: [...(config.outputs || defaults.outputs), a.deliverable].filter(Boolean)
+  }[key] || [];
+  if (!values.every((value) => allowed.includes(value))) return values.join('；');
+  const list = values.join('、');
+  if (key === 'pains') return `当前主要痛点是${list}，希望优先改善这一环节。`;
+  if (key === 'inputs') return `需要用到${list}等资料。`;
+  if (key === 'actions') return `希望 AI 能${list}，并保留必要的人工确认。`;
+  if (key === 'outputs') return `希望产出${list}，由填写人复核后使用。`;
+  return values.join('；');
+}
+
 export function proposal(a) {
+  const painText = sceneTextValue(a, 'pains');
+  const inputText = sceneTextValue(a, 'inputs');
+  const outputText = sceneTextValue(a, 'outputs');
+  const rawAction = a.actions.join('、');
+  const actionTitle = rawAction
+    .replace(/^希望 AI 能/, '')
+    .replace(/，并保留必要的人工确认。?$/, '')
+    .slice(0, 30);
   return {
-    title: a.name + ' · ' + a.actions.join('、'),
-    problem: a.name + '中存在' + a.pains.join('、') + '，希望改善' + (a.goal || '当前工作效率') + '。',
-    input: a.inputs.join('、'),
-    output: a.outputs.join('、'),
+    title: a.name + ' · ' + actionTitle,
+    problem: painText || `${a.name}中存在${a.pains.join('、')}，希望改善${a.goal || '当前工作效率'}。`,
+    input: inputText || a.inputs.join('、'),
+    output: outputText || a.outputs.join('、'),
     acceptance: '对照原始资料抽查输出，由本人复核并记录' + (a.goal || '改善效果')
   };
 }
@@ -80,9 +111,12 @@ export function direction(a) {
   if (!['不涉及', '否'].includes(a.risk) || !['不涉及', '否'].includes(a.production)) return '待补充调研';
   if (a.access && a.access !== '直接获取') return '数据准备';
   if (!a.access || !a.rule) return '待补充调研';
-  if (a.actions.includes('尚不明确')) return '待补充调研';
-  if (a.rule === '没有' && a.pains.includes('反复沟通')) return '流程优化';
-  if (a.actions.includes('执行固定操作')) return a.actions.length > 1 ? 'AI + 自动化' : '传统自动化';
+  if (a.actions.some((value) => value.includes('尚不明确'))) return '待补充调研';
+  if (a.rule === '没有' && a.pains.some((value) => value.includes('反复沟通'))) return '流程优化';
+  if (a.actions.some((value) => value.includes('执行固定操作'))) {
+    const multiple = a.actions.length > 1 || /、/.test(a.actions[0] || '');
+    return multiple ? 'AI + 自动化' : '传统自动化';
+  }
   return 'AI 辅助办公';
 }
 const filled = (v) => typeof v === 'string' && !!v.trim();
