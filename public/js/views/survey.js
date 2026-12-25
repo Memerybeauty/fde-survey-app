@@ -55,19 +55,12 @@ const surveyGuides = {
     title: '用四句话说明希望 AI 解决什么',
     intro: '每个重点活动填写四段文字。写具体动作、资料和结果，不要只写「重复劳动」「提效」这类结论。',
     items: [
-      ['痛点描述', '写清在哪个环节、做什么时耗时或容易出错，以及当前做法。'],
-      ['用到哪些资料', '写出来源、文件或记录名称、关键字段，以及资料由谁提供。'],
-      ['希望 AI 做什么', '用动词写清 AI 接手的具体动作，例如提取、核对、筛选、汇总或生成初稿。'],
-      ['希望得到什么结果', '写清产出形式、异常怎么标出、交给谁，以及哪些内容必须人工复核。']
+      ['痛点描述', '写清谁在什么场景做什么、目前的人工做法，哪一步耗时、易错或依赖经验，造成什么影响，以及希望改善到什么程度。'],
+      ['用到哪些资料', '写资料或系统、文件和记录名称、关键字段、来源与提供频率；如涉及权限申请、脱敏或无法获取，也要说明。'],
+      ['希望 AI 做什么', '写 AI 接手的具体动作和边界，例如提取、比对、归类、生成初稿或提醒；说明哪些判断必须由人工完成。'],
+      ['希望得到什么结果', '写输出形式、必须包含的内容、交给谁、缺失或异常如何标记，以及人工复核、授权或写入系统的边界。']
     ],
-    output: '重点场景描述 + 自动生成的 AI 需求',
-    exampleTitle: '需求描述示例',
-    examples: [
-      ['痛点描述', 'Agent 上线前要逐条运行评测集并比对预期答案，重复操作多，异常样本和评分口径容易漏记。'],
-      ['用到哪些资料', '评测集（业务提供）、Agent 回复记录、预期答案、评分规则、历史缺陷清单。'],
-      ['希望 AI 做什么', '整理每题的回答和耗时，按评分规则检查遗漏与异常，归类问题并生成初稿。'],
-      ['希望得到什么结果', 'Agent 评估报告和测试用例清单，标明未通过项、判断依据及需人工复核的异常。']
-    ]
+    output: '重点场景描述 + 自动生成的 AI 需求'
   },
   s05: {
     step: '05',
@@ -84,42 +77,9 @@ const surveyGuides = {
   }
 };
 
-function guideExcerpt(value, max = 46) {
-  const raw = String(value || '')
-    .replace(/\s+/g, ' ')
-    .replace(/^(?:需提供|验收步骤)\s*[:：]\s*/u, '')
-    .replace(/^\d+[）.)、]\s*/u, '')
-    .trim();
-  if (!raw) return '—';
-  if (raw.length <= max) return raw;
-  const segments = raw.match(/[^，。；;]+[，。；;]?/gu) || [raw];
-  let out = '';
-  for (const segment of segments) {
-    if (out && (out + segment).length > max) break;
-    out += segment;
-    if (/[。；;]$/u.test(out)) break;
-  }
-  if (!out) out = raw.slice(0, max);
-  return out.replace(/[，、；;]$/u, '') + '…';
-}
-
-function surveyGuideHtml(step, context = {}) {
-  let guide = surveyGuides[step];
+function surveyGuideHtml(step) {
+  const guide = surveyGuides[step];
   if (!guide) return '';
-  if (step === 's04' && context.requirement) {
-    const requirement = context.requirement;
-    guide = {
-      ...guide,
-      exampleTitle: `${requirement.code || 'R01'} 需求描述示例`,
-      exampleContext: requirement.name || '新增 AI 需求',
-      examples: [
-        ['① 痛点与目标', guideExcerpt(requirement.problem)],
-        ['② 输入资料', guideExcerpt(requirement.input)],
-        ['③ 期望输出', guideExcerpt(requirement.output)],
-        ['验收与复核', guideExcerpt(requirement.acceptance)]
-      ]
-    };
-  }
   return `<aside class="survey-guide" data-guide-step="${step}" aria-label="${esc(guide.title)}">
     <div class="survey-guide__eyebrow">${icons.info(14)}<span>本页填写说明</span></div>
     <div class="survey-guide__step">${guide.step}</div>
@@ -128,11 +88,6 @@ function surveyGuideHtml(step, context = {}) {
     <div class="survey-guide__items">
       ${guide.items.map(([label, text]) => `<div class="survey-guide__item"><b>${esc(label)}</b><span>${esc(text)}</span></div>`).join('')}
     </div>
-    ${guide.examples ? `<div class="survey-guide__examples">
-      <b>${esc(guide.exampleTitle || '填写示例')}</b>
-      ${guide.exampleContext ? `<small>${esc(guide.exampleContext)}</small>` : ''}
-      ${guide.examples.map(([label, text]) => `<div><span>${esc(label)}</span><p>${esc(text)}</p></div>`).join('')}
-    </div>` : ''}
     <div class="survey-guide__output"><b>本页产出</b><span>${esc(guide.output)}</span></div>
   </aside>`;
 }
@@ -565,7 +520,7 @@ function s04Html(state) {
   <section class="screen screen--survey">
     ${topbar({ variant: 'survey', survey: s, step: 's04', saveState: state.saveState, saveAt: state.saveAt })}
     <div class="page page--survey page--guided">
-      ${surveyGuideHtml('s04', { requirement: reqs[0] })}
+      ${surveyGuideHtml('s04')}
       <div class="survey-flow">
       ${pageHeader({
         eyebrow: '第四阶段 · 明确的 AI 需求清单',

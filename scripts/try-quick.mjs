@@ -538,7 +538,10 @@ try {
   assert.equal(await page.locator('[data-bind="req.input"]').inputValue(),'归档记录');
   assert.equal(await page.locator('[data-bind="req.output"]').inputValue(),'生成差异清单');
   assert.ok(await page.getByText('自动关联活动').count());
-  assert.match(await page.locator('.survey-guide[data-guide-step="s04"]').innerText(),/R01 需求描述示例[\s\S]+归档核查助手[\s\S]+人工比对耗时/);
+  const s04Guide=await page.locator('.survey-guide[data-guide-step="s04"]').innerText();
+  assert.doesNotMatch(s04Guide,/R01 需求描述示例/);
+  assert.match(s04Guide,/写清谁在什么场景做什么/);
+  assert.match(s04Guide,/写资料或系统、文件和记录名称/);
   assert.equal(await page.locator('[data-change="req-form"]').count(),0);
   assert.equal(await page.locator('[data-action="req-phrase"]').count(),0);
   const acceptance=page.locator('[data-bind="req.acceptance"]');
