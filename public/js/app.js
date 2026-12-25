@@ -31,6 +31,7 @@ const state = {
     workItems: null,
     workPreviewId: null,
     workStale: false,
+    autoGenerationUnavailable: false,
     modal: null,
     recordsQuery: '',
     recordsStatus: 'all',
@@ -220,6 +221,7 @@ function setSurvey(s) {
     state.ui.workItems = null;
     state.ui.workPreviewId = null;
     state.ui.workStale = false;
+    state.ui.autoGenerationUnavailable = false;
   }
   state.survey = s;
   state.surveyId = s.id;
@@ -746,6 +748,7 @@ function addWorkItem() {
   const items = workItemDraft();
   items.push({ id: `wi_${crypto.randomUUID()}`, title: '', description: '', sourceQuote: '' });
   state.ui.workItems = items;
+  state.ui.autoGenerationUnavailable = false;
   renderScrollKeep();
   const rows = document.querySelectorAll('.work-item-row');
   const last = rows[rows.length - 1];
@@ -759,6 +762,7 @@ function deleteWorkItem(index) {
   if (!items[index]) return;
   items.splice(index, 1);
   state.ui.workItems = items;
+  state.ui.autoGenerationUnavailable = false;
   renderScrollKeep();
 }
 
@@ -772,6 +776,7 @@ async function previewWorkItemsAction() {
   state.ui.workItems = data.items || [];
   state.ui.workPreviewId = data.previewId || null;
   state.ui.workStale = false;
+  state.ui.autoGenerationUnavailable = false;
   renderScrollKeep();
   toast(data.notice || 'AI 已拆出工作事项，请核对', 'success', 2800);
 }
@@ -798,7 +803,18 @@ async function generateActivitiesForMatrix() {
   if (!saved) return null;
   const signature = workItemsSignature(saved.form?.workItems || []);
   if (saved.activities.length && saved.form?.generatedActivitySignature === signature) return saved;
-  const preview = await api.post(`/api/surveys/${saved.id}/activities/preview`, {});
+  if (state.ui.autoGenerationUnavailable) return saved;
+  let preview;
+  try {
+    preview = await api.post(`/api/surveys/${saved.id}/activities/preview`, {});
+  } catch (err) {
+    if (err instanceof ApiError && err.code === 'NO_MODEL') {
+      state.ui.autoGenerationUnavailable = true;
+      toast('当前未配置 AI，已进入业务矩阵，可手动添加业务活动', 'info', 3200);
+      return saved;
+    }
+    throw err;
+  }
   const selected = (preview.activities || []).map((item) => item.key);
   if (!selected.length) throw new Error('AI 没有生成可纳入业务矩阵的活动');
   const result = await api.post(`/api/surveys/${saved.id}/activities/generate`, {
@@ -1132,6 +1148,7 @@ function handleBoundInput(t) {
     if (field === 'summary' && val !== s.profile.summary) {
       state.ui.workPreviewId = null;
       state.ui.workStale = workItemDraft().length > 0;
+      state.ui.autoGenerationUnavailable = false;
     }
     if (field==='department' && val.trim() && val!==s.profile.department) {
       const role=state.meta.roles.find(r=>r.label===s.profile.role);
@@ -1189,6 +1206,7 @@ function handleWorkItemInput(t) {
   if (!items[index]) return;
   items[index][field] = t.value;
   state.ui.workItems = items;
+  state.ui.autoGenerationUnavailable = false;
   if (state.ui.workStale) state.ui.workStale = false;
 }
 

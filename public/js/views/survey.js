@@ -169,7 +169,7 @@ function statCardsHtml(s) {
   return `
     <div class="stat"><span class="stat__label">已纳入盘点的业务活动</span><div class="stat__val"><b>${m.includedCount}</b><small>条</small></div></div>
     <div class="stat stat--green"><span class="stat__label">迫切希望改善的 AI 场景</span><div class="stat__val"><b>${m.focusCount}</b><small>条</small></div></div>
-    <div class="stat"><span class="stat__label">团队年工时上界</span><div class="stat__val"><b>${fmt1(m.totalAnnualHours)}</b><small>h / 年</small></div></div>
+    <div class="stat"><span class="stat__label">预计年工时合计</span><div class="stat__val"><b>${fmt1(m.totalAnnualHours)}</b><small>h / 年</small></div></div>
     <div class="stat"><span class="stat__label">工时未填 · 选填</span><div class="stat__val"><b>${included.filter(a=>a.missingHours).length}</b><small>条</small></div></div>`;
 }
 
@@ -321,7 +321,7 @@ function s02Html(state) {
         <div class="row-actions duty-suggest work-actions">
           <button type="button" class="btn btn--primary-soft" data-action="preview-work-items">${icons.spark(14)} AI 拆解工作事项</button>
           <button type="button" class="btn btn--ghost" data-action="add-work-item">${icons.plus(14)} 补充工作事项</button>
-          <span class="hint">${state.meta.deepseek ? '只根据本页填写内容拆解，不套用岗位模板，也不匹配案例。点击后会发送至 DeepSeek，请勿填写敏感信息。' : '当前未配置 DeepSeek。AI 按钮会提示不可用，不会回退到岗位模板；仍可手动补充工作事项。'}</span>
+          <span class="hint">${state.meta.deepseek ? '只根据本页填写内容拆解，不套用岗位模板，也不匹配案例。点击后会发送至 DeepSeek，请勿填写敏感信息。' : '当前未配置 DeepSeek。仍可手动补充工作事项，进入业务矩阵后手动添加业务活动。'}</span>
         </div>
         ${state.ui.workStale ? '<div class="tip-strip warning">日常工作内容已修改，请重新点击「AI 拆解工作事项」更新工作事项。</div>' : ''}
       </section>
@@ -391,10 +391,10 @@ function s03Html(state) {
     : `<div class="act-grid__empty">${emptyState({
         icon: 'search',
         title: eligible.length ? '当前筛选下没有业务活动' : '暂无符合条件的业务活动',
-        desc: eligible.length ? '可切换筛选条件。' : '请返回岗位描述重新拆解，或添加有明确动作和交付物的工作。',
+        desc: eligible.length ? '可切换筛选条件。' : '请返回工作事项重新拆解，或添加有明确动作和交付物的工作。',
         action: eligible.length
           ? `<button class="btn btn--ghost btn--sm" data-action="filter-activity" data-filter="all">查看全部</button>`
-          : `<button class="btn btn--ghost btn--sm" data-action="add-activity">${icons.plus(14)} 手动添加一条任务</button>`
+          : `<button class="btn btn--ghost btn--sm" data-action="add-activity">${icons.plus(14)} 手动添加业务活动</button>`
       })}</div>`;
 
   return `
@@ -420,7 +420,7 @@ function s03Html(state) {
         <div class="matrix-actions">
           <button type="button" class="btn btn--ghost btn--sm" data-action="bulk-include" data-value="1" ${!eligible.length ? 'disabled' : ''}>全部纳入</button>
           <button type="button" class="btn btn--ghost btn--sm" data-action="bulk-include" data-value="0" ${!eligible.length ? 'disabled' : ''}>全部取消纳入</button>
-          <button type="button" class="btn btn--primary-soft btn--sm" data-action="add-activity">${icons.plus(14)} 手动添加一条任务</button>
+          <button type="button" class="btn btn--primary-soft btn--sm" data-action="add-activity">${icons.plus(14)} 手动添加业务活动</button>
         </div>
       </div>
 
@@ -799,7 +799,7 @@ function s06Html(state) {
       <div class="stat-grid stat-grid--4">
         <div class="stat"><span class="stat__label">已纳入盘点的业务活动</span><div class="stat__val"><b>${m.includedCount}</b><small>条</small></div></div>
         <div class="stat stat--green"><span class="stat__label">希望改善的活动</span><div class="stat__val"><b>${matrix.filter(a => focusIds.has(a.id)).length}</b><small>条</small></div></div>
-        <div class="stat"><span class="stat__label">团队年工时上界</span><div class="stat__val"><b>${fmt1(m.totalAnnualHours)}</b><small>h / 年</small></div></div>
+        <div class="stat"><span class="stat__label">预计年工时合计</span><div class="stat__val"><b>${fmt1(m.totalAnnualHours)}</b><small>h / 年</small></div></div>
         <div class="stat"><span class="stat__label">明确的 AI 需求</span><div class="stat__val"><b>${m.requirementCount}</b><small>条 · 三件事齐 ${m.completeRequirementCount} 条</small></div></div>
       </div>
 
@@ -808,7 +808,7 @@ function s06Html(state) {
           <div><h3 class="card-title">已纳入的业务矩阵</h3><span class="sub">共 ${matrix.length} 项</span></div>
         </div>
         <div class="table-wrap"><table class="data-table cand-table">
-          <thead><tr><th>业务活动</th><th>业务描述</th><th>交付物</th><th>改善意愿</th><th>团队年工时上界</th><th>详情</th></tr></thead>
+          <thead><tr><th>业务活动</th><th>业务描述</th><th>交付物</th><th>改善意愿</th><th>预计年工时</th><th>详情</th></tr></thead>
           <tbody>${matrix.map(a => `<tr>
             <td><b class="td-main">${esc(a.name)}</b></td>
             <td>${esc(a.description || '—')}</td>

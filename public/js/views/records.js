@@ -130,7 +130,7 @@ export function renderRecords(state) {
         <div class="stat"><span class="stat__label">全部记录</span><div class="stat__val"><b>${overall.surveys}</b><small>份</small></div></div>
         <div class="stat"><span class="stat__label">已提交</span><div class="stat__val"><b class="c-green">${overall.submitted}</b><small>份</small></div></div>
         <div class="stat"><span class="stat__label">草稿</span><div class="stat__val"><b>${overall.drafts}</b><small>份</small></div></div>
-        <div class="stat"><span class="stat__label">团队年工时上界合计</span><div class="stat__val"><b>${fmt1(overall.totalAnnualHours)}</b><small>h / 年</small></div></div>
+        <div class="stat"><span class="stat__label">预计年工时合计</span><div class="stat__val"><b>${fmt1(overall.totalAnnualHours)}</b><small>h / 年</small></div></div>
       </div>
       <div class="card records-card">
         <div class="records-card__head">${toolbar}</div>

@@ -200,6 +200,7 @@ try {
       assert.match(await page.locator('.modal__eyebrow').innerText(),/预计耗时填写/);
       assert.equal(await page.locator('#modalLive,.modal__aside').count(),0);
       assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-act-field')),'monthlyCount');
+      await snap('workload-modal');
       assert.ok(await page.locator('.duty-group').count()>=1);
       assert.match(await page.locator('.duty-group').first().innerText(),/整理访谈纪要/);
       assert.equal(await page.locator('[data-act-field="duty"],[data-act-field="category"],[data-act-field="hasSop"],[data-act-field="sopName"],[data-act-field="people"],[data-act-field="participantDepartment"]').count(),0);
@@ -312,7 +313,7 @@ try {
       assert.match(await scenarioModal.innerText(),/Skill\s+是/);
       await scenarioModal.locator('[data-action="close-modal"]').last().click();
     }
-    assert.deepEqual(await page.locator('.cand-table th').allTextContents(),['业务活动','业务描述','交付物','改善意愿','团队年工时上界','详情']);
+    assert.deepEqual(await page.locator('.cand-table th').allTextContents(),['业务活动','业务描述','交付物','改善意愿','预计年工时','详情']);
     if (i === 4) assert.equal(await page.locator('.cand-table tbody tr').filter({hasText:'希望改善'}).count(), 1);
     assert.equal(await page.locator('.cand-table tbody tr').count(), 1);
     if (i !== 1) {
