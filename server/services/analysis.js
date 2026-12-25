@@ -113,6 +113,7 @@ export function analyze(surveys, reviews = {}) {
         '产品形态',
         '其他产品形态',
         '是否智能体',
+        '是否 Skill',
         '智能体工作方式',
         '是否软硬件结合',
         '软硬件组成',
@@ -236,7 +237,7 @@ export function analyze(surveys, reviews = {}) {
         tabs.在用AI场景.push([
           id, s.aiScenarioUse || '', i + 1, item.name, item.status, item.content, linked,
           item.scope, item.frequency, item.hasSop, item.sopName, item.sopSteps,
-          item.productForms || [], item.productOther, item.isAgent, item.agentMode,
+          item.productForms || [], item.productOther, item.isAgent, item.isSkill || '', item.agentMode,
           item.hardwareSoftware, item.hardwareDetails, item.embeddedInSystem,
           item.embeddedSystems, item.integrationMode, item.toolPlatform,
           item.effect, item.limitations, ''
@@ -244,7 +245,7 @@ export function analyze(surveys, reviews = {}) {
       });
     } else {
       tabs.在用AI场景.push([
-        id, s.aiScenarioUse || '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', s.noAiScenarioNote || ''
+        id, s.aiScenarioUse || '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', s.noAiScenarioNote || ''
       ]);
     }
     if (!s.integrated) tabs.待补充事项.push([id, s.role, '历史调研，无个人工时确认记录']);

@@ -48,6 +48,8 @@ let saveErrorNotified = false;
 let routeToken = 0;
 let caseToken = 0;
 let actionBusy = false;
+let employeeTimer = null;
+let employeeLookupToken = 0;
 
 const $ = sel => document.querySelector(sel);
 
@@ -287,7 +289,7 @@ function prepareCasesForStep() {
 // Older browsers lack field-sizing: content.
 function sizeTextareas() {
   if (CSS.supports('field-sizing','content')) return;
-  document.querySelectorAll('.duty-desc,.duty-deliver,#draftText,.req-field textarea').forEach(t=>{
+  document.querySelectorAll('.duty-desc,.duty-deliver,#draftText,.req-field textarea,.scenario-textarea').forEach(t=>{
     t.style.height='auto';
     t.style.height=(t.scrollHeight+2)+'px';
   });
@@ -771,20 +773,18 @@ async function generateDraft() {
   const text = $('#draftText').value.trim();
   if (!hasDemand({problem:text})) return toast('请先描述实际问题或希望 AI 完成的工作','warn');
   const sid = state.survey.id;
-  const activityId = $('#draftActivitySelect').value;
-  const activity = state.survey.activities.find(a => a.id === activityId);
 
   await flushSaves();
   if (hasPending() || !isEditable() || state.survey.id !== sid) return;
-  const fields = await api.post(`/api/surveys/${sid}/describe-demand`,{text,activityId});
+  const fields = await api.post(`/api/surveys/${sid}/describe-demand`,{text});
   if (state.survey?.id !== sid || state.step !== 's04') return;
-  if ($('#draftText').value.trim() !== text || $('#draftActivitySelect').value !== activityId)
-    return toast('描述或关联活动已改变，请重新生成','warn');
+  if ($('#draftText').value.trim() !== text)
+    return toast('描述已改变，请重新生成','warn');
   await flushSaves();
   if (hasPending() || !isEditable() || state.survey.id !== sid) return;
   const resp = await api.post(`/api/surveys/${sid}/requirements`,{
-    ...fields,activityId:activityId || null,
-    form:activity?.suggestedForm && activity.suggestedForm !== '—' ? activity.suggestedForm : 'AI 助手 / 问答'
+    ...fields,
+    form:'AI 助手 / 问答'
   });
   if (state.survey?.id !== sid) return;
   if (state.ui.draftText.trim() === text) state.ui.draftText = '';
@@ -928,7 +928,7 @@ async function deleteAiScenario(index) {
   if (hasContent) {
     const ok = await confirmDialog({
       title: '删除在用 AI 场景',
-      message: `确定删除「<b>${esc(item.name || '未命名场景')}</b>」？该场景的 SOP、产品形态和系统融合信息将一并移除。`,
+      message: `确定删除「<b>${esc(item.name || '未命名场景')}</b>」？该场景的 SOP、智能体、Skill 和系统融合信息将一并移除。`,
       confirmText: '删除', danger: true
     });
     if (!ok) return;
@@ -1121,6 +1121,38 @@ function refreshReqCard(rid) {
   }
 }
 
+function lookupEmployeeByNo(value) {
+  clearTimeout(employeeTimer);
+  const employeeNo = String(value || '').trim();
+  const token = ++employeeLookupToken;
+  if (!employeeNo) return;
+  const sid = state.survey?.id;
+  employeeTimer = setTimeout(async () => {
+    try {
+      const employee = await api.get(`/api/employees/${encodeURIComponent(employeeNo)}`);
+      if (token !== employeeLookupToken || !employee?.found || !isEditable() ||
+          state.survey?.id !== sid || state.survey.profile.employeeNo.trim() !== employeeNo) return;
+      let changed = false;
+      for (const key of ['name', 'department', 'role']) {
+        if (!employee[key] || state.survey.profile[key] === employee[key]) continue;
+        state.survey.profile[key] = employee[key];
+        changed = true;
+        const input = document.querySelector(`[data-bind="profile.${key}"]`);
+        if (input) input.value = employee[key];
+      }
+      if (!changed) return;
+      localRefresh();
+      queueSurveySave({ profile: { ...state.survey.profile } });
+      const pc = $('#profileCard');
+      if (pc) pc.innerHTML = profileCardHtml(state);
+      const rh = $('#roleHint');
+      if (rh) rh.innerHTML = roleHintHtml(state);
+      if (employee.role) fields.suggestSystems(employee.role);
+      toast('已按工号带出姓名、部门和岗位', 'success', 2200);
+    } catch { /* 未匹配时保持手工填写 */ }
+  }, 320);
+}
+
 function handleBoundInput(t) {
   if (!state.survey) return;
   const bind = t.dataset.bind;
@@ -1147,6 +1179,7 @@ function handleBoundInput(t) {
       const rh = $('#roleHint');
       if (rh) rh.innerHTML = roleHintHtml(state);
     }
+    if (field === 'employeeNo') lookupEmployeeByNo(val);
   } else if (bind === 'positioning') {
     s.positioning = val;
     localRefresh();

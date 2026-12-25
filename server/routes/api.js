@@ -46,6 +46,10 @@ export function createApiRouter(service, trial, draftModel) {
   });
 
   r.get('/surveys', wrap((req, res) => res.json(service.listSurveys({ q: req.query.q, status: req.query.status }))));
+  r.get('/employees/:employeeNo', wrap((req, res) => {
+    const employee = service.findEmployee(req.params.employeeNo);
+    res.json(employee ? { found: true, ...employee } : { found: false });
+  }));
   r.post('/surveys', wrap((req, res) => res.status(201).json(service.createSurvey(req.body || {}))));
   // Only individual survey routes can reach the trial store. All collection,
   // export, review and scoring endpoints continue to use the real service.

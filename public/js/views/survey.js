@@ -1,11 +1,7 @@
-import { defaults, issues, savingRange, workload } from '../model.js';
+import { issues, savingRange, workload } from '../model.js';
 import {
   aiAgentModes,
   aiIntegrationModes,
-  aiPrimaryProductForms,
-  aiProductForms,
-  aiScenarioFrequencies,
-  aiScenarioScopes,
   aiScenarioSopOptions,
   aiScenarioStatuses,
   aiTriStates
@@ -41,14 +37,10 @@ function activityCardHtml(a,s) {
   const hours=detail && workload(detail,s.form.config);
   const [low,high]=savingRange(hours,detail?.focus && detail.benefit);
   const estimate=detail?.benefit==='无法判断' ? '暂无法估算' : low!==null ? fmt1(low)+'–'+fmt1(high)+' h / 年' :
-    !hours ? '工时未填（选填）' : detail?.focus ? '试点评估可补充' : '标记希望改善后评估';
+    !hours ? '工时未填（选填）' : detail?.focus ? '已标记希望改善' : '标记希望改善后评估';
   return `<article class="act-card ${a.included ? 'is-in' : ''}" data-action="open-activity" data-id="${a.id}" tabindex="0" role="button" aria-label="细填 ${esc(a.name)}">
     <div class="act-card__head">
       <h4 class="act-card__name">${esc(a.name || '未命名活动')}</h4>
-      <div class="act-card__tags">
-        <span class="badge ${a.hasSop ? 'badge--green' : 'badge--dim'}">${a.hasSop ? '有 SOP' : '无 SOP'}</span>
-        <span data-improve></span>
-      </div>
     </div>
     <p class="act-card__desc" title="${esc(a.description)}"><b>业务说明</b>　${esc(a.description || '待补充')}</p>
     <div class="act-card__desc"><b>交付物</b>　${esc(a.deliverable || '待补充')}</div>
@@ -58,6 +50,7 @@ function activityCardHtml(a,s) {
       <button type="button" class="toggle-btn ${a.included ? 'is-on' : ''}" data-action="toggle-activity" data-id="${a.id}" aria-pressed="${a.included}">
         ${a.included ? icons.check(13) + ' 已纳入' : '纳入盘点'}
       </button>
+      <span data-improve></span>
       <button type="button" class="link-btn c-red" style="margin-right:auto" data-action="delete-activity" data-id="${esc(a.id)}">删除</button>
       <button type="button" class="link-btn" data-action="open-activity" data-id="${a.id}">细填 →</button>
     </div>
@@ -113,8 +106,6 @@ export function profileCardHtml(state) {
     <div class="profile-card__sub">${esc(sub || '部门 · 岗位')}</div>
     <div class="profile-card__rows">
       <div><span>工号</span><b>${esc(p.employeeNo || '—')}</b></div>
-      <div><span>上级岗位</span><b>${esc(p.supervisor || '—')}</b></div>
-      <div><span>办公工具</span><b>${p.tools.length} 项</b></div>
       <div><span>AI 工具</span><b>${p.aiTools.length} 项</b></div>
       <div><span>使用模型</span><b>${p.models.length} 项</b></div>
     </div>
@@ -166,7 +157,7 @@ function s01Html(state) {
       ${pageHeader({
         eyebrow: '第一阶段 · 基础信息',
         title: '先认识一下填写人和岗位',
-        desc: '先完成必填信息和 AI 使用频率；工具、模型等补充信息默认收起，可按需展开。'
+        desc: '先完成必填信息和 AI 使用频率；AI 工具与模型可按需补充。'
       })}
       <div class="s01-grid">
         <div class="s01-main">
@@ -192,9 +183,6 @@ function s01Html(state) {
                   <span id="roleOptions" hidden>${meta.roles.map(r => `<button type="button" data-role-id="${esc(r.id)}" data-role="${esc(r.label)}">${esc(r.label)}</button>`).join('')}</span>
                 </span>
               </label>
-              <label class="field"><span class="field__label">上级岗位</span>
-                <input class="input" type="text" data-bind="profile.supervisor" value="${esc(p.supervisor)}" placeholder="如 部门经理" autocomplete="off">
-              </label>
               <label class="field"><span class="field__label">填写日期</span>
                 <input class="input" type="date" data-bind="profile.surveyDate" value="${esc(p.surveyDate)}">
               </label>
@@ -204,12 +192,14 @@ function s01Html(state) {
 
           <div id="usageFrequencySlot"></div>
 
-          <details class="card pad optional" data-keep="toolsModels">
-            <summary>工具与模型现状（选填，点击展开）</summary>
-            ${chipGroup('使用办公工具', '', 'tools', p.tools, meta.officeTools)}
+          <section class="card pad">
+            <div class="card-title-row">
+              <h3 class="card-title">AI 工具与模型现状</h3>
+              <span class="hint">选填，可多选</span>
+            </div>
             ${chipGroup('AI 工具', '', 'aiTools', p.aiTools, meta.aiTools)}
             ${chipGroup('使用模型', '', 'models', p.models, meta.models)}
-          </details>
+          </section>
         </div>
 
         <aside class="s01-aside">
@@ -394,8 +384,6 @@ export function renderActivityModal(state, modal) {
   const template = !!modal.template;
   const ro = !!modal.readOnly;
   const dis = ro ? 'disabled' : '';
-  const cats = [...new Set([a.category || '其他', ...(meta.categories || [])])];
-  const boolPeak = a.peak ? '1' : '0';
   const secNum = n => `<span class="sec-no">${n}</span>`;
 
   const body = `
@@ -403,50 +391,19 @@ export function renderActivityModal(state, modal) {
       <div class="modal__main">
         <section class="msec">
           <div class="msec__head">${secNum('01')}<h4>活动概况</h4></div>
-          <div class="form-grid form-grid--2">
-            ${template ? actField('关联职责', `<select class="input" data-act-field="duty">${s.duties.map(d => opt(d.id, d.name, a.duty)).join('')}</select>`) + actField('默认纳入业务矩阵', boolSel('included', a.included)) : ''}
-            ${actField('业务类别', `<select class="input" data-act-field="category" ${dis}>${cats.map(c => opt(c, c, a.category)).join('')}</select>`)}
-            ${actField('是否有 SOP', boolSel('hasSop', a.hasSop, '有', '无').replace('<select ', `<select ${dis} `))}
-          </div>
+          ${template ? `<div class="form-grid form-grid--2">${actField('默认纳入业务矩阵', boolSel('included', a.included))}</div>` : ''}
           ${actField('工作内容描述', `<textarea class="input" rows="3" data-act-field="description" placeholder="从哪里取得资料？经过哪些步骤、反复做什么、最终交给谁？" ${dis}>${esc(a.description)}</textarea>`, 'field--block')}
           ${actField('主要交付成果', `<input class="input" type="text" placeholder="如提交给科室负责人的图文操作手册" data-act-field="deliverable" value="${esc(a.deliverable)}" ${dis}>`, 'field--block')}
-          <details class="activity-advanced" data-keep="activityAdvanced">
-            <summary>补充信息（选填）</summary>
-            <div class="form-grid form-grid--2">
-              ${actField('外部参与人员（不含本人）', `<input class="input" type="text" data-act-field="participant" value="${esc(a.participant)}" ${dis}>`)}
-              ${actField('参与部门', `<input class="input" type="text" data-act-field="participantDepartment" value="${esc(a.participantDepartment)}" ${dis}>`)}
-              ${actField('业务对象', `<input class="input" type="text" data-act-field="bizObject" value="${esc(a.bizObject)}" ${dis}>`)}
-              ${actField('使用系统 / 工具', `<input class="input" type="text" data-act-field="systems" value="${esc(a.systems)}" ${dis}>`)}
-              ${actField('主要使用数据', `<input class="input" type="text" placeholder="如工单系统导出的 Excel 故障记录" data-act-field="dataUsed" value="${esc(a.dataUsed)}" ${dis}>`)}
-              ${actField('频率分类', `<select class="input" data-act-field="freqLabel" ${dis}>${(meta.freqLabels || []).map(x => opt(x, x, a.freqLabel)).join('')}</select>`)}
-              ${actField('工作量波动', `<select class="input" data-act-field="volatility" ${dis}>${(meta.volatilityOptions || []).map(x => opt(x, x, a.volatility)).join('')}</select>`)}
-              ${actField('是否有集中处理时段', `<select class="input" data-act-field="peak" data-act-bool="1" ${dis}>${opt('1', '是', boolPeak)}${opt('0', '否', boolPeak)}</select>`)}
-            </div>
-            <div data-impact-host></div>
-          </details>
         </section>
 
         <section class="msec">
-          <div class="msec__head">${secNum('02')}<h4>SOP 细则</h4><span class="badge ${a.hasSop ? 'badge--green' : 'badge--dim'}">${a.hasSop ? '有 SOP · 需细致填写' : '无 SOP'}</span></div>
-          ${a.hasSop ? `
-            <div class="form-grid form-grid--2">
-              ${actField('SOP 名称 / 编号', `<input class="input" type="text" data-act-field="sopName" value="${esc(a.sopName)}" placeholder="如《核心系统日常巡检 SOP》V2.1" ${dis}>`)}
-              ${actField('个人 / 团队', `<select class="input" data-act-field="sopType" ${dis}>${(meta.sopTypes || []).map(x => opt(x, x, a.sopType)).join('')}</select>`)}
-            </div>
-            ${actField('关键步骤与判定点（做什么 → 看什么 → 怎么判 → 记什么）', `<textarea class="input" rows="4" data-act-field="sopSteps" placeholder="1. …　2. …　3. 判定规则 …" ${dis}>${esc(a.sopSteps)}</textarea>`, 'field--block')}
-          ` : `<div class="muted-box">当前标记为「无 SOP」。把上方「是否有 SOP」改为「有」后，这里可补全 SOP 名称、归属与关键判定步骤。</div>`}
-        </section>
-
-        <section class="msec">
-          <div class="msec__head">${secNum('03')}<h4>费多少工</h4></div>
-          <div class="form-grid form-grid--3">
+          <div class="msec__head">${secNum('02')}<h4>费多少工</h4></div>
+          <div class="form-grid form-grid--2">
             ${actField('月发生次数', `<div class="input-unit"><input class="input" type="number" min="0" step="1" data-act-field="monthlyCount" data-act-num="1" value="${a.monthlyCount ?? ''}" placeholder="如 66" ${dis}><span>次 / 月</span></div>`)}
             ${actField('单次耗时', `<div class="input-unit"><input class="input" type="number" min="0" step="1" data-act-field="minutes" data-act-num="1" value="${a.minutes ?? ''}" placeholder="如 15" ${dis}><span>分钟</span></div>`)}
-            ${actField('参与人数', `<div class="input-unit"><input class="input" type="number" min="0" step="1" data-act-field="people" data-act-num="1" value="${a.people ?? ''}" placeholder="如 1" ${dis}><span>人</span></div>`)}
           </div>
-          <div class="hint-line">${icons.info(13)}<span>月发生次数可把日均 / 周均折算进来：每天 ≈ 22 次/月，每周 ≈ 4.3 次/月；年工时上界 = 月次数 × 单次耗时 × 人数 ÷ 60 × 12。</span></div>
+          <div class="hint-line">${icons.info(13)}<span>月发生次数可把日均 / 周均折算进来：每天 ≈ 22 次/月，每周 ≈ 4.3 次/月；年工时 = 月次数 × 单次耗时 ÷ 60 × 12。</span></div>
         </section>
-        <div class="muted-box">资料获取、操作规则、敏感风险和生产系统写入已统一放到阶段 04 的“试点评估”中填写，不再在业务矩阵重复采集。</div>
       </div>
 
       <aside class="modal__aside" id="modalLive">${modalLiveHtml(a, meta)}</aside>
@@ -513,22 +470,6 @@ function casePanelHtml(state) {
   }).join('')}</div>`;
 }
 
-function draftCandidates(s) {
-  return s.activities.filter(a => a.included).sort((a, b) => b.annualHours - a.annualHours || a.seq - b.seq);
-}
-
-function reqActivityOptions(state, r) {
-  const s = state.survey;
-  let list = s.activities.filter(a => a.included || a.id === r.activityId);
-  if (!list.some(a => a.id === r.activityId) && r.activityId) list = list.concat(s.activities.filter(a => a.id === r.activityId));
-  const opts = [`<option value="">未关联活动</option>`];
-  list.forEach(a => {
-    const suffix = !a.included ? '（未纳入）' : !a.isCandidate ? '（未进候选）' : '';
-    opts.push(opt(a.id, `${a.name}${suffix}`, r.activityId || ''));
-  });
-  return opts.join('');
-}
-
 function reqCardHtml(state, r) {
   const s = state.survey;
   const meta = state.meta;
@@ -548,7 +489,6 @@ function reqCardHtml(state, r) {
       <input class="input req-name" type="text" data-bind="req.name" data-rid="${r.id}" value="${esc(r.name)}" placeholder="需求名称（未命名）" aria-label="需求名称">
       <span class="badge ${r.complete ? 'badge--green' : 'badge--amber'}" data-req-badge="${r.id}">${r.complete ? '三件事已写齐' : (r.threeReady ? '缺需求名称' : '三件事待补齐')}</span>
       <div class="req-controls">
-        <label class="mini-select"><span>关联活动</span><select class="mini-select__el" data-change="req-activity" data-rid="${r.id}">${reqActivityOptions(state, r)}</select></label>
         <label class="mini-select"><span>形态</span><select class="mini-select__el" data-change="req-form" data-rid="${r.id}">${forms.map(f => opt(f, f, r.form)).join('')}</select></label>
         <button type="button" class="icon-btn icon-btn--danger" data-action="delete-req" data-rid="${r.id}" title="删除这条需求" aria-label="删除需求 ${r.code}">${icons.trash(15)}</button>
       </div>
@@ -573,6 +513,7 @@ function reqCardHtml(state, r) {
         <span class="badge ${refCls}">相似度 ${esc(r.refCase.rel || '—')} · ${Number(r.refCase.ratio ?? 0).toFixed(2)}</span>
         ${r.refCase.src ? `<a class="link-btn" href="${r.refCase.sid != null ? '/case.html?id='+encodeURIComponent(r.refCase.sid) : esc(r.refCase.src)}" target="_blank" rel="noopener noreferrer">查看案例 ${icons.external(12)}</a>` : ''}
         <button type="button" class="link-btn link-btn--danger" data-action="remove-ref" data-rid="${r.id}">移除</button>` : `<span class="muted">未挂参考案例</span>`}
+      ${r.activityName ? `<span class="req-ref__label">自动关联活动</span><span class="req-ref__title">${esc(r.activityName)}</span>` : ''}
       <span class="req-ref__spacer"></span>
       ${refSelect}
     </div>
@@ -587,10 +528,6 @@ function reqFooterText(s) {
 function s04Html(state) {
   const s = state.survey;
   const meta = state.meta;
-  const candidates = draftCandidates(s);
-  const selected = (state.ui.selectedActivityId === '' || candidates.some(a => a.id === state.ui.selectedActivityId))
-    ? state.ui.selectedActivityId
-    : (candidates[0]?.id || '');
   const reqs = (s.requirements || []).filter(r=>!r.focusCard);
   const m = s.metrics;
   return `
@@ -617,16 +554,9 @@ function s04Html(state) {
           <textarea class="input" id="draftText" rows="3" maxlength="4000" placeholder="例如：每周人工核对订单很耗时，希望 AI 根据 ERP 订单明细和发货记录，自动生成异常清单，标明差异原因，交给业务员复核。">${esc(state.ui.draftText || '')}</textarea>
         </label>
         <div class="draft-row">
-          <div class="select-wrap">
-            <span class="select-wrap__label">关联活动</span>
-            <select class="input select-wrap__el" id="draftActivitySelect" data-change="draft-activity" aria-label="关联活动">
-              ${candidates.map(a => opt(a.id, a.name, selected)).join('')}
-              <option value="" ${!selected ? 'selected' : ''}>不关联活动</option>
-            </select>
-          </div>
           <button type="button" class="btn btn--primary" data-action="generate-draft">${icons.spark(16)} 生成需求草案</button>
         </div>
-        <p class="hint">点击生成会将描述和关联活动的业务信息发送给 DeepSeek（含示例体验）。请勿填写敏感信息。生成后可编辑五项内容。</p>
+        <p class="hint">系统会根据描述和岗位上下文自动关联业务活动。点击生成会将描述发送给 DeepSeek（含示例体验），请勿填写敏感信息。</p>
       </section>
 
       <div class="req-list" id="reqList">
@@ -680,21 +610,8 @@ function scenarioChoice(index, field, label, options, current) {
 }
 
 function scenarioCardHtml(scenario, index, state) {
-  const s = state.survey;
-  const activities = s.activities.filter((a) => a.included);
-  const primaryForm = scenario.primaryForm || scenario.productForms?.[0] || '';
-  const secondaryForms = scenario.secondaryForms || scenario.productForms?.slice(1) || [];
-  const isAgent = primaryForm === '智能体（Agent）' || scenario.isAgent === '是';
-  const primaryOptions = aiPrimaryProductForms.map((value) => {
-    const chosen = primaryForm === value;
-    return `<button type="button" class="chip ${chosen ? 'is-on' : ''}" data-action="set-scenario-primary" data-index="${index}" data-value="${esc(value)}" aria-pressed="${chosen}">${esc(value)}</button>`;
-  }).join('');
-  const secondaryOptions = aiProductForms.map((value) => {
-    const chosen = secondaryForms.includes(value);
-    return `<button type="button" class="chip ${chosen ? 'is-on' : ''}" data-action="toggle-scenario-secondary" data-index="${index}" data-value="${esc(value)}" aria-pressed="${chosen}">${esc(value)}</button>`;
-  }).join('');
-  const hasSopDetail = ['有完整 SOP', '有部分 SOP'].includes(scenario.hasSop);
-  const allForms = [primaryForm, ...secondaryForms].filter(Boolean);
+  const isAgent = scenario.isAgent || '不确定';
+  const isSkill = scenario.isSkill || '不确定';
   return `<article class="card scenario-card" data-scenario-card="${esc(scenario.id)}">
     <header class="scenario-card__head">
       <div class="scenario-card__title">
@@ -716,20 +633,17 @@ function scenarioCardHtml(scenario, index, state) {
     <section class="scenario-section">
       <div class="scenario-section__head"><span class="sec-no">02</span><h4>流程与 SOP</h4></div>
       ${scenarioChoice(index, 'hasSop', '是否已有 SOP *', aiScenarioSopOptions, scenario.hasSop)}
-      ${hasSopDetail ? `<div class="form-grid form-grid--2 scenario-conditional">
-        ${scenarioText(index, 'sopName', 'SOP 名称 / 编号', scenario.sopName, '例如：合同审查作业指导书 V2')}
-        ${scenarioText(index, 'sopSteps', 'SOP 关键步骤', scenario.sopSteps, '简述输入检查、模型处理、人工复核、异常处理等关键步骤')}
-      </div>` : ''}
     </section>
 
     <section class="scenario-section">
-      <div class="scenario-section__head"><span class="sec-no">03</span><h4>产品形态与技术属性</h4></div>
-      <div class="scenario-choice"><span class="field__label">主要产品形态 <i class="req">*</i><span class="field__hint">单选；智能体由该选项自动判断</span></span><div class="chips">${primaryOptions}</div></div>
-      ${allForms.includes('其他') ? scenarioText(index, 'productOther', '其他产品形态 *', scenario.productOther, '请补充实际产品形态') : ''}
-      <div class="scenario-tri-grid">
+      <div class="scenario-section__head"><span class="sec-no">03</span><h4>智能体、Skill 与技术属性</h4></div>
+      <div class="scenario-tech-grid">
         <div>
-          <div class="scenario-choice"><span class="field__label">是否为智能体（Agent）</span><div><span class="badge ${isAgent ? 'badge--green' : 'badge--dim'}">${isAgent ? '是' : '否'}</span><span class="hint">　由主要产品形态自动判断</span></div></div>
-          ${isAgent ? scenarioSelect(index, 'agentMode', '智能体工作方式 *', aiAgentModes, scenario.agentMode) : ''}
+          ${scenarioChoice(index, 'isAgent', '是否为智能体（Agent）*', aiTriStates, isAgent)}
+          ${isAgent === '是' ? scenarioSelect(index, 'agentMode', '智能体工作方式 *', aiAgentModes, scenario.agentMode) : ''}
+        </div>
+        <div>
+          ${scenarioChoice(index, 'isSkill', '是否为 Skill *', aiTriStates, isSkill)}
         </div>
         <div>
           ${scenarioChoice(index, 'hardwareSoftware', '是否软硬件结合 *', aiTriStates, scenario.hardwareSoftware)}
@@ -743,23 +657,6 @@ function scenarioCardHtml(scenario, index, state) {
           </div>` : ''}
         </div>
       </div>
-      <details class="optional scenario-advanced" data-keep="scenario-advanced-${esc(scenario.id)}" ${secondaryForms.length ? 'open' : ''}>
-        <summary>补充信息（选填）</summary>
-        <div class="scenario-choice"><span class="field__label">其他产品形态 <span class="field__hint">可多选；不改写主要产品形态</span></span><div class="chips">${secondaryOptions}</div></div>
-        <div class="form-grid form-grid--2">
-          ${scenarioSelect(index, 'scope', '使用范围', aiScenarioScopes, scenario.scope, '不填写')}
-          ${scenarioSelect(index, 'frequency', '使用频率', aiScenarioFrequencies, scenario.frequency, '不填写')}
-          <label class="field"><span class="field__label">关联已盘点活动</span>
-            <select class="input" data-bind="aiScenario.linkedActivityId" data-index="${index}">
-              <option value="">不关联</option>
-              ${activities.map((a) => `<option value="${esc(a.id)}" ${a.id === scenario.linkedActivityId ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}
-            </select>
-          </label>
-          ${scenarioText(index, 'toolPlatform', '工具 / 模型 / 平台', scenario.toolPlatform, '例如：企业微信 + DeepSeek')}
-          ${scenarioText(index, 'effect', '实际效果', scenario.effect, '例如：处理时长、准确率或覆盖人数')}
-          ${scenarioText(index, 'limitations', '问题与限制', scenario.limitations, '例如：数据权限、准确率或维护成本')}
-        </div>
-      </details>
     </section>
   </article>`;
 }
@@ -772,7 +669,7 @@ function s05Html(state) {
   const issuesNow = issues(form)[4];
   const stats = {
     total: scenarios.length,
-    agents: scenarios.filter((x) => x.primaryForm === '智能体（Agent）' || x.isAgent === '是').length,
+    agents: scenarios.filter((x) => x.isAgent === '是').length,
     embedded: scenarios.filter((x) => x.embeddedInSystem === '是').length,
     hardware: scenarios.filter((x) => x.hardwareSoftware === '是').length
   };
@@ -780,24 +677,13 @@ function s05Html(state) {
     <div class="card-title-row"><h3 class="card-title">当前是否已有正在使用的 AI 场景？<i class="req">*</i></h3><span class="hint">只调研已经投入实际使用的场景，不含仅听说或计划尝试的工具。</span></div>
     <div class="choice-grid">
       <button type="button" class="choice-card ${use === '有' ? 'is-on' : ''}" data-action="set-ai-scenario-use" data-value="有" aria-pressed="${use === '有'}">
-        <b>有在用场景</b><span>逐项记录场景内容、SOP、产品形态、智能体、软硬件结合与系统嵌入情况。</span>
+        <b>有在用场景</b><span>逐项记录场景内容、SOP、智能体、Skill、软硬件结合与系统嵌入情况。</span>
       </button>
       <button type="button" class="choice-card ${use === '无' ? 'is-on' : ''}" data-action="set-ai-scenario-use" data-value="无" aria-pressed="${use === '无'}">
         <b>暂无在用场景</b><span>明确记录目前没有已投入使用的 AI 场景，可直接进入汇总。</span>
       </button>
     </div>
   </section>`;
-  const blockOptions = [...new Set([...(s.config?.blocks || defaults.blocks || []), ...(form.blocks || [])])];
-  const barriers = `<section class="card pad">
-    <div class="card-title-row"><h3 class="card-title">当前使用 AI 的主要障碍</h3><span class="hint">选填，最多 2 项</span></div>
-    <div class="chips">${blockOptions.map((value) => `<button type="button" class="chip ${(form.blocks || []).includes(value) ? 'is-on' : ''}" data-action="toggle-usage-block" data-value="${esc(value)}" aria-pressed="${(form.blocks || []).includes(value)}">${esc(value)}</button>`).join('')}</div>
-  </section>`;
-  const noUse = use === '无' ? `<section class="card pad">
-    <div class="card-title-row"><h3 class="card-title">补充说明</h3><span class="hint">选填</span></div>
-    <label class="field field--block"><span class="field__label">暂无在用 AI 场景的说明</span>
-      <textarea class="input scenario-textarea" rows="3" data-bind="noAiScenarioNote" placeholder="例如：尚未引入；只有个人临时试用，未形成固定场景；需要先解决数据和权限问题。">${esc(form.noAiScenarioNote || '')}</textarea>
-    </label>
-  </section>` : '';
   const withUse = use === '有' ? `
     <div class="stat-grid stat-grid--4 scenario-stats">
       <div class="stat"><span class="stat__label">已记录在用场景</span><div class="stat__val"><b>${stats.total}</b><small>项</small></div></div>
@@ -820,12 +706,10 @@ function s05Html(state) {
       ${pageHeader({
         eyebrow: '第五阶段 · 在用 AI 场景',
         title: '盘点现在已经用起来的 AI，而不只是计划做什么',
-        desc: '逐项写清实际场景内容、是否有 SOP、产品形态、是否智能体、是否软硬件结合，以及是否嵌入业务系统。没有在用场景也可明确选择。'
+        desc: '逐项写清实际场景内容、是否有 SOP、是否智能体、是否 Skill、是否软硬件结合，以及是否嵌入业务系统。'
       })}
       <div class="ai-stage-anchor"></div>
       ${gate}
-      ${barriers}
-      ${noUse}
       ${withUse}
       <footer class="step-bar">
         <div class="step-bar__hint" id="aiScenarioFoot">${use ? (issuesNow.length ? `还有 ${issuesNow.length} 项待补充：${esc(issuesNow[0])}` : `已完成 ${stats.total || 0} 项在用 AI 场景记录`) : '请先选择当前是否有正在使用的 AI 场景'}</div>
@@ -845,7 +729,7 @@ function s06Html(state) {
   const p = s.profile;
   const m = s.metrics;
   const submitted = s.status === 'submitted';
-  const allTools = [...p.tools, ...p.aiTools, ...p.models];
+  const allTools = [...p.aiTools, ...p.models];
   const toolText = allTools.length ? `${allTools.slice(0, 3).join('、')} 等 ${allTools.length} 项` : '—';
   const matrix = s.activities.filter(a => a.included);
   const focusIds = new Set(s.form?.activities.filter(a => a.focus).map(a => a.id));
@@ -884,8 +768,7 @@ function s06Html(state) {
               <div><span>姓名</span><b>${esc(p.name || '—')}</b></div>
               <div><span>部门</span><b>${esc(p.department || '—')}</b></div>
               <div><span>岗位</span><b>${esc(p.role || '—')}</b></div>
-              <div><span>上级岗位</span><b>${esc(p.supervisor || '—')}</b></div>
-              <div><span>工具与模型</span><b>${esc(toolText)}</b></div>
+              <div><span>AI 工具与模型</span><b>${esc(toolText)}</b></div>
             </div>
 
           </div>
@@ -950,13 +833,14 @@ function s06Html(state) {
               <span class="req-code">AI-${String(i + 1).padStart(2, '0')}</span>
               <b>${esc(item.name || '未命名场景')}</b>
               <span class="badge badge--dim">${esc(item.status || '状态未填')}</span>
-              <span class="badge ${item.isAgent === '是' ? 'badge--green' : 'badge--dim'}">${item.isAgent === '是' ? '智能体' : '非智能体'}</span>
-              <span class="badge ${item.embeddedInSystem === '是' ? 'badge--green' : 'badge--dim'}">${item.embeddedInSystem === '是' ? '已嵌入系统' : '未嵌入系统'}</span>
+              <span class="badge ${item.isAgent === '是' ? 'badge--green' : 'badge--dim'}">${item.isAgent === '是' ? '智能体' : item.isAgent === '否' ? '非智能体' : '智能体待确认'}</span>
+              <span class="badge ${item.isSkill === '是' ? 'badge--green' : 'badge--dim'}">${item.isSkill === '是' ? 'Skill' : item.isSkill === '否' ? '非 Skill' : 'Skill 待确认'}</span>
+              <span class="badge ${item.embeddedInSystem === '是' ? 'badge--green' : 'badge--dim'}">${item.embeddedInSystem === '是' ? '已嵌入系统' : item.embeddedInSystem === '否' ? '未嵌入系统' : '嵌入待确认'}</span>
             </div>
             <p>${esc(item.content || '场景内容待补充')}</p>
             <div class="scenario-summary__meta">
               <span><b>SOP</b> ${esc(item.hasSop || '—')}</span>
-              <span><b>产品形态</b> ${esc((item.productForms || []).join('、') || '—')}</span>
+              <span><b>是否 Skill</b> ${esc(item.isSkill || '—')}</span>
               <span><b>软硬件结合</b> ${esc(item.hardwareSoftware || '—')}</span>
               <span><b>业务系统</b> ${esc(item.embeddedSystems || '—')}</span>
             </div>
@@ -1037,7 +921,7 @@ function renderExportModal(state, surveyId) {
     ['md', 'Markdown 调研报告', '完整汇总 + 附录清单，适合贴进文档 / 飞书', icons.doc(18)],
     ['csv-activities', '业务活动 CSV', '全量活动字段，含初筛未通过项，可用 Excel 打开', icons.download(18)],
     ['csv-requirements', 'AI 需求 CSV', '12 列需求清单，含三件事、验收标准与参考案例', icons.download(18)],
-    ['csv-ai-scenarios', '在用 AI 场景 CSV', '场景内容、SOP、产品形态、智能体、软硬件结合与系统嵌入明细', icons.download(18)],
+    ['csv-ai-scenarios', '在用 AI 场景 CSV', '场景内容、SOP、智能体、Skill、软硬件结合与系统嵌入明细', icons.download(18)],
     ['json', 'JSON 原始数据', '完整结构化数据，便于二次处理或归档', icons.copy(18)]
   ];
   return `<div class="modal-backdrop" data-action="close-modal-backdrop">

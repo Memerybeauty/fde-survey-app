@@ -238,9 +238,6 @@ export function mount() {
     if (i >= 0) {
       const a = s.activities[i];
       const p = activityKey(a);
-      const host=main.querySelector('[data-impact-host]');
-      if(host) host.innerHTML='<div class="quick"><h4>业务影响程度 · 选填</h4>'+chips(p+'impact',M.impacts)+'</div>';
-      main.querySelector('.form-grid').insertAdjacentHTML('afterbegin', `<label class="field">关联职责<select class="input" data-key="${p}duty">${s.duties.map(d => `<option value="${e(d.id)}" ${a.duty===d.id?'selected':''}>${e(d.name)}</option>`).join('')}</select></label>`);
       main.querySelector('.hint-line')?.insertAdjacentHTML('afterend', `<div class="quick" data-time-options>
 
         ${a.source === '待核定' ? input(p+'reason','待核定原因') : btn('confirmTime:'+i, a.checked ? '✓ 已核对本人耗时' : '核对本人耗时（选填）','link')}
@@ -302,56 +299,23 @@ function scene() {
     );
   selected = Math.min(selected, items.length - 1);
   const a = items[selected],
-    p = activityKey(a),
-    cfg = s.config;
-  const q = (name, key, arr, max = 1) => '<h4>' + name + '</h4>' + chips(p + key, arr, max);
+    p = activityKey(a);
   const next = items.findIndex((v,j) => j !== selected && !v.response);
-  const canReuse = (!a.inputs.length && a.materials) || (!a.outputs.length && a.deliverable) ||
-    (!a.steps.length && a.hints?.length);
+  const textList = (label, key, placeholder) => `<label class="field field--block">
+    <span class="field__label">${e(label)}<i class="req">*</i></span>
+    <textarea class="input scenario-textarea" rows="2" data-key="${p}${key}" data-scene-text="1" placeholder="${e(placeholder)}">${e((a[key] || []).join('；'))}</textarea>
+  </label>`;
   return (
     `<div class="sceneTabs">${items.map((v, j) => btn('scene:' + j, (v.response ? '✓ ' : '') + (j + 1) + ' · ' + e(v.name), selected === j ? 'chosen' : '')).join('')}</div>` +
     section(
       e(a.name),
       `<button type="button" class="btn btn--ghost btn--sm" data-action="open-activity" data-id="${e(a.id)}">编辑活动详情</button>` +
-      q('痛点 · 最多选 3 个','pains',cfg.pains,3) +
-      (canReuse && !a.card ? btn('reuse', '带入已有资料、工作环节和交付物', 'soft') +
-        '<p>只补空项，请核对选中内容。数据条件、风险和收益可在下方试点评估中补充。</p>' : '') +
-      q('01　用到哪些资料？', 'inputs', distinct([a.materials, ...cfg.inputs, ...a.inputs]), 99) +
-        q('02　希望 AI 帮忙做什么？最多 3 项', 'actions', cfg.actions, 3) +
-        q('03　希望得到什么结果？', 'outputs', distinct([a.deliverable, ...cfg.outputs, ...a.outputs]), 99),
-      e(a.systems || s.systems.join('、')) + ' · ' + e(a.pains.join('、'))
+      textList('痛点描述', 'pains', '请用自己的话描述：哪里最耗时、最容易出错或最依赖人工？') +
+      textList('用到哪些资料', 'inputs', '请描述资料来源、文件或关键字段') +
+      textList('希望 AI 帮忙做什么', 'actions', '请描述希望 AI 接手的动作，例如提取信息、检查遗漏或生成初稿') +
+      textList('希望得到什么结果', 'outputs', '请描述交付物、使用人和异常处理方式'),
+      e(a.systems || s.systems.join('、'))
     ) +
-    `<details class="optional card pad" data-keep="trialAssessment">
-      <summary>试点评估（选填，不阻止提交）</summary>
-      <p>有时间时再补充数据条件、规则、风险、收益和需要 AI 接手的环节；缺失时分析页会显示待补充。</p>
-      ${q('影响程度', 'level', M.levels) +
-        q('优先目标', 'goal', [
-          '节省时间',
-          '减少错误',
-          '提高响应速度',
-          '减少沟通',
-          '降低经验依赖',
-          '规范质量'
-        ]) +
-        q('预计整体工作量减少', 'benefit', M.benefits) +
-        q('需要 AI 接手的环节', 'steps', distinct([...(a.hints || []), ...cfg.steps, ...a.steps]), 99) +
-        q('资料获取', 'access', M.dataChoices) +
-        q('操作规则', 'rule', M.rules) +
-        q('是否涉及敏感数据？', 'risk', M.risks) +
-        (a.risk === '涉及'
-          ? q(
-              '仅选择类型，请勿提供实际内容',
-              'sensitiveTypes',
-              ['个人信息', '财务', '客户供应商', '医疗健康', '生产经营', '账号权限', '其他'],
-              9
-            )
-          : '') +
-        q('是否涉及生产系统写入？', 'production', ['是', '否', '不确定']) +
-        (a.production==='是' ? '<p class="hint">系统必填，字段表和接口至少填写一项。仅提供名称或说明，请勿填写密钥及真实业务数据。</p>' +
-          input(p+'productionSystem','生产系统名称 *','text','如 ERP') +
-          input(p+'productionFields','字段表','text','如 订单表：订单编号、审核状态') +
-          input(p+'productionApi','接口说明','text','如 订单状态更新接口') : '')}
-    </details>` +
     (a.card ? section('已编辑的需求内容',
       ['title','problem','input','output','acceptance'].map((key,i) =>
         input(p+'card.'+key, ['名称','问题','输入','输出','验收建议'][i])).join('')) : '') +
@@ -395,7 +359,12 @@ root.addEventListener('input', (ev) => {
     key = t.dataset.key;
   if (!key || !edit()) return;
   current();
-  write(key, t.type === 'number' && t.value !== '' ? Number(t.value) : t.value);
+  if (t.dataset.sceneText === '1') {
+    const value = t.value.trim();
+    write(key, value ? [value] : []);
+  } else {
+    write(key, t.type === 'number' && t.value !== '' ? Number(t.value) : t.value);
+  }
   invalidate(key);
   if (t.tagName === 'SELECT') render();
 });
@@ -453,7 +422,7 @@ async function action(el) {
     if (v) s.systems = distinct([...s.systems, v]);
   }
   if (name === 'confirmTime') {
-    if (!a.checked && !checkHours(a)) return notify('请先填好月次数、单次耗时和人数');
+    if (!a.checked && !checkHours(a)) return notify('请先填好月次数和单次耗时');
     a.checked = !a.checked;
     el.textContent = a.checked ? '✓ 已核对本人耗时' : '核对本人耗时（选填）';
     mark();

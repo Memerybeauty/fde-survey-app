@@ -606,3 +606,76 @@ test('批量保存失败整体回滚，成功后拒绝旧版本覆盖',async()=>
   assert.equal(saved.json.form.revision,batch.revision+1);
   assert.equal((await api('PATCH',path+'/draft',batch)).status,409);
 });
+
+test('工号可按既有档案带出姓名、部门和岗位，未知工号不返回他人信息', async () => {
+  const created = await api('POST', '/surveys', {
+    integrated: true,
+    role: '内容运营',
+    profile: {
+      employeeNo: 'EMP-AUTO-001',
+      name: '自动带出测试',
+      department: '信息中心-AI研究室',
+      role: '内容运营'
+    }
+  });
+  assert.equal(created.status, 201);
+  await api('PATCH', `/surveys/${created.json.id}`, {
+    profile: {
+      employeeNo: 'EMP-AUTO-001',
+      name: '自动带出测试',
+      department: '信息中心-AI研究室',
+      role: '内容运营'
+    }
+  });
+  const found = await api('GET', '/employees/EMP-AUTO-001');
+  assert.equal(found.status, 200);
+  assert.deepEqual(found.json, {
+    found: true,
+    employeeNo: 'EMP-AUTO-001',
+    name: '自动带出测试',
+    department: '信息中心-AI研究室',
+    role: '内容运营'
+  });
+  assert.deepEqual((await api('GET', '/employees/EMP-NOT-FOUND')).json, { found: false });
+});
+
+test('职责与需求关联均由后台按内容自动匹配', async () => {
+  const created = await api('POST', '/surveys', { integrated: true });
+  const id = created.json.id;
+  await api('PATCH', `/surveys/${id}`, {
+    duties: [
+      { id: 'duty-inspect', name: '系统巡检', desc: '每日检查服务器和核心系统运行状态', deliverable: '巡检记录' },
+      { id: 'duty-report', name: '月报编制', desc: '汇总各系统运行指标并形成分析报告', deliverable: '月度运行分析报告' }
+    ]
+  });
+  const first = await api('POST', `/surveys/${id}/activities`, {
+    name: '编写月度运行分析报告',
+    description: '汇总各系统运行指标并形成分析报告',
+    deliverable: '月度运行分析报告'
+  });
+  const reportActivity = first.json.activities.at(-1);
+  assert.equal(first.json.form.activities.find((a) => a.id === reportActivity.id).duty, 'duty-report');
+
+  const renamed = await api('PATCH', `/surveys/${id}/activities/${reportActivity.id}`, {
+    name: '每日系统巡检',
+    description: '检查服务器运行状态并登记巡检记录',
+    deliverable: '巡检记录'
+  });
+  assert.equal(renamed.json.form.activities.find((a) => a.id === reportActivity.id).duty, 'duty-inspect');
+
+  const contract = await api('POST', `/surveys/${id}/activities`, {
+    name: '合同条款审查',
+    description: '审查合同风险条款并形成审查意见',
+    deliverable: '风险条款审查意见'
+  });
+  const contractActivity = contract.json.activities.at(-1);
+  const requirement = await api('POST', `/surveys/${id}/requirements`, {
+    name: '合同风险条款核查助手',
+    problem: '人工审查合同风险条款耗时，容易漏掉异常条款',
+    input: '合同 PDF 与历史审查意见',
+    output: '合同风险条款清单'
+  });
+  const linked = requirement.json.requirements.at(-1);
+  assert.equal(linked.activityId, contractActivity.id);
+  assert.equal(linked.activityName, '合同条款审查');
+});

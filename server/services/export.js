@@ -36,7 +36,7 @@ export function buildMarkdown(agg) {
   L.push(`| 姓名 | ${md(p.name)} |`);
   L.push(`| 部门 | ${md(p.department)} |`);
   L.push(`| 岗位 | ${md(p.role)} |`);
-  L.push(`| 上级岗位 | ${md(p.supervisor || '—')} |`);
+  if (p.supervisor) L.push(`| 上级岗位 | ${md(p.supervisor)} |`);
   L.push(`| 填写日期 | ${md(p.surveyDate || '—')} |`);
   L.push(`| 一句话岗位说明 | ${md(p.summary || '—')} |`);
   L.push(`| 工具与模型现状 | 办公工具：${md(p.tools.join('、') || '—')}；AI 工具：${md(p.aiTools.join('、') || '—')}；使用模型：${md(p.models.join('、') || '—')}（共 ${allTools.length} 项） |`, '');
@@ -96,8 +96,10 @@ export function buildMarkdown(agg) {
       L.push(`- 使用范围 / 频率：${item.scope || '—'} / ${item.frequency || '—'}`);
       L.push(`- 关联已盘点活动：${linked || '未关联'}`);
       L.push(`- 是否有 SOP：${item.hasSop || '—'}${item.sopName ? `；名称：${item.sopName}` : ''}${item.sopSteps ? `；关键步骤：${item.sopSteps}` : ''}`);
-      L.push(`- 产品形态：${item.productForms?.join('、') || '—'}${item.productOther ? `（${item.productOther}）` : ''}`);
+      if (item.productForms?.length || item.productOther)
+        L.push(`- 产品形态：${item.productForms?.join('、') || '—'}${item.productOther ? `（${item.productOther}）` : ''}`);
       L.push(`- 是否智能体：${item.isAgent || '—'}${item.agentMode ? `；工作方式：${item.agentMode}` : ''}`);
+      L.push(`- 是否 Skill：${item.isSkill || '—'}`);
       L.push(`- 是否软硬件结合：${item.hardwareSoftware || '—'}${item.hardwareDetails ? `；组成：${item.hardwareDetails}` : ''}`);
       L.push(`- 是否嵌入业务系统：${item.embeddedInSystem || '—'}${item.embeddedSystems ? `；系统：${item.embeddedSystems}` : ''}${item.integrationMode ? `；集成方式：${item.integrationMode}` : ''}`);
       L.push(`- 工具 / 模型 / 平台：${item.toolPlatform || '—'}`);
@@ -177,7 +179,7 @@ function aiScenariosTable(agg, analysis = false) {
   const headers = [
     '是否有在用场景', '场景序号', '场景名称', '使用状态', '场景内容', '关联业务活动',
     '使用范围', '使用频率', '是否有 SOP', 'SOP 名称', 'SOP 关键步骤', '产品形态', '其他产品形态',
-    '是否智能体', '智能体工作方式', '是否软硬件结合', '软硬件组成', '是否嵌入业务系统',
+    '是否智能体', '是否 Skill', '智能体工作方式', '是否软硬件结合', '软硬件组成', '是否嵌入业务系统',
     '嵌入的业务系统', '系统集成方式', '工具 / 模型 / 平台', '实际效果', '问题与限制', '暂无场景说明'
   ];
   const items = agg.form?.aiScenarioUse === '有' ? agg.form?.aiScenarios || [] : [];
@@ -185,11 +187,11 @@ function aiScenariosTable(agg, analysis = false) {
   const rows = items.length ? items.map((item, i) => [
     agg.form?.aiScenarioUse || '', i + 1, item.name, item.status, item.content,
     activityName.get(item.linkedActivityId) || '', item.scope, item.frequency, item.hasSop,
-    item.sopName, item.sopSteps, item.productForms, item.productOther, item.isAgent, item.agentMode,
+    item.sopName, item.sopSteps, item.productForms, item.productOther, item.isAgent, item.isSkill, item.agentMode,
     item.hardwareSoftware, item.hardwareDetails, item.embeddedInSystem, item.embeddedSystems,
     item.integrationMode, item.toolPlatform, item.effect, item.limitations, ''
   ]) : [[
-    agg.form?.aiScenarioUse || '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '',
+    agg.form?.aiScenarioUse || '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '',
     agg.form?.noAiScenarioNote || ''
   ]];
   if (analysis) {

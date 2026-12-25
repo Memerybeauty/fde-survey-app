@@ -14,32 +14,38 @@ const validScenario = () => ({
   status: '稳定使用',
   content: '法务上传合同后，AI 标记风险条款并给出修改建议。',
   hasSop: '有完整 SOP',
-  sopName: '合同审查作业指导书 V2',
-  productForms: ['办公助手 / Copilot'],
+  sopName: '',
+  sopSteps: '',
+  productForms: [],
   isAgent: '否',
+  isSkill: '否',
   hardwareSoftware: '否',
   embeddedInSystem: '否'
 });
 
-test('在用 AI 场景字段校验覆盖 SOP、产品形态、智能体、软硬件与系统嵌入', () => {
+test('在用 AI 场景字段校验覆盖 SOP、智能体、Skill、软硬件与系统嵌入', () => {
   assert.match(scenarioError({ ...validScenario(), name: '' }), /场景名称/);
   assert.match(scenarioError({ ...validScenario(), status: '' }), /使用状态/);
   assert.match(scenarioError({ ...validScenario(), content: '' }), /场景内容/);
-  assert.match(scenarioError({ ...validScenario(), hasSop: '有完整 SOP', sopName: '', sopSteps: '' }), /SOP/);
-  assert.match(scenarioError({ ...validScenario(), productForms: [] }), /产品形态/);
-  assert.match(scenarioError({ ...validScenario(), productForms: ['其他'], productOther: '' }), /其他产品形态/);
+  assert.equal(scenarioError(validScenario()), '', '选择有 SOP 也不再要求填写 SOP 细则');
+  assert.equal(scenarioError({ ...validScenario(), productForms: [] }), '', '不再要求产品形态');
   assert.match(scenarioError({ ...validScenario(), isAgent: '是', agentMode: '' }), /智能体工作方式/);
-  assert.match(scenarioError({ ...validScenario(), primaryForm: '智能体（Agent）', productForms: ['智能体（Agent）'], isAgent: '否', agentMode: '' }), /智能体工作方式/);
+  assert.match(scenarioError({ ...validScenario(), isSkill: '' }), /是否为 Skill/);
+  assert.match(scenarioError({ ...validScenario(), isSkill: '待确认' }), /是否为 Skill/);
+  assert.match(scenarioError({
+    ...validScenario(),
+    isAgent: undefined,
+    primaryForm: '智能体（Agent）',
+    productForms: ['智能体（Agent）'],
+    agentMode: ''
+  }), /智能体工作方式/, '旧记录仍可从产品形态识别智能体');
   assert.match(scenarioError({ ...validScenario(), hardwareSoftware: '是', hardwareDetails: '' }), /软硬件组成/);
   assert.match(scenarioError({ ...validScenario(), embeddedInSystem: '是', embeddedSystems: '', integrationMode: '' }), /业务系统/);
   assert.match(scenarioError({ ...validScenario(), embeddedInSystem: '是', embeddedSystems: 'OA', integrationMode: '' }), /集成方式/);
-  assert.equal(scenarioError(validScenario()), '');
   assert.equal(scenarioError({
     ...validScenario(),
-    primaryForm: '智能体（Agent）',
-    secondaryForms: ['办公助手 / Copilot'],
-    productForms: ['智能体（Agent）', '办公助手 / Copilot'],
     isAgent: '是',
+    isSkill: '是',
     agentMode: '调用工具执行'
   }), '');
 });
@@ -89,8 +95,8 @@ test('API 保存在用 AI 场景，缺失时阻止提交，完整后可从 Markd
     const scenario = {
       ...validScenario(),
       linkedActivityId: current.activities.find((a) => a.included)?.id || '',
-      sopSteps: '核对合同字段，模型识别风险条款，法务复核后回写审查记录。',
       isAgent: '是',
+      isSkill: '是',
       agentMode: '调用工具执行',
       hardwareSoftware: '是',
       hardwareDetails: '高拍仪 + 审查终端',
@@ -116,6 +122,7 @@ test('API 保存在用 AI 场景，缺失时阻止提交，完整后可从 Markd
     assert.ok(markdown.text.includes('## 六、在用 AI 场景'));
     assert.ok(markdown.text.includes('合同条款审查'));
     assert.ok(markdown.text.includes('调用工具执行'));
+    assert.ok(markdown.text.includes('是否 Skill：是'));
     assert.ok(markdown.text.includes('高拍仪 + 审查终端'));
     assert.ok(markdown.text.includes('合同管理系统'));
 
@@ -123,6 +130,7 @@ test('API 保存在用 AI 场景，缺失时阻止提交，完整后可从 Markd
     assert.equal(csv.status, 200);
     assert.match(csv.text, /场景名称/);
     assert.match(csv.text, /合同条款审查/);
+    assert.match(csv.text, /是否 Skill/);
     assert.match(csv.text, /软硬件组成/);
 
     const batch = await call('GET', `/surveys/export?format=aiScenarios&status=submitted&q=${id}`);
@@ -136,7 +144,8 @@ test('API 保存在用 AI 场景，缺失时阻止提交，完整后可从 Markd
     assert.equal(report.status, 200);
     assert.equal(report.json.在用AI场景.length, 2);
     assert.equal(report.json.在用AI场景[1][3], '合同条款审查');
-    assert.deepEqual(report.json.在用AI场景[1][12], ['办公助手 / Copilot']);
+    assert.deepEqual(report.json.在用AI场景[1][12], []);
+    assert.equal(report.json.在用AI场景[1][15], '是');
   } finally {
     await new Promise((resolve) => server.close(resolve));
     ctx.close();

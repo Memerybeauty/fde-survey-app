@@ -1,6 +1,7 @@
 import {hasDemand,demandFields} from '../../public/js/requirement-content.js';
 import {qualityActivities} from '../../public/js/activity-quality.js';
 import { detailsFor } from './templates.js';
+import { nearestActivityId, nearestDutyId } from './breakdown.js';
 import {atomic,enrich,saveFields} from './integrated.js';
 import {issues,focus} from '../../public/js/model.js';
 import crypto from 'node:crypto';
@@ -75,6 +76,24 @@ export class SurveyService {
     const config=this.settings?.();
     const configured=config?.templates.find(t=>t.label===l)||config?.baseRoles.find(t=>t.label===l);
     return this.roleById(configured?.id)||this.roles.find(r => r.label === l || (r.names || []).includes(l)) || null;
+  }
+
+  findEmployee(employeeNo) {
+    const no = str(employeeNo, 100).trim();
+    if (!no) return null;
+    const row = this.db.prepare(`
+      SELECT employee_no, name, department, role
+      FROM surveys
+      WHERE trim(employee_no) = ? AND (trim(name) <> '' OR trim(department) <> '' OR trim(role) <> '')
+      ORDER BY (status = 'submitted') DESC, updated_at DESC
+      LIMIT 1
+    `).get(no);
+    return row ? {
+      employeeNo: row.employee_no,
+      name: row.name,
+      department: row.department,
+      role: row.role
+    } : null;
   }
 
   /* ------------------------------ row mappers ------------------------------ */
@@ -397,8 +416,29 @@ export class SurveyService {
     if (!data.name) throw unprocessable('业务活动名称不能为空', [{ field: 'name', message: '请填写任务名称' }]);
     this.validateActivityNumbers(data);
     const max = this.db.prepare('SELECT COALESCE(MAX(seq), 0) AS m FROM activities WHERE survey_id = ?').get(id).m;
-    this.insertActivity(id, data, max + 1, now());
+    const activityId = this.insertActivity(id, data, max + 1, now());
+    this.assignActivityDuty(id, activityId, data);
     return this.aggregate(id);
+  }
+
+  assignActivityDuty(surveyId, activityId, activity = {}) {
+    const saved = this.db.prepare('SELECT payload FROM survey_details WHERE survey = ?').get(surveyId);
+    if (!saved) return;
+    const form = parseJson(saved.payload, {});
+    const duties = parseJson(this.db.prepare('SELECT duties_json FROM surveys WHERE id = ?').get(surveyId)?.duties_json, []);
+    if (!duties.length) return;
+    const list = form.activities ||= [];
+    let item = list.find((row) => row.id === activityId);
+    if (!item) {
+      item = { id: activityId, duty: '' };
+      list.push(item);
+    }
+    const text = [activity.name, activity.description, activity.deliverable, activity.bizObject || activity.biz_object].filter(Boolean).join(' ');
+    const matched = nearestDutyId(text, duties) || duties[0].id;
+    if (!matched || item.duty === matched) return;
+    item.duty = matched;
+    delete item.dutyExplicit;
+    this.db.prepare('UPDATE survey_details SET payload = ? WHERE survey = ?').run(JSON.stringify(form), surveyId);
   }
 
   validateActivityNumbers(data) {
@@ -449,6 +489,10 @@ export class SurveyService {
     sets.push('updated_at = ?'); vals.push(now());
     vals.push(aid, id);
     this.db.prepare(`UPDATE activities SET ${sets.join(', ')} WHERE id = ? AND survey_id = ?`).run(...vals);
+    const updated = this.db.prepare('SELECT * FROM activities WHERE id = ? AND survey_id = ?').get(aid, id);
+    const matchingFields = ['name', 'description', 'deliverable', 'bizObject', 'systems', 'dataUsed'];
+    if (updated && matchingFields.some((key) => patch[key] !== undefined))
+      this.assignActivityDuty(id, aid, updated);
     return this.aggregate(id);
   }
 
@@ -518,6 +562,7 @@ export class SurveyService {
       };
     }
     if (!hasDemand(data)) throw unprocessable('请先填写需求名称或需求内容');
+    data.activityId ||= this.matchRequirementActivity(id, data);
     const max = this.db.prepare('SELECT COALESCE(MAX(seq), 0) AS m FROM requirements WHERE survey_id = ?').get(id).m;
     const ts = now();
     this.db.prepare(`
@@ -561,7 +606,21 @@ export class SurveyService {
     sets.push('updated_at = ?'); vals.push(now());
     vals.push(rid, id);
     this.db.prepare(`UPDATE requirements SET ${sets.join(', ')} WHERE id = ? AND survey_id = ?`).run(...vals);
+    if (patch.activityId === undefined && !row.activity_id && demandFields.some((key) => patch[key] !== undefined)) {
+      const activityId = this.matchRequirementActivity(id, revised);
+      if (activityId)
+        this.db.prepare('UPDATE requirements SET activity_id = ? WHERE id = ? AND survey_id = ?').run(activityId, rid, id);
+    }
     return this.aggregate(id);
+  }
+
+  matchRequirementActivity(id, requirement = {}) {
+    const text = [requirement.name, requirement.problem, requirement.input, requirement.output]
+      .filter(Boolean)
+      .join(' ');
+    if (!text.trim()) return null;
+    const activities = this.db.prepare('SELECT * FROM activities WHERE survey_id = ?').all(id).map((row) => this.mapActivity(row));
+    return nearestActivityId(text, activities);
   }
 
   deleteRequirement(id, rid) {

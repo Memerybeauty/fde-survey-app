@@ -28,11 +28,11 @@ const grams = text => {
   return new Set(Array.from(v.slice(1), (_, i) => v.slice(i,i+2)));
 };
 
-// Rank existing responsibilities by overlapping Chinese character pairs.
-function nearest(text, duties) {
+// Rank candidates by overlapping Chinese character pairs.
+function nearest(text, candidates, minScore = 0.28) {
   const words = grams(text);
-  let best, score = 0.28;
-  for (const d of duties) {
+  let best, score = minScore;
+  for (const d of candidates) {
     for (const value of [d.name,d.desc]) {
       const other = grams(value);
       const overlap = [...words].filter(w => other.has(w)).length;
@@ -41,6 +41,22 @@ function nearest(text, duties) {
     }
   }
   return best;
+}
+export function nearestDutyId(text, duties) {
+  return nearest(text, duties)?.id || null;
+}
+
+export function nearestActivityId(text, activities) {
+  const candidates = activities
+    .filter((activity) => activity.included)
+    .map((activity) => ({
+      id: activity.id,
+      name: activity.name,
+      desc: [activity.description, activity.deliverable, activity.systems, activity.dataUsed]
+        .filter(Boolean)
+        .join(' ')
+    }));
+  return nearest(text, candidates, 0.08)?.id || null;
 }
 
 export function suggest(s, template) {

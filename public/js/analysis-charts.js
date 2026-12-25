@@ -192,8 +192,9 @@ export function adoptedSummary(report = {}) {
     scenarioSurveys,
     adoptionRate: confirmedCount ? Math.round(withUseCount * 100 / confirmedCount) : null,
     agentCount: scenarios.filter((row) => row[14] === '是').length,
-    hardwareCount: scenarios.filter((row) => row[16] === '是').length,
-    embeddedCount: scenarios.filter((row) => row[18] === '是').length
+    skillCount: scenarios.filter((row) => row[15] === '是').length,
+    hardwareCount: scenarios.filter((row) => row[17] === '是').length,
+    embeddedCount: scenarios.filter((row) => row[19] === '是').length
   };
 }
 
@@ -211,13 +212,12 @@ export function adoptedAnalysis(report = {}) {
   ]));
   const roles = scenarios.map((row) => profiles.get(row[0])?.role).filter(Boolean);
   const departments = scenarios.map((row) => profiles.get(row[0])?.department).filter(Boolean);
-  const productForms = scenarios.flatMap((row) => Array.isArray(row[12]) ? row[12] : splitList(row[12]));
-  const integrationModes = scenarios.filter((row) => row[18] === '是').map((row) => row[20]);
-  const embeddedSystems = scenarios.filter((row) => row[18] === '是').flatMap((row) => splitList(row[19]));
+  const integrationModes = scenarios.filter((row) => row[19] === '是').map((row) => row[21]);
+  const embeddedSystems = scenarios.filter((row) => row[19] === '是').flatMap((row) => splitList(row[20]));
   const kpis = `<div class="stats adopted-kpis">
     <div><small>已记录在用 AI 场景</small><strong>${scenarios.length}<small> 项</small></strong><p>覆盖 ${summary.scenarioSurveys} 份调研 · ${new Set(roles).size} 个岗位</p></div>
     <div><small>已有在用场景占比</small><strong>${adoptionRate == null ? '—' : adoptionRate + '%'}</strong><p>已确认 ${confirmedCount} 份：有 ${withUseCount} · 暂无 ${noUseCount}${unknownCount ? ' · 未采集 ' + unknownCount : ''}</p></div>
-    <div><small>智能体场景</small><strong>${summary.agentCount}<small> 项</small></strong><p>占已记录场景 ${percent(summary.agentCount, scenarios.length)}</p></div>
+    <div><small>智能体场景</small><strong>${summary.agentCount}<small> 项</small></strong><p>占场景 ${percent(summary.agentCount, scenarios.length)} · Skill ${summary.skillCount} 项</p></div>
     <div><small>嵌入业务系统</small><strong>${summary.embeddedCount}<small> 项</small></strong><p>软硬件结合 ${summary.hardwareCount} 项 · 占场景 ${percent(summary.embeddedCount, scenarios.length)}</p></div>
   </div>`;
   if (!scenarios.length) {
@@ -225,29 +225,28 @@ export function adoptedAnalysis(report = {}) {
   }
   const details = scenarios.map((row) => {
     const profile = profiles.get(row[0]) || {};
-    const products = Array.isArray(row[12]) ? row[12].join('、') : String(row[12] || '—');
     return `<tr>
       <td>${esc([profile.department, profile.role].filter(Boolean).join(' · ') || row[0])}</td>
       <td><b>${esc(row[3] || '未命名场景')}</b></td>
       <td>${esc(row[4] || '—')}</td>
       <td>${esc(row[9] || '—')}</td>
-      <td>${esc(products || '—')}</td>
-      <td>${esc(row[14] || '—')}${row[15] ? ' · ' + esc(row[15]) : ''}</td>
-      <td>${esc(row[16] || '—')}</td>
-      <td>${esc(row[18] || '—')}${row[19] ? ' · ' + esc(row[19]) : ''}</td>
-      <td>${esc(row[21] || '—')}</td>
+      <td>${esc(row[15] || '—')}</td>
+      <td>${esc(row[14] || '—')}${row[16] ? ' · ' + esc(row[16]) : ''}</td>
+      <td>${esc(row[17] || '—')}</td>
+      <td>${esc(row[19] || '—')}${row[20] ? ' · ' + esc(row[20]) : ''}</td>
+      <td>${esc(row[22] || '—')}</td>
     </tr>`;
   }).join('');
   return kpis + `
     <div class="charts">
       ${ring('使用状态', scenarios.map((row) => row[4]))}
       ${ring('SOP 覆盖情况', scenarios.map((row) => row[9]))}
-      ${bars('产品形态 · 可多选', productForms)}
+      ${ring('是否为 Skill', scenarios.map((row) => row[15]))}
     </div>
     <div class="charts">
       ${ring('是否智能体', scenarios.map((row) => row[14]))}
-      ${ring('是否软硬件结合', scenarios.map((row) => row[16]))}
-      ${ring('是否嵌入业务系统', scenarios.map((row) => row[18]))}
+      ${ring('是否软硬件结合', scenarios.map((row) => row[17]))}
+      ${ring('是否嵌入业务系统', scenarios.map((row) => row[19]))}
     </div>
     <div class="charts">
       ${bars('场景分布 · 按岗位', roles)}
@@ -257,10 +256,10 @@ export function adoptedAnalysis(report = {}) {
     <details class="card pad adopted-scenarios" data-keep="adopted-scenarios">
       <summary>查看在用 AI 场景明细 · ${scenarios.length} 项</summary>
       <div class="scroll"><table>
-        <thead><tr><th>部门 / 岗位</th><th>场景</th><th>使用状态</th><th>SOP</th><th>产品形态</th><th>智能体</th><th>软硬件结合</th><th>系统嵌入</th><th>工具 / 模型</th></tr></thead>
+        <thead><tr><th>部门 / 岗位</th><th>场景</th><th>使用状态</th><th>SOP</th><th>Skill</th><th>智能体</th><th>软硬件结合</th><th>系统嵌入</th><th>工具 / 模型</th></tr></thead>
         <tbody>${details}</tbody>
       </table></div>
-      <small>以上按当前已应用筛选条件统计。产品形态可多选，占比按选择次数计算；同一调研可记录多个场景。</small>
+      <small>以上按当前已应用筛选条件统计；同一调研可记录多个场景。</small>
     </details>`;
 }
 
