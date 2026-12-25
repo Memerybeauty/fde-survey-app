@@ -84,6 +84,25 @@ const surveyGuides = {
   }
 };
 
+function guideExcerpt(value, max = 46) {
+  const raw = String(value || '')
+    .replace(/\s+/g, ' ')
+    .replace(/^(?:需提供|验收步骤)\s*[:：]\s*/u, '')
+    .replace(/^\d+[）.)、]\s*/u, '')
+    .trim();
+  if (!raw) return '—';
+  if (raw.length <= max) return raw;
+  const segments = raw.match(/[^，。；;]+[，。；;]?/gu) || [raw];
+  let out = '';
+  for (const segment of segments) {
+    if (out && (out + segment).length > max) break;
+    out += segment;
+    if (/[。；;]$/u.test(out)) break;
+  }
+  if (!out) out = raw.slice(0, max);
+  return out.replace(/[，、；;]$/u, '') + '…';
+}
+
 function surveyGuideHtml(step, context = {}) {
   let guide = surveyGuides[step];
   if (!guide) return '';
@@ -94,10 +113,10 @@ function surveyGuideHtml(step, context = {}) {
       exampleTitle: `${requirement.code || 'R01'} 需求描述示例`,
       exampleContext: requirement.name || '新增 AI 需求',
       examples: [
-        ['① 现有流程、痛点和目标', requirement.problem],
-        ['② 输入资料及来源', requirement.input],
-        ['③ 输出成果及使用人', requirement.output],
-        ['验收标准与人工复核', requirement.acceptance]
+        ['① 痛点与目标', guideExcerpt(requirement.problem)],
+        ['② 输入资料', guideExcerpt(requirement.input)],
+        ['③ 期望输出', guideExcerpt(requirement.output)],
+        ['验收与复核', guideExcerpt(requirement.acceptance)]
       ]
     };
   }
