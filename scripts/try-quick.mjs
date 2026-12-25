@@ -219,7 +219,6 @@ try {
       for (let j = 0; j < (i === 4 ? 5 : 1); j++) {
         if (j) await click('nextScene:' + j);
         await chip(j + '.pains', '重复劳动');
-        await chip(j + '.level', '明显');
 
         if (i === 0) {
           await page.getByRole('button',{name:'编辑活动详情'}).click();
@@ -235,7 +234,6 @@ try {
         if (i !== 0) await chip('inputs', '业务表单');
         await chip('actions', '提取信息');
         await chip('outputs', '需求清单');
-        await chip('goal', '减少错误');
       }
     }
     await page.locator('[data-from="s04"]').click();

@@ -45,6 +45,8 @@ function mark() {
   }
   s.integrated = true;
   for (const item of M.focus(s)) {
+    if (!item.level) item.level = '一般';
+    if (!item.goal) item.goal = '节省时间';
     if (!item.response || item.response === '自动生成')
       item.response = M.sceneError(item) ? '' : '自动生成';
   }
@@ -129,7 +131,7 @@ const section = (title, content, hint = '') =>
   `<section class="card pad"><h3 class="card-title">${title}</h3>${hint ? `<p>${hint}</p>` : ''}${content}</section>`;
 const tag = (x) => `<span class="tag">${e(x)}</span>`;
 const fmt = (n) => Number(n.toFixed(1)).toLocaleString('zh-CN');
-const minutes = [2, 2, 5, 5, 4, 1];
+const minutes = [1, 3, 4, 3, 3, 1];
 function track() {
   const now = Date.now();
   if (edit() && s && s === state.survey.form && !document.hidden && now - lastAction < 90000) {
@@ -260,7 +262,7 @@ export function mount() {
       .querySelector('.step-bar__actions')
       ?.insertAdjacentHTML('afterbegin', btn('pause', '保存待补充', 'link'));
   }
-  if (state.step === 's01') page.querySelector('.s01-main').append(box);
+  if (state.step === 's01') page.querySelector('#usageFrequencySlot')?.append(box);
   if (state.step === 's02') {
     current();
     page.querySelector('.duty-table').before(box);
@@ -311,26 +313,27 @@ function scene() {
     section(
       e(a.name),
       `<button type="button" class="btn btn--ghost btn--sm" data-action="open-activity" data-id="${e(a.id)}">编辑活动详情</button>` +
-      q('痛点 · 最多选 3 个','pains',cfg.pains,3) + q('影响程度','level',M.levels) +
+      q('痛点 · 最多选 3 个','pains',cfg.pains,3) +
       (canReuse && !a.card ? btn('reuse', '带入已有资料、工作环节和交付物', 'soft') +
         '<p>只补空项，请核对选中内容。数据条件、风险和收益可在下方试点评估中补充。</p>' : '') +
       q('01　用到哪些资料？', 'inputs', distinct([a.materials, ...cfg.inputs, ...a.inputs]), 99) +
         q('02　希望 AI 帮忙做什么？最多 3 项', 'actions', cfg.actions, 3) +
-        q('03　希望得到什么结果？', 'outputs', distinct([a.deliverable, ...cfg.outputs, ...a.outputs]), 99) +
-        q('04　优先目标', 'goal', [
+        q('03　希望得到什么结果？', 'outputs', distinct([a.deliverable, ...cfg.outputs, ...a.outputs]), 99),
+      e(a.systems || s.systems.join('、')) + ' · ' + e(a.pains.join('、'))
+    ) +
+    `<details class="optional card pad" data-keep="trialAssessment">
+      <summary>试点评估（选填，不阻止提交）</summary>
+      <p>有时间时再补充数据条件、规则、风险、收益和需要 AI 接手的环节；缺失时分析页会显示待补充。</p>
+      ${q('影响程度', 'level', M.levels) +
+        q('优先目标', 'goal', [
           '节省时间',
           '减少错误',
           '提高响应速度',
           '减少沟通',
           '降低经验依赖',
           '规范质量'
-        ]),
-      e(a.systems || s.systems.join('、')) + ' · ' + e(a.pains.join('、'))
-    ) +
-    `<details class="optional card pad" data-keep="trialAssessment">
-      <summary>试点评估（选填，不阻止提交）</summary>
-      <p>有时间时再补充数据条件、规则、风险、收益和需要 AI 接手的环节；缺失时分析页会显示待补充。</p>
-      ${q('预计整体工作量减少', 'benefit', M.benefits) +
+        ]) +
+        q('预计整体工作量减少', 'benefit', M.benefits) +
         q('需要 AI 接手的环节', 'steps', distinct([...(a.hints || []), ...cfg.steps, ...a.steps]), 99) +
         q('资料获取', 'access', M.dataChoices) +
         q('操作规则', 'rule', M.rules) +
@@ -459,6 +462,8 @@ async function action(el) {
   if (name === 'focus') {
     a.focus = !a.focus;
     if (a.focus && !a.card) {
+      if (!a.level) a.level='一般';
+      if (!a.goal) a.goal='节省时间';
       if (!a.inputs.length && a.materials) a.inputs=[a.materials];
       if (!a.outputs.length && a.deliverable) a.outputs=[a.deliverable];
       if (!a.steps.length && a.hints?.length) a.steps=[...a.hints];

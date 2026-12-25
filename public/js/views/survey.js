@@ -41,7 +41,7 @@ function activityCardHtml(a,s) {
   const hours=detail && workload(detail,s.form.config);
   const [low,high]=savingRange(hours,detail?.focus && detail.benefit);
   const estimate=detail?.benefit==='无法判断' ? '暂无法估算' : low!==null ? fmt1(low)+'–'+fmt1(high)+' h / 年' :
-    !hours ? '待补工时' : '待估算改善比例';
+    !hours ? '工时未填（选填）' : detail?.focus ? '试点评估可补充' : '标记希望改善后评估';
   return `<article class="act-card ${a.included ? 'is-in' : ''}" data-action="open-activity" data-id="${a.id}" tabindex="0" role="button" aria-label="细填 ${esc(a.name)}">
     <div class="act-card__head">
       <h4 class="act-card__name">${esc(a.name || '未命名活动')}</h4>
@@ -79,7 +79,7 @@ export function filterActivities(activities, filter) {
 function tabsHtml(metrics, active, activities) {
   const eligible=qualityActivities(activities);
   const count=eligible.filter(a=>a.included).length;
-  const tabs=[['all','全部',eligible.length],['included','已纳入',count],['excluded','未纳入',eligible.length-count],['pending','待补工时',eligible.filter(a=>a.missingHours).length]];
+  const tabs=[['all','全部',eligible.length],['included','已纳入',count],['excluded','未纳入',eligible.length-count],['pending','未填工时',eligible.filter(a=>a.missingHours).length]];
   return tabs.map(([k, label, n]) => `<button type="button" class="tab ${active === k ? 'is-active' : ''}" data-action="filter-activity" data-filter="${k}" role="tab" aria-selected="${active === k}">${label} <span class="tab__n">${n}</span></button>`).join('');
 }
 
@@ -94,7 +94,7 @@ function statCardsHtml(s) {
     <div class="stat"><span class="stat__label">已纳入盘点的业务活动</span><div class="stat__val"><b>${m.includedCount}</b><small>条</small></div></div>
     <div class="stat stat--green"><span class="stat__label">迫切希望改善的 AI 场景</span><div class="stat__val"><b>${m.focusCount}</b><small>条</small></div></div>
     <div class="stat"><span class="stat__label">团队年工时上界</span><div class="stat__val"><b>${fmt1(m.totalAnnualHours)}</b><small>h / 年</small></div></div>
-    <div class="stat"><span class="stat__label">待补工时</span><div class="stat__val"><b>${included.filter(a=>a.missingHours).length}</b><small>条</small></div></div>`;
+    <div class="stat"><span class="stat__label">工时未填 · 选填</span><div class="stat__val"><b>${included.filter(a=>a.missingHours).length}</b><small>条</small></div></div>`;
 }
 
 /* ------------------------------- S01 ------------------------------- */
@@ -166,7 +166,7 @@ function s01Html(state) {
       ${pageHeader({
         eyebrow: '第一阶段 · 基础信息',
         title: '先认识一下填写人和岗位',
-        desc: '谁、在哪个部门、做什么岗位、手头有什么工具。带 * 的为必填项，其余可留空；右侧名片会随填写实时更新。'
+        desc: '先完成必填信息和 AI 使用频率；工具、模型等补充信息默认收起，可按需展开。'
       })}
       <div class="s01-grid">
         <div class="s01-main">
@@ -202,15 +202,14 @@ function s01Html(state) {
             <div id="roleHint">${roleHintHtml(state)}</div>
           </section>
 
-          <section class="card pad">
-            <div class="card-title-row">
-              <h3 class="card-title">工具与模型现状</h3>
-              <span class="hint">可多选</span>
-            </div>
+          <div id="usageFrequencySlot"></div>
+
+          <details class="card pad optional" data-keep="toolsModels">
+            <summary>工具与模型现状（选填，点击展开）</summary>
             ${chipGroup('使用办公工具', '', 'tools', p.tools, meta.officeTools)}
             ${chipGroup('AI 工具', '', 'aiTools', p.aiTools, meta.aiTools)}
             ${chipGroup('使用模型', '', 'models', p.models, meta.models)}
-          </section>
+          </details>
         </div>
 
         <aside class="s01-aside">
@@ -319,7 +318,7 @@ function s03Html(state) {
       ${pageHeader({
         eyebrow: '第三阶段 · 业务矩阵',
         title: '把岗位的活拆成一条条可盘点的业务活动',
-        desc: '仅展示高质量活动。点击「希望改善」标记迫切需求，第四阶段填写改善比例后可估算节省工时。',
+        desc: '不需要逐项补全所有活动。先浏览并标记「希望改善」的重点活动，后续只为这些重点场景补充 AI 需求和评估信息。',
         right: role
           ? `<div class="head-chip">模板：${esc(role.label)}${kw ? ` · 命中「${esc(kw)}」` : ''} · 带入职责 ${s.duties.length} 条</div>`
           : `<div class="head-chip head-chip--dim">未匹配岗位模板 · 可手动添加业务活动</div>`

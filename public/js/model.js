@@ -68,7 +68,7 @@ export const total = (s) =>
 export function proposal(a) {
   return {
     title: a.name + ' · ' + a.actions.join('、'),
-    problem: a.name + '中存在' + a.pains.join('、') + '，希望改善' + a.goal + '。',
+    problem: a.name + '中存在' + a.pains.join('、') + '，希望改善' + (a.goal || '当前工作效率') + '。',
     input: a.inputs.join('、'),
     output: a.outputs.join('、'),
     acceptance: '对照原始资料抽查输出，由本人复核并记录' + (a.goal || '改善效果')
@@ -90,8 +90,8 @@ const list = (v) => Array.isArray(v) && v.length > 0 && v.every(filled);
 export function sceneError(a) {
     if (a.production==='是' && (!filled(a.productionSystem) || !(filled(a.productionFields)||filled(a.productionApi))))
       return (a.name+' · 请填写生产系统名称，并提供字段表或接口说明');
-    if (!list(a.pains) || a.pains.length > 3 || !levels.includes(a.level))
-      return (a.name + ' · 请选痛点和影响程度');
+    if (!list(a.pains) || a.pains.length > 3)
+      return (a.name + ' · 请选择主要痛点');
     if (
       ![a.inputs, a.actions, a.outputs].every(list) ||
       a.actions.length > 3 ||
@@ -100,7 +100,6 @@ export function sceneError(a) {
       (a.risk && !risks.includes(a.risk)) ||
       (a.production && !['是', '否', '不确定'].includes(a.production)) ||
       (a.risk === '涉及' && !list(a.sensitiveTypes)) ||
-      !filled(a.goal) ||
       (a.benefit && !benefits.includes(a.benefit)) ||
       (a.card && (!a.response || verified(a)) &&
         !['title', 'problem', 'input', 'output', 'acceptance'].every((k) =>

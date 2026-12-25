@@ -94,7 +94,7 @@ test('重点场景填写核心字段后，数据与执行条件可作为试点�
   const f=service.aggregate(s.id).form;
   const a=f.activities[0];
   Object.assign(a,{
-    included:true,focus:true,pains:['重复劳动'],level:'明显',inputs:['文档'],actions:['整理文档'],outputs:['数据报表'],goal:'节省时间',
+    included:true,focus:true,pains:['重复劳动'],inputs:['文档'],actions:['整理文档'],outputs:['数据报表'],level:undefined,goal:undefined,
     steps:[],access:undefined,rule:undefined,risk:undefined,production:undefined,benefit:undefined,sensitiveTypes:[],response:'自动生成'
   });
   assert.deepEqual(issues(f)[3],[]);
