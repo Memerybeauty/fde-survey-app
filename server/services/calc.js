@@ -113,9 +113,9 @@ export function progressOf(survey, activities, requirements) {
   const submitted = survey.status === 'submitted';
   const step2 = submitted || newFlowReady || legacyReady;
   const step3 = activities.filter(a => a.included).length >= 1;
-  const step4 = requirements.some(r => r.complete) ||
-    !!String(survey.form?.skip || '').trim() ||
-    !!survey.form?.activities?.some(a => a.included && a.focus && a.response);
+  const focusItems = (survey.form?.activities || []).filter((a) => a.included && a.focus);
+  const step4 = step1 && step2 && step3 && !requirements.some((r) => !r.complete) &&
+    (!focusItems.length || focusItems.every((a) => ['本人确认','修改确认','自动生成'].includes(a.response)));
   const step5 = submitted || aiScenarioProgress(survey.form || {});
   const step6 = submitted;
   return { step1, step2, step3, step4, step5, step6, completed: [step1, step2, step3, step4, step5, step6] };

@@ -118,7 +118,7 @@ test('汇总指标与阶段进度', () => {
 
   const survey = { status: 'draft', positioning: '负责运维', duties: [{ name: '巡检' }], profile: { employeeNo: '1', name: 'a', department: 'b', role: 'c' } };
   const p = progressOf(survey, activities, requirements);
-  assert.deepEqual(p.completed, [true, true, true, true, false, false]);
+  assert.deepEqual(p.completed, [true, true, true, false, false, false]);
   const p2 = progressOf({ ...survey, status: 'submitted' }, activities, requirements);
   assert.equal(p2.step6, true);
   const p3 = progressOf({ status: 'draft', profile: {}, duties: [] }, [], []);

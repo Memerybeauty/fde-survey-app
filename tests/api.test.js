@@ -146,7 +146,7 @@ test('顾问运维室副主任示例保留工时和场景关联，多次载入�
   assert.equal(s.metrics.completeRequirementCount,0);
   assert.equal(s.requirements.filter(r=>r.focusCard).length,0);
   assert.match(s.profile.summary,/核对开发任务进度/);
-  assert.deepEqual(s.progress.completed, [true,true,true,false,false,false]);
+  assert.deepEqual(s.progress.completed, [true,true,true,true,false,false]);
   const other=(await api('POST','/surveys/sample')).json;
   assert.notEqual(s.id,other.id);
   assert.ok(other.activities.every(a=>!s.activities.some(b=>b.id===a.id)));
@@ -394,7 +394,7 @@ test('提交：未完成返回 422 明细；完成后提交成功并冻结只读
   assert.equal(fail.status, 422);
   assert.equal(fail.json.error.code, 'VALIDATION_FAILED');
   const fields = fail.json.error.details.map(d => d.field);
-  assert.deepEqual(fields, ['profile', 'position', 'activities', 'requirements']);
+  assert.deepEqual(fields, ['profile', 'position', 'activities']);
 
   // 补齐四阶段
   await api('PATCH', `/surveys/${id}`, {

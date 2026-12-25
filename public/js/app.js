@@ -600,12 +600,6 @@ async function nextStep(from) {
       return;
     }
   }
-  if (from === 's04') {
-    if (!s.requirements.some(r => r.complete)&&!s.progress.step4) {
-      toast('过关条件：至少 1 条三件事写齐的 AI 需求（需求名称 + 问题 / 输入 / 输出）', 'warn', 3400);
-      return;
-    }
-  }
   const next = STEPS[stepIndex(from) + 1];
   if (next) await goStep(next.key);
 }

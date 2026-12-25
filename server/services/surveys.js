@@ -744,16 +744,14 @@ export class SurveyService {
     if (agg.metrics.includedCount < 1) {
       errors.push({ field: 'activities', message: '第三阶段未完成：请至少纳入 1 条业务活动' });
     }
-    const completeReqs = agg.requirements.filter(r => r.complete);
     const f=agg.form;
     if(f?.integrated){
       const checks=issues(f);
 
       for(const message of checks.flat())errors.push({field:'form',message});
     }
-    if (completeReqs.length < 1 && !(f?.integrated && (f.skip?.trim()||focus(f).some(a=>a.response)))) {
-      errors.push({ field: 'requirements', message: '第四阶段未完成，请补全需求名称、问题、输入和输出，或说明暂无需求的原因' });
-    }
+    if (agg.requirements.some((item) => !item.focusCard && !item.complete))
+      errors.push({ field: 'requirements', message: '第四阶段有尚未填写的 AI 需求，请补全或删除空白需求' });
     if (errors.length) throw unprocessable('提交前还有未完成的必填项，请按提示补齐', errors);
     const ts = now();
     this.db.prepare("UPDATE surveys SET status = 'submitted', submitted_at = ?, updated_at = ?, step = 6 WHERE id = ?").run(ts, ts, id);

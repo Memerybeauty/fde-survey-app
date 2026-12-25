@@ -234,7 +234,7 @@ try {
     assert.equal(await page.locator('.req-card [data-change="req-form"]').count(),0);
     assert.equal(await page.locator('[data-keep="trialAssessment"]').count(),0);
     assert.equal(await page.getByText('试点评估（选填，不阻止提交）').count(),0);
-    if (i === 1) await page.locator('[data-key="s.skip"]').selectOption({ index: 1 });
+    assert.equal(await page.locator('[data-key="s.skip"]').count(),0);
     if (i === 0) {
       await page.locator('[data-action="add-req"]').first().click();
       await page.locator('[data-req-card]').waitFor();

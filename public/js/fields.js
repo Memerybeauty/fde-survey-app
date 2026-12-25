@@ -83,8 +83,10 @@ export function missing(step) {
   const errors = M.issues(f);
 
 
-  if (step === 3 && !M.focus(f).length && !f.skip && !state.survey.requirements.some((x) => x.complete))
-    return '请添加需求，或选择暂无场景的原因';
+  if (step === 3) {
+    const pending = (state.survey.requirements || []).filter((item) => !item.focusCard && !item.complete);
+    if (pending.length) return '请补全或删除尚未填写的 AI 需求';
+  }
   return errors[step][0] || '';
 }
 export function syncModal(a, key) {
@@ -303,17 +305,7 @@ function activityTags() {
 const distinct = (v) => [...new Set(v.filter(Boolean))];
 function scene() {
   const items = M.focus(s);
-  if (!items.length)
-    return section(
-      '需求确认',
-      select('s.skip', '无合适需求时选择原因，可直接进入汇总', [
-        '目前无需改善',
-        '工作尚不熟悉',
-        '待进一步了解',
-        '需先解决流程问题'
-      ]),
-      '也可在下方描述需求生成草案，或手动新增。'
-    );
+  if (!items.length) return '';
   selected = Math.min(selected, items.length - 1);
   const a = items[selected],
     p = activityKey(a);
