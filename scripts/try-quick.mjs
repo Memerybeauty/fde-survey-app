@@ -163,6 +163,7 @@ try {
       assert.ok(await page.locator('.duty-group').count()>1);
       assert.equal(await page.locator('.modal__main select').first().getAttribute('data-key'),'s.activities.0.duty');
       assert.equal(await page.locator('[data-act-field="freqDesc"]').count(),0);
+      await page.locator('.activity-advanced > summary').click();
       await page.locator('[data-impact-host] button').nth(1).click();
       assert.equal(await page.locator('[data-impact-host] .is-on').textContent(),'团队工作效率');
       await page.locator('[data-act-field="participantDepartment"]').fill('运营部');
@@ -224,26 +225,17 @@ try {
           await page.getByRole('button',{name:'编辑活动详情'}).click();
           assert.equal(await page.locator('[data-act-field="participantDepartment"]').inputValue(),'运营部');
           await page.locator('.modal__foot-actions [data-action="close-modal"]').first().click();
+          await page.locator('details[data-keep="trialAssessment"] > summary').click();
           await chip('production','是');
           await page.locator('[data-key$=".productionSystem"]').fill('测试系统');
           await page.locator('[data-key$=".productionApi"]').fill('更新状态');
-          await click('reuse');
           assert.ok(await page.locator('[data-field$=".inputs"][aria-pressed="true"]').count());
           assert.equal(await page.locator('[data-field$=".risk"][aria-pressed="true"]').count(), 0);
         }
-        for (const [k, v] of Object.entries({
-          inputs: '业务表单',
-          steps: '资料整理',
-          actions: '提取信息',
-          outputs: '需求清单',
-          access: '直接获取',
-          rule: '明确',
-          risk: '不涉及',
-          production: '否',
-          goal: '减少错误',
-          benefit: '10%～30%'
-        }))
-          if (i !== 0 || !['inputs','steps','outputs'].includes(k)) await chip(k, v);
+        if (i !== 0) await chip('inputs', '业务表单');
+        await chip('actions', '提取信息');
+        await chip('outputs', '需求清单');
+        await chip('goal', '减少错误');
       }
     }
     await page.locator('[data-from="s04"]').click();
@@ -254,20 +246,21 @@ try {
       await page.locator('[data-bind="aiScenario.name"]').fill('合同条款审查');
       await page.locator('[data-bind="aiScenario.status"]').selectOption('稳定使用');
       await page.locator('[data-bind="aiScenario.content"]').fill('法务上传合同后，AI 标记风险条款并给出修改建议，法务复核后进入审批。');
-      await page.locator('[data-bind="aiScenario.scope"]').selectOption('跨部门');
-      await page.locator('[data-bind="aiScenario.frequency"]').selectOption('每天');
       await page.locator('[data-action="set-scenario-attr"][data-field="hasSop"][data-value="有完整 SOP"]').click();
       await page.locator('[data-bind="aiScenario.sopName"]').fill('合同审查作业指导书 V2');
       await page.locator('[data-bind="aiScenario.sopSteps"]').fill('检查附件，模型识别条款风险，法务复核并记录结论。');
-      await page.locator('[data-action="toggle-scenario-form"][data-value="办公助手 / Copilot"]').click();
-      await page.locator('[data-action="toggle-scenario-form"][data-value="工作流 / 自动化"]').click();
-      await page.locator('[data-action="set-scenario-attr"][data-field="isAgent"][data-value="是"]').click();
+      await page.locator('[data-action="set-scenario-primary"][data-value="智能体（Agent）"]').click();
       await page.locator('[data-bind="aiScenario.agentMode"]').selectOption('调用工具执行');
       await page.locator('[data-action="set-scenario-attr"][data-field="hardwareSoftware"][data-value="是"]').click();
       await page.locator('[data-bind="aiScenario.hardwareDetails"]').fill('高拍仪 + 审查终端');
       await page.locator('[data-action="set-scenario-attr"][data-field="embeddedInSystem"][data-value="是"]').click();
       await page.locator('[data-bind="aiScenario.embeddedSystems"]').fill('OA、合同管理系统');
       await page.locator('[data-bind="aiScenario.integrationMode"]').selectOption('API 接口');
+      await page.locator('.scenario-advanced > summary').click();
+      await page.locator('[data-action="toggle-scenario-secondary"][data-value="办公助手 / Copilot"]').click();
+      await page.locator('[data-action="toggle-scenario-secondary"][data-value="工作流 / 自动化"]').click();
+      await page.locator('[data-bind="aiScenario.scope"]').selectOption('跨部门');
+      await page.locator('[data-bind="aiScenario.frequency"]').selectOption('每天');
       await page.locator('[data-bind="aiScenario.toolPlatform"]').fill('企业私有化模型 + DeepSeek');
       await page.locator('[data-bind="aiScenario.effect"]').fill('单份初审从 20 分钟缩短到 5 分钟。');
       await page.waitForFunction(() => document.getElementById('aiScenarioFoot')?.textContent.includes('已完成 1 项在用 AI 场景记录'));
@@ -441,6 +434,7 @@ try {
   await workField('monthlyCount').fill('12');
   await workField('minutes').fill('30');
   await workField('people').fill('2');
+  await page.locator('.activity-advanced > summary').click();
   await workField('dataUsed').fill('访谈记录');
   await workField('deliverable').fill('分析报告');
   await page.locator('[data-action="accept-work"]').click();

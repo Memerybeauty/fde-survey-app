@@ -176,30 +176,10 @@ setInterval(() => {
 }, 1000);
 
 function profile() {
-  return (
-    section(
-      '日常负责的系统',
-      chips('s.systems', [...new Set([...s.config.systems, ...s.systems])], 99) +
-        btn('system', '＋ 其他系统', 'link')
-    ) +
-    section(
-      '使用 AI 的频率',
-      chips('s.usage', distinct([...(s.config.usage || M.usage),s.usage])) +
-        (s.usage && s.usage !== '从未使用'
-          ? '<h4>常用场景</h4>' +
-            chips(
-              's.uses',
-              distinct([...s.config.uses,...s.uses]),
-              99
-            )
-          : '') +
-        '<h4>主要障碍 · 最多 2 项</h4>' +
-        chips(
-          's.blocks',
-          distinct([...s.config.blocks,...s.blocks]),
-          2
-        )
-    )
+  return section(
+    '使用 AI 的频率',
+    chips('s.usage', distinct([...(s.config.usage || M.usage), s.usage])),
+    '只填写当前总体频率。常用场景改由阶段 05 的在用 AI 场景统一汇总，业务系统由阶段 03 自动汇总。'
   );
 }
 export function saved() {
@@ -333,16 +313,26 @@ function scene() {
       `<button type="button" class="btn btn--ghost btn--sm" data-action="open-activity" data-id="${e(a.id)}">编辑活动详情</button>` +
       q('痛点 · 最多选 3 个','pains',cfg.pains,3) + q('影响程度','level',M.levels) +
       (canReuse && !a.card ? btn('reuse', '带入已有资料、工作环节和交付物', 'soft') +
-        '<p>只补空项，请核对选中内容。风险和收益需本人判断。</p>' : '') +
+        '<p>只补空项，请核对选中内容。数据条件、风险和收益可在下方试点评估中补充。</p>' : '') +
       q('01　用到哪些资料？', 'inputs', distinct([a.materials, ...cfg.inputs, ...a.inputs]), 99) +
-        q('02　主要工作环节', 'steps', distinct([...(a.hints || []), ...cfg.steps, ...a.steps]), 99) +
-        q('03　希望 AI 帮忙做什么？最多 3 项', 'actions', cfg.actions, 3) +
-        q('04　希望得到什么结果？', 'outputs', distinct([a.deliverable, ...cfg.outputs, ...a.outputs]), 99),
+        q('02　希望 AI 帮忙做什么？最多 3 项', 'actions', cfg.actions, 3) +
+        q('03　希望得到什么结果？', 'outputs', distinct([a.deliverable, ...cfg.outputs, ...a.outputs]), 99) +
+        q('04　优先目标', 'goal', [
+          '节省时间',
+          '减少错误',
+          '提高响应速度',
+          '减少沟通',
+          '降低经验依赖',
+          '规范质量'
+        ]),
       e(a.systems || s.systems.join('、')) + ' · ' + e(a.pains.join('、'))
     ) +
-    section(
-      '05　数据与执行条件',
-      q('资料获取', 'access', M.dataChoices) +
+    `<details class="optional card pad" data-keep="trialAssessment">
+      <summary>试点评估（选填，不阻止提交）</summary>
+      <p>有时间时再补充数据条件、规则、风险、收益和需要 AI 接手的环节；缺失时分析页会显示待补充。</p>
+      ${q('预计整体工作量减少', 'benefit', M.benefits) +
+        q('需要 AI 接手的环节', 'steps', distinct([...(a.hints || []), ...cfg.steps, ...a.steps]), 99) +
+        q('资料获取', 'access', M.dataChoices) +
         q('操作规则', 'rule', M.rules) +
         q('是否涉及敏感数据？', 'risk', M.risks) +
         (a.risk === '涉及'
@@ -357,19 +347,8 @@ function scene() {
         (a.production==='是' ? '<p class="hint">系统必填，字段表和接口至少填写一项。仅提供名称或说明，请勿填写密钥及真实业务数据。</p>' +
           input(p+'productionSystem','生产系统名称 *','text','如 ERP') +
           input(p+'productionFields','字段表','text','如 订单表：订单编号、审核状态') +
-          input(p+'productionApi','接口说明','text','如 订单状态更新接口') : '')
-    ) +
-    section(
-      '06　预期改善',
-      q('优先目标', 'goal', [
-        '节省时间',
-        '减少错误',
-        '提高响应速度',
-        '减少沟通',
-        '降低经验依赖',
-        '规范质量'
-      ]) + q('预计整体工作量减少', 'benefit', M.benefits)
-    ) +
+          input(p+'productionApi','接口说明','text','如 订单状态更新接口') : '')}
+    </details>` +
     (a.card ? section('已编辑的需求内容',
       ['title','problem','input','output','acceptance'].map((key,i) =>
         input(p+'card.'+key, ['名称','问题','输入','输出','验收建议'][i])).join('')) : '') +
@@ -482,6 +461,7 @@ async function action(el) {
     if (a.focus && !a.card) {
       if (!a.inputs.length && a.materials) a.inputs=[a.materials];
       if (!a.outputs.length && a.deliverable) a.outputs=[a.deliverable];
+      if (!a.steps.length && a.hints?.length) a.steps=[...a.hints];
     }
     a.response = '';
     s.skip = '';

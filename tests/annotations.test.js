@@ -87,6 +87,20 @@ test('生产写入必须有系统及字段表或接口之一',t=>{
   a.production='否';
   assert.ok(!invalid());
 });
+test('重点场景填写核心字段后，数据与执行条件可作为试点评估选填',t=>{
+  const service=setup(t);
+  const s=service.createSurvey({});
+  service.applyPreset(s.id,'content');
+  const f=service.aggregate(s.id).form;
+  const a=f.activities[0];
+  Object.assign(a,{
+    included:true,focus:true,pains:['重复劳动'],level:'明显',inputs:['文档'],actions:['整理文档'],outputs:['数据报表'],goal:'节省时间',
+    steps:[],access:undefined,rule:undefined,risk:undefined,production:undefined,benefit:undefined,sensitiveTypes:[],response:'自动生成'
+  });
+  assert.deepEqual(issues(f)[3],[]);
+  a.production='是';
+  assert.ok(issues(f)[3].some(m=>m.includes('生产系统名称')));
+});
 test('同职责渠道重复合并，名词碎片过滤，保留独立事项',async t=>{
   const service=setup(t);
   const {id}=service.createSurvey({});

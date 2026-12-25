@@ -75,8 +75,11 @@ export function proposal(a) {
   };
 }
 export function direction(a) {
-  if (a.risk !== '不涉及' || a.production !== '否') return '风险专项评估';
-  if (a.access !== '直接获取') return '数据准备';
+  if (a.risk === '涉及' || a.production === '是') return '风险专项评估';
+  if (a.risk === '不确定' || a.production === '不确定') return '待补充调研';
+  if (!['不涉及', '否'].includes(a.risk) || !['不涉及', '否'].includes(a.production)) return '待补充调研';
+  if (a.access && a.access !== '直接获取') return '数据准备';
+  if (!a.access || !a.rule) return '待补充调研';
   if (a.actions.includes('尚不明确')) return '待补充调研';
   if (a.rule === '没有' && a.pains.includes('反复沟通')) return '流程优化';
   if (a.actions.includes('执行固定操作')) return a.actions.length > 1 ? 'AI + 自动化' : '传统自动化';
@@ -90,15 +93,15 @@ export function sceneError(a) {
     if (!list(a.pains) || a.pains.length > 3 || !levels.includes(a.level))
       return (a.name + ' · 请选痛点和影响程度');
     if (
-      ![a.inputs, a.steps, a.actions, a.outputs].every(list) ||
+      ![a.inputs, a.actions, a.outputs].every(list) ||
       a.actions.length > 3 ||
-      !dataChoices.includes(a.access) ||
-      !rules.includes(a.rule) ||
-      !risks.includes(a.risk) ||
-      !['是', '否', '不确定'].includes(a.production) ||
+      (a.access && !dataChoices.includes(a.access)) ||
+      (a.rule && !rules.includes(a.rule)) ||
+      (a.risk && !risks.includes(a.risk)) ||
+      (a.production && !['是', '否', '不确定'].includes(a.production)) ||
       (a.risk === '涉及' && !list(a.sensitiveTypes)) ||
       !filled(a.goal) ||
-      !benefits.includes(a.benefit) ||
+      (a.benefit && !benefits.includes(a.benefit)) ||
       (a.card && (!a.response || verified(a)) &&
         !['title', 'problem', 'input', 'output', 'acceptance'].every((k) =>
           filled(a.card[k])

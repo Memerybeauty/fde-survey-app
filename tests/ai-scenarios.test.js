@@ -29,10 +29,19 @@ test('在用 AI 场景字段校验覆盖 SOP、产品形态、智能体、软硬
   assert.match(scenarioError({ ...validScenario(), productForms: [] }), /产品形态/);
   assert.match(scenarioError({ ...validScenario(), productForms: ['其他'], productOther: '' }), /其他产品形态/);
   assert.match(scenarioError({ ...validScenario(), isAgent: '是', agentMode: '' }), /智能体工作方式/);
+  assert.match(scenarioError({ ...validScenario(), primaryForm: '智能体（Agent）', productForms: ['智能体（Agent）'], isAgent: '否', agentMode: '' }), /智能体工作方式/);
   assert.match(scenarioError({ ...validScenario(), hardwareSoftware: '是', hardwareDetails: '' }), /软硬件组成/);
   assert.match(scenarioError({ ...validScenario(), embeddedInSystem: '是', embeddedSystems: '', integrationMode: '' }), /业务系统/);
   assert.match(scenarioError({ ...validScenario(), embeddedInSystem: '是', embeddedSystems: 'OA', integrationMode: '' }), /集成方式/);
   assert.equal(scenarioError(validScenario()), '');
+  assert.equal(scenarioError({
+    ...validScenario(),
+    primaryForm: '智能体（Agent）',
+    secondaryForms: ['办公助手 / Copilot'],
+    productForms: ['智能体（Agent）', '办公助手 / Copilot'],
+    isAgent: '是',
+    agentMode: '调用工具执行'
+  }), '');
 });
 
 test('阶段五必须明确选择有或无在用场景，并有完整场景才计入进度', () => {

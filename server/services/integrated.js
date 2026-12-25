@@ -208,6 +208,10 @@ export function enrich(service, s) {
   };
   form.times = Array.from({ length: 6 }, (_, i) => Number.isFinite(Number(form.times?.[i])) ? Number(form.times[i]) : 0);
   form.seconds = Math.round(form.times.reduce((x, y) => x + y, 0));
+  form.systems = [...new Set([
+    ...(Array.isArray(form.systems) ? form.systems : []),
+    ...activities.flatMap((a) => String(a.systems || '').split(/[、,，;；/]+/).map((x) => x.trim()).filter(Boolean))
+  ])];
   s.form = form;
   s.duties = duties;
   s.metrics.personalHours = total(form);

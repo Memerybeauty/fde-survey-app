@@ -60,7 +60,7 @@ npm start               # http://127.0.0.1:8787
 | --- | --- |
 | `npm start` | 启动服务 |
 | `npm run dev` | 监听文件变化并自动重启 |
-| `npm test` | 运行 60 项业务、API、导出和分析测试，全部使用内存库 |
+| `npm test` | 运行 61 项业务、API、导出和分析测试，全部使用内存库 |
 | `npm run test:browser` | 用本机 Chrome 跑完整浏览器试填流程，需要安装 Chrome |
 | `npm run test:all` | 依次运行单元/API 测试和浏览器测试 |
 | `npm run init:data` | 检查数据库、预设、字典、阈值和案例数量，可重复执行 |

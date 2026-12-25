@@ -871,6 +871,13 @@ function saveScenarioForm() {
   if (!state.survey?.form) return;
   const form = state.survey.form;
   form.aiScenarios ||= [];
+  for (const item of form.aiScenarios) {
+    if (!item.primaryForm) {
+      item.primaryForm = item.productForms?.[0] || (item.isAgent === '是' ? '智能体（Agent）' : '');
+      item.secondaryForms = item.secondaryForms || item.productForms?.slice(1) || [];
+    }
+    syncScenarioProducts(item);
+  }
   localRefresh();
   queueSurveySave({ form });
 }
@@ -952,17 +959,60 @@ function setScenarioAttr(index, field, value) {
   renderScrollKeep();
 }
 
+function syncScenarioProducts(item) {
+  item.secondaryForms = [...new Set((item.secondaryForms || []).filter((value) => value && value !== item.primaryForm))];
+  item.productForms = [item.primaryForm, ...item.secondaryForms].filter(Boolean);
+  const allForms = item.productForms;
+  if (!allForms.includes('其他')) item.productOther = '';
+}
+
+function ensureScenarioProducts(item) {
+  if (!item.primaryForm) {
+    item.primaryForm = item.productForms?.[0] || (item.isAgent === '是' ? '智能体（Agent）' : '');
+    item.secondaryForms = item.secondaryForms || item.productForms?.slice(1) || [];
+  }
+  syncScenarioProducts(item);
+}
+
+function setScenarioPrimary(index, value) {
+  if (!isEditable()) return;
+  const item = state.survey?.form?.aiScenarios?.[index];
+  if (!item) return;
+  ensureScenarioProducts(item);
+  item.primaryForm = value;
+  item.isAgent = value === '智能体（Agent）' ? '是' : '否';
+  if (item.isAgent !== '是') item.agentMode = '';
+  syncScenarioProducts(item);
+  saveScenarioForm();
+  renderScrollKeep();
+}
+
+function toggleUsageBlock(value) {
+  if (!isEditable() || !state.survey?.form) return;
+  const form = state.survey.form;
+  const blocks = form.blocks ||= [];
+  const at = blocks.indexOf(value);
+  if (at >= 0) blocks.splice(at, 1);
+  else if (blocks.length < 2) blocks.push(value);
+  else {
+    toast('主要障碍最多选择 2 项', 'warn', 2200);
+    return;
+  }
+  saveScenarioForm();
+  renderScrollKeep();
+}
+
 function toggleScenarioForm(index, value) {
   if (!isEditable()) return;
   const item = state.survey?.form?.aiScenarios?.[index];
   if (!item) return;
-  item.productForms ||= [];
-  const at = item.productForms.indexOf(value);
+  ensureScenarioProducts(item);
+  const at = item.secondaryForms.indexOf(value);
   if (at >= 0) {
-    item.productForms.splice(at, 1);
-    if (value === '其他') item.productOther = '';
+    item.secondaryForms.splice(at, 1);
   }
-  else item.productForms.push(value);
+  else item.secondaryForms.push(value);
+  syncScenarioProducts(item);
   saveScenarioForm();
   renderScrollKeep();
 }
@@ -1314,7 +1364,10 @@ const actionHandlers = {
   'add-ai-scenario': () => addAiScenario(),
   'delete-scenario': (el) => guard(() => deleteAiScenario(Number(el.dataset.index)), '删除在用 AI 场景'),
   'set-scenario-attr': (el) => setScenarioAttr(Number(el.dataset.index), el.dataset.field, el.dataset.value),
+  'set-scenario-primary': (el) => setScenarioPrimary(Number(el.dataset.index), el.dataset.value),
+  'toggle-scenario-secondary': (el) => toggleScenarioForm(Number(el.dataset.index), el.dataset.value),
   'toggle-scenario-form': (el) => toggleScenarioForm(Number(el.dataset.index), el.dataset.value),
+  'toggle-usage-block': (el) => toggleUsageBlock(el.dataset.value),
   'submit-survey': (el) => guard(() => submitSurvey(el), '提交调研'),
   'open-survey': (el) => guard(() => openSurveyRecord(el.dataset.id), '打开调研'),
   'toggle-theme': () => toggleTheme(),
