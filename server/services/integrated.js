@@ -187,6 +187,7 @@ export function enrich(service, s) {
     aiScenarioUse: '',
     aiScenarios: [],
     noAiScenarioNote: '',
+    workItems: [],
     times: [0, 0, 0, 0, 0, 0],
     seconds: 0,
     revision: 0,
@@ -258,7 +259,11 @@ export function saveFields(service, id, f) {
     !Array.isArray(f.duties) ||
     !isAiScenarioListShape(f.aiScenarios || []) ||
     (f.aiScenarioUse != null && !['', '有', '无'].includes(f.aiScenarioUse)) ||
-    (f.noAiScenarioNote != null && typeof f.noAiScenarioNote !== 'string')
+    (f.noAiScenarioNote != null && typeof f.noAiScenarioNote !== 'string') ||
+    (f.workItems != null && (!Array.isArray(f.workItems) || !f.workItems.every((item) =>
+      item && typeof item.id === 'string' && typeof item.title === 'string' &&
+      (item.description == null || typeof item.description === 'string') &&
+      (item.sourceQuote == null || typeof item.sourceQuote === 'string'))))
   )
     throw badRequest('调研数据格式不正确');
   const config = before.form.config;
@@ -277,6 +282,7 @@ export function saveFields(service, id, f) {
     if (
       !found.has(a.id) || (a.impact && !impacts.includes(a.impact)) ||
       ['productionSystem','productionFields','productionApi'].some(k=>a[k]!=null && (typeof a[k]!=='string'||a[k].length>2000)) ||
+      (a.workItemIds != null && (!Array.isArray(a.workItemIds) || !a.workItemIds.every((id) => typeof id === 'string'))) ||
       !units.includes(a.unit) ||
       !sources.includes(a.source) ||
       !['pains', 'steps', 'inputs', 'actions', 'outputs', 'sensitiveTypes'].every(
@@ -341,6 +347,7 @@ export function saveFields(service, id, f) {
     'aiScenarioUse',
     'aiScenarios',
     'noAiScenarioNote',
+    'workItems',
     'status',
     'skip',
     'signed',

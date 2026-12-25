@@ -10,7 +10,7 @@ export function renderHome(state) {
     <div class="home">
       <div class="home__hero">
         <div class="home__copy">
-          <div class="home__kicker"><span class="kicker-dot"></span>FDE 岗位调研 · 6 阶段 · 本地案例库 ${meta?.casesTotal || 698} 条</div>
+          <div class="home__kicker"><span class="kicker-dot"></span>FDE 岗位调研 · 6 阶段 · AI 工作事项拆解</div>
           <h1 class="home__title">
             <span>先讲清岗位怎么干活，</span>
             <span>再谈<span class="c-green">AI 能帮什么</span>。</span>

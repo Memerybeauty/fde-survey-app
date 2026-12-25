@@ -207,7 +207,7 @@ test('同一份历史调研在记录、分析、Excel 和 JSON 中均可见，�
   for (const a of preset.activities.slice(0,2)) {
     await call(path+'/activities/'+a.id,'PATCH',{included:true,monthlyCount:10,minutes:30,people:1});
     const created=await call(path+'/requirements','POST',{fromActivityId:a.id},201);
-    assert.ok(created.requirements.at(-1).refCase?.t);
+    assert.equal(created.requirements.at(-1).refCase, null);
     sample.metrics=created.metrics;
   }
   const query = '?status=&q=' + sample.id;

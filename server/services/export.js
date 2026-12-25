@@ -41,13 +41,20 @@ export function buildMarkdown(agg) {
   L.push(`| 一句话岗位说明 | ${md(p.summary || '—')} |`);
   L.push(`| 工具与模型现状 | 办公工具：${md(p.tools.join('、') || '—')}；AI 工具：${md(p.aiTools.join('、') || '—')}；使用模型：${md(p.models.join('、') || '—')}（共 ${allTools.length} 项） |`, '');
 
-  L.push('## 二、岗位定位与职责', '');
-  L.push(`**岗位定位**：${agg.positioning || '—'}`, '');
-  L.push('| # | 职责 | 职责说明 | 关键交付物 |', '| --- | --- | --- | --- |');
-  if (agg.duties.length) {
-    agg.duties.forEach((d, i) => L.push(`| ${String(i + 1).padStart(2, '0')} | ${md(d.name)} | ${md(d.desc)} | ${md(d.deliverable)} |`));
+  const workItems = Array.isArray(agg.form?.workItems) ? agg.form.workItems : [];
+  if (workItems.length) {
+    L.push('## 二、工作事项', '');
+    L.push('| # | 工作事项 | 说明 | 原文依据 |', '| --- | --- | --- | --- |');
+    workItems.forEach((item, i) => L.push(`| ${String(i + 1).padStart(2, '0')} | ${md(item.title)} | ${md(item.description || '—')} | ${md(item.sourceQuote || '—')} |`));
   } else {
-    L.push('| — | — | — | — |');
+    L.push('## 二、历史岗位信息', '');
+    L.push(`**岗位定位**：${agg.positioning || '—'}`, '');
+    L.push('| # | 职责 | 职责说明 | 关键交付物 |', '| --- | --- | --- | --- |');
+    if (agg.duties.length) {
+      agg.duties.forEach((d, i) => L.push(`| ${String(i + 1).padStart(2, '0')} | ${md(d.name)} | ${md(d.desc)} | ${md(d.deliverable)} |`));
+    } else {
+      L.push('| — | — | — | — |');
+    }
   }
   L.push('');
 
@@ -70,7 +77,6 @@ export function buildMarkdown(agg) {
     agg.requirements.forEach(r => {
       L.push(`### ${r.code} ${r.name || '（未命名需求）'}`, '');
       L.push(`- 关联活动：${r.activityName || '未关联活动'}`);
-      L.push(`- AI 形态：${r.form || '—'}`);
       L.push(`- 完整性：${r.complete ? '三件事已写齐' : r.threeReady ? '三件事已写齐（缺需求名称）' : '三件事待补齐'}`);
       L.push(`- ① 要解决的问题：${r.problem || '—'}`);
       L.push(`- ② 输入：${r.input || '—'}`);
@@ -157,9 +163,9 @@ export function buildActivitiesCsv(agg) {
 }
 
 function requirementsTable(agg, analysis = false) {
-  const headers = ['编号', '需求名称', '关联活动', 'AI 形态', '①要解决的问题', '②输入', '③输出', '验收标准', '三件事已齐', '完整性', '参考案例', '参考案例链接'];
+  const headers = ['编号', '需求名称', '关联活动', '①要解决的问题', '②输入', '③输出', '验收标准', '三件事已齐', '完整性', '参考案例', '参考案例链接'];
   const rows = agg.requirements.map(r => [
-    r.code, r.name, r.activityName || '', r.form, r.problem, r.input, r.output, r.acceptance,
+    r.code, r.name, r.activityName || '', r.problem, r.input, r.output, r.acceptance,
     r.threeReady ? '是' : '否', r.complete ? '三件事已写齐' : r.threeReady ? '缺需求名称' : '待补齐',
     r.refCase?.t || '', r.refCase?.src || ''
   ]);

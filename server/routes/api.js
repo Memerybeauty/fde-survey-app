@@ -1,6 +1,13 @@
 import {describeDemand} from '../services/describe-demand.js';
 import { initialize } from '../services/integrated.js';
-import { breakdown, preview } from '../services/breakdown.js';
+import {
+  breakdown,
+  confirmActivities,
+  preview,
+  previewActivities,
+  previewWorkItems,
+  saveWorkItems
+} from '../services/breakdown.js';
 import { analyze } from '../services/analysis.js';
 import { workbook } from '../services/workbook.js';
 import { quickRouter } from './quick.js';
@@ -12,7 +19,7 @@ const wrap = fn => (req, res, next) => {
   try { fn(req, res, next); } catch (err) { next(err); }
 };
 
-export function createApiRouter(service, trial, draftModel) {
+export function createApiRouter(service, trial, draftModel, workflowModel) {
   const r = express.Router();
   r.use('/quick', quickRouter(service));
 
@@ -118,6 +125,26 @@ export function createApiRouter(service, trial, draftModel) {
         breakdown(req.store,req.params.id,selected,previewId));
     } catch(err) { next(err); }
   });
+  r.post('/surveys/:id/work-items/preview', async (req, res, next) => {
+    try {
+      res.set('Cache-Control', 'no-store').json(
+        await previewWorkItems(req.store, req.params.id, req.body?.text, workflowModel)
+      );
+    } catch (err) { next(err); }
+  });
+  r.post('/surveys/:id/work-items', wrap((req, res) => res.json(
+    saveWorkItems(req.store, req.params.id, req.body?.items)
+  )));
+  r.post('/surveys/:id/activities/preview', async (req, res, next) => {
+    try {
+      res.set('Cache-Control', 'no-store').json(
+        await previewActivities(req.store, req.params.id, workflowModel)
+      );
+    } catch (err) { next(err); }
+  });
+  r.post('/surveys/:id/activities/generate', wrap((req, res) => res.json(
+    confirmActivities(req.store, req.params.id, req.body || {})
+  )));
   r.get('/cases/:sid', wrap((req,res) => {
     const item = service.matcher.bySid(Number(req.params.sid));
     if (!item) throw new HttpError(404,'NOT_FOUND','未找到案例');

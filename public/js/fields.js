@@ -279,7 +279,7 @@ export function mount() {
   if (state.step === 's01') page.querySelector('#usageFrequencySlot')?.append(box);
   if (state.step === 's02') {
     current();
-    page.querySelector('.duty-table').before(box);
+    page.querySelector('.work-items-card')?.before(box);
   }
   if (state.step === 's03') page.querySelector('.act-grid').after(box);
   if (state.step === 's04') page.querySelector('.kp-grid').after(box);

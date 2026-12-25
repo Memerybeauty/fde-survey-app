@@ -99,7 +99,10 @@ export function progressOf(survey) {
   const acts = survey.activities || [];
   const reqs = survey.requirements || [];
   const step1 = !!(p.employeeNo && p.name && p.department && p.role);
-  const step2 = !!(String(survey.positioning || '').trim() && (survey.duties || []).length >= 1);
+  const workItems = Array.isArray(survey.form?.workItems) ? survey.form.workItems : [];
+  const newFlowReady = workItems.some((item) => String(item?.title || '').trim());
+  const legacyReady = !workItems.length && !!(String(survey.positioning || '').trim() && (survey.duties || []).length >= 1);
+  const step2 = survey.status === 'submitted' || newFlowReady || legacyReady;
   const step3 = acts.filter(a => a.included).length >= 1;
   const step4 = reqs.some(r => r.complete)||!!survey.form?.skip||!!survey.form?.activities.some(a=>a.included&&a.focus&&a.response);
   const step5 = survey.status === 'submitted' || aiScenarioProgress(survey.form || {});

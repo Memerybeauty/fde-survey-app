@@ -52,11 +52,6 @@ function cleanRefCase(rc) {
   return out.t ? out : null;
 }
 
-function compactCase(c) {
-  if (!c) return null;
-  return { sid: c.sid, t: c.t, rel: c.rel, ratio: c.ratio, score: c.score, src: c.src, ind: c.ind };
-}
-
 export class SurveyService {
   constructor(db, { rolesData, sampleData, matcher }) {
     this.db = db;
@@ -532,10 +527,7 @@ export class SurveyService {
     const input = inputParts.length ? inputParts.join('；') : '相关业务字段、历史记录与依据文档';
     const output = `${activity.deliverable || '结果初稿'}（草稿 + 依据说明，人工确认后使用）`;
     const acceptance = `输出与源数据一致、可追溯到出处；按「${form}」交付；涉及对外发布、生产写操作或最终口径须人工确认`;
-    let refCase = null;
-    const top = this.matcher.forActivity(activity, roleLabel, 1)[0];
-    if (top) refCase = compactCase(top);
-    return { name, form, problem, input, output, acceptance, refCase };
+    return { name, form, problem, input, output, acceptance };
   }
 
   addRequirement(id, payload = {}) {
@@ -688,9 +680,11 @@ export class SurveyService {
     if (!p.employeeNo.trim() || !p.name.trim() || !p.department.trim() || !p.role.trim()) {
       errors.push({ field: 'profile', message: '第一阶段未完成：工号、姓名、部门、岗位为必填' });
     }
-    if (!agg.positioning.trim() || agg.duties.length < 1) {
-      errors.push({ field: 'position', message: '第二阶段未完成：请填写岗位定位并至少保留 1 条职责' });
-    }
+    const workItems = Array.isArray(agg.form?.workItems) ? agg.form.workItems : [];
+    const newFlowReady = workItems.some((item) => String(item?.title || '').trim());
+    const legacyReady = !workItems.length && !!agg.positioning.trim() && agg.duties.length >= 1;
+    if (!newFlowReady && !legacyReady)
+      errors.push({ field: 'position', message: '第二阶段未完成：请填写日常工作与具体事项，拆出工作事项并生成业务活动' });
     if (agg.metrics.includedCount < 1) {
       errors.push({ field: 'activities', message: '第三阶段未完成：请至少纳入 1 条业务活动' });
     }

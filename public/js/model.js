@@ -171,7 +171,11 @@ export function issues(s) {
     errors[0].push('请填写工号、姓名、部门、岗位和 AI 使用频率');
   const items = active(s),
     selected = focus(s);
-  if (!s.duties.length || s.duties.some(d => !filled(d.name))) errors[1].push('请填写职责名称');
+  const workItems = Array.isArray(s.workItems) ? s.workItems : [];
+  const newFlowReady = workItems.some((item) => filled(item?.title));
+  const legacyReady = !workItems.length && !!String(s.positioning || '').trim() && (s.duties || []).length > 0;
+  if (!newFlowReady && !legacyReady)
+    errors[1].push(workItems.length ? '请至少保留 1 条有名称的工作事项' : '请填写日常工作与具体事项，并先用 AI 拆出工作事项');
   if (!items.length) errors[2].push('请至少纳入一项工作');
   for (const a of items) {
     if (a.checked && (a.source === '待核定' ? !filled(a.reason) : !workload(a, s.config)))

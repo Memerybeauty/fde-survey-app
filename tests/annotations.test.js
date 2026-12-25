@@ -1,7 +1,14 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createApp} from '../server/app.js';
-import {preview,breakdown} from '../server/services/breakdown.js';
+import {
+  breakdown,
+  confirmActivities,
+  preview,
+  previewActivities,
+  previewWorkItems,
+  saveWorkItems
+} from '../server/services/breakdown.js';
 
 function setup(t) {
   const ctx=createApp({dbPath:':memory:'});
@@ -57,6 +64,60 @@ test('模型拆解只发送岗位信息，去重、预览校验、部分应用�
   assert.throws(()=>breakdown(service,id,[b.rows[0].key],b.previewId),/过期/);
   const fallback=await preview(service,id,'mock',async()=>({ok:false}));
   assert.match(fallback.notice,/本地/);
+});
+
+test('新流程先从日常工作拆工作事项，再根据确认事项生成业务活动，不使用模板或案例', async (t) => {
+  const service = setup(t);
+  const { id } = service.createSurvey({ integrated: true, role: 'AI产品经理', profile: { summary: '' } });
+  const text = '每天核对开发任务进度，收集延期原因并记录问题；每周汇总进度偏差，形成跟踪清单交给项目负责人复核。';
+  const workRequest = async (_, opts) => {
+    const payload = JSON.parse(JSON.parse(opts.body).messages[1].content);
+    assert.equal(payload.日常工作与具体事项, text);
+    assert.deepEqual(Object.keys(payload).sort(), ['岗位', '日常工作与具体事项'].sort());
+    assert.ok(!opts.body.includes('岗位预设'));
+    return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify({
+      items: [
+        { title: '核对开发任务进度', description: '对照计划核查当前阶段和完成状态', sourceQuote: '每天核对开发任务进度' },
+        { title: '记录问题与延期原因', description: '收集延期原因并登记待处理问题', sourceQuote: '收集延期原因并记录问题' }
+      ]
+    }) } }] }) };
+  };
+  const work = await previewWorkItems(service, id, text, { key: 'mock', request: workRequest });
+  assert.equal(work.items.length, 2);
+  assert.ok(work.items.every((item) => item.id.startsWith('wi_')));
+  await assert.rejects(previewWorkItems(service, id, text, { key: '', request: workRequest }), { status: 503 });
+
+  const saved = saveWorkItems(service, id, work.items);
+  assert.equal(saved.form.workItems.length, 2);
+  assert.equal(saved.positioning, '');
+  assert.deepEqual(saved.duties.map((item) => item.name), ['核对开发任务进度', '记录问题与延期原因']);
+
+  const activityRequest = async (_, opts) => {
+    const payload = JSON.parse(JSON.parse(opts.body).messages[1].content);
+    assert.equal(payload.工作事项.length, 2);
+    return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify({
+      activities: [{
+        name: '开发进度与问题跟踪',
+        description: '汇总任务进度、问题与延期原因，形成跟踪清单',
+        deliverable: '进度与问题跟踪清单',
+        sourceWorkItemIds: work.items.map((item) => item.id)
+      }]
+    }) } }] }) };
+  };
+  const preview = await previewActivities(service, id, { key: 'mock', request: activityRequest });
+  assert.equal(preview.activities.length, 1);
+  assert.equal(preview.activities[0].sourceWorkItemIds.length, 2);
+  await assert.rejects(previewActivities(service, id, { key: '', request: activityRequest }), { status: 503 });
+
+  const generated = confirmActivities(service, id, {
+    selected: [preview.activities[0].key],
+    previewId: preview.previewId
+  });
+  assert.equal(generated.activities.length, 1);
+  assert.equal(generated.activities[0].name, '开发进度与问题跟踪');
+  assert.equal(generated.form.activities[0].workItemIds.length, 2);
+  assert.equal(generated.form.activities[0].aiGenerated, true);
+  assert.deepEqual(generated.form.activities[0].workItemIds, work.items.map((item) => item.id));
 });
 
 import {qualityActivities} from '../public/js/activity-quality.js';

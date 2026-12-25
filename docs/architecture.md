@@ -86,7 +86,9 @@
 - 活动：`/:id/activities`、`/:id/activities/bulk`、`/:id/activities/:aid`
 - 需求：`/:id/requirements`、`/:id/requirements/:rid`
 - 案例：`/:id/cases`、`/api/cases/:sid`
-- 智能拆解与草案：`/:id/breakdown`、`/:id/describe-demand`
+- 两段式工作流：`/:id/work-items/preview`、`/:id/work-items`、`/:id/activities/preview`、`/:id/activities/generate`
+- 旧版拆解兼容：`/:id/breakdown`；新填写界面不再调用
+- 需求草案：`/:id/describe-demand`
 
 ### 导出与配置
 
@@ -111,6 +113,8 @@
 
 - 每个重点场景提交时必须填写痛点、资料、AI 动作和预期结果四段文本；试点评估不再采集，历史快照字段继续兼容。
 - 活动新增或修改内容后，后台使用中文二元组相似度为职责自动匹配；独立需求新增或补充内容后，以同样方式自动关联已纳入活动。
+- 新调研只根据「日常工作与具体事项」调用 AI 提取 `workItems`，再由确认后的工作事项生成业务活动；活动保存 `workItemIds` 和 `aiGenerated`，不读取岗位模板或案例库。
+- 工作事项预览缓存绑定原文，业务活动预览缓存绑定工作事项 ID 和内容摘要；原文或事项变化后旧预览返回 409。
 - 在用 AI 场景只采集是否已有 SOP，不再要求 SOP 细则或主要产品形态；智能体与 Skill 分别作答，嵌入业务系统只判断是否嵌入，不采集系统名称或集成方式。
 - 历史数据若仍标记生产写入，必须提供系统名称及字段表或接口说明；新界面不再采集该字段。
 - 提交前同时检查传统字段和扩展场景字段，前后端使用同一规则模块。

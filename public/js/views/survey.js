@@ -6,7 +6,6 @@ import {
   aiTriStates
 } from '../ai-scenarios.js';
 import { qualityActivities } from '../activity-quality.js';
-import { dutyEditor } from './duties.js';
 import { icons } from '../icons.js';
 import { esc, fmt1, fmtDate } from '../ui.js';
 import { CHECK_LABELS } from '../calc.js';
@@ -15,12 +14,6 @@ import { topbar, pageHeader, emptyState, logicModalBody, STEPS } from './partial
 
 /* ------------------------------- helpers ------------------------------- */
 
-export function currentRole(state) {
-  const s = state.survey;
-  if (!s || !state.meta) return null;
-  return state.meta.roles.find(r => r.id === s.rolePresetId) || null;
-}
-
 const surveyGuides = {
   s01: {
     step: '01',
@@ -28,23 +21,23 @@ const surveyGuides = {
     intro: '这一页只建立岗位画像，不评价 AI 使用水平。',
     items: [
       ['工号', '已有调研档案时，会自动带出姓名、部门和岗位；未匹配可手工填写。'],
-      ['姓名、部门、岗位', '自动带出后按实际情况核对。岗位匹配后会作为下一阶段模板起点。'],
+      ['姓名、部门、岗位', '自动带出后按实际情况核对。岗位仅用于分类，不会带入职责或业务活动。'],
       ['AI 使用频率', '选择最接近日常实际情况的一项；没有用过就选「从未使用」。'],
       ['AI 工具与模型', '选填，直接勾选当前实际使用的工具和模型，不清楚可以留空。']
     ],
-    output: '填写人画像 + 岗位模板起点'
+    output: '填写人画像'
   },
   s02: {
     step: '02',
-    title: '一条职责，就是一件能交付的事',
-    intro: '只描述这个岗位长期负责的工作，具体怎么做留到业务活动阶段。',
+    title: '先说日常工作，再由 AI 生成业务活动',
+    intro: '只填写自己实际做的日常工作与具体事项，不再使用岗位定位和职责预设。',
     items: [
-      ['岗位定位', '说明这个岗位为谁解决什么问题，以及承担的核心责任。'],
-      ['职责描述', '写清负责什么、做到什么程度；避免只写「沟通」「支持」等抽象词。'],
-      ['关键交付物', '写这项职责最终产生的结果，例如清单、方案、报告或已完成的处理记录。'],
-      ['智能拆解', '可粘贴脱敏后的日常工作说明，先预览、勾选，再添加到职责表。']
+      ['日常工作与具体事项', '按平时实际做法描述做什么、处理什么对象、结果交给谁，可直接粘贴岗位说明。'],
+      ['AI 拆工作事项', '只看这段原文，提取可核对的具体工作事项；不套用岗位模板，也不匹配案例。'],
+      ['核对工作事项', 'AI 结果可修改、删除或补充；没有原文依据的内容可以删掉。'],
+      ['AI 生成业务活动', '根据已确认工作事项归纳可独立盘点的业务活动，并进入第三阶段继续填写预计耗时。']
     ],
-    output: '岗位定位 + 职责与交付物清单'
+    output: '工作事项清单 + 业务活动'
   },
   s03: {
     step: '03',
@@ -124,13 +117,6 @@ function surveyGuideHtml(step, context = {}) {
     </div>` : ''}
     <div class="survey-guide__output"><b>本页产出</b><span>${esc(guide.output)}</span></div>
   </aside>`;
-}
-
-function roleHitKeyword(state, role) {
-  if (!role) return '';
-  const s = state.survey;
-  const hay = `${s.profile.role} ${s.profile.summary} ${s.profile.department}`;
-  return (role.keywords || []).find(k => hay.includes(k)) || (role.keywords || [])[0] || '';
 }
 
 const opt = (value, label, current, extra = '') =>
@@ -218,24 +204,14 @@ export function roleHintHtml(state) {
   const s = state.survey;
   // 输入岗位时即时按「label 或别名」匹配，无需等待保存返回 rolePresetId
   const local = (s.profile.role || '').trim();
-  const options=state.meta.roles.filter(r=>{
-    const list=state.meta.roleDepartments?.[r.id];
-    return !list?.length || !state.survey.profile.department || list.includes(state.survey.profile.department);
-  });
   const role = (local && (state.meta.roles || []).find(r => r.label === local || (r.names || []).includes(local))) || null;
   if (role) {
-    return `<div class="role-hint is-on">${icons.check(13)} 已匹配岗位模板：<b>${esc(role.label)}</b> · 将带入 ${role.duties.length} 条职责与 ${role.activityCount} 条候选业务活动</div>
-      ${role.notice ? `<p class="role-hint">${esc(role.notice)}</p>` : ''}
-      ${role.qualifications?.length ? `<details class="role-spec">
-        <summary>${esc(role.deptHint)} · 查看任职资格</summary>
-        <ul>${role.qualifications.map(q => `<li>${esc(q)}</li>`).join('')}</ul>
-        <p>活动模板中的频率、工时、数据形态和涉敏选项，请按实际工作核定。</p>
-      </details>` : ''}`;
+    return `<div class="role-hint is-on">${icons.check(13)} 已匹配岗位：<b>${esc(role.label)}</b> · 仅用于岗位分类，不会自动带入职责、定位或业务活动</div>`;
   }
   if ((s.profile.role || '').trim()) {
-    return `<div class="role-hint">未匹配到预设岗位模板：仍可继续，第二阶段可手写职责，第三阶段手动添加业务活动（也可在岗位中选用模板岗位：${esc(options.map(r => r.label).join(' / '))}）。</div>`;
+    return `<div class="role-hint">当前岗位未命中标准岗位名称，不影响继续填写；第二阶段直接描述日常工作即可。</div>`;
   }
-  return `<div class="role-hint">选择或输入岗位后，系统会自动匹配岗位模板（${esc(options.map(r => r.label).join(' / '))}）。</div>`;
+  return `<div class="role-hint">选择或输入岗位后，系统仅用于分类，不会自动带入职责或业务活动。</div>`;
 }
 
 function s01Html(state) {
@@ -304,12 +280,12 @@ function s01Html(state) {
 
         <aside class="s01-aside">
           <div class="card profile-card" id="profileCard">${profileCardHtml(state)}</div>
-          <div class="aside-note">${icons.info(14)}<span>${s.demo ? '示例可自由试填，退出后清除，不进入调研记录、统计或 AI 需求池。' : '填写内容自动保存；下一步会按岗位模板预填第二阶段与第三阶段的候选活动，你仍可逐条修改。'}</span></div>
+          <div class="aside-note">${icons.info(14)}<span>${s.demo ? '示例可自由试填，退出后清除，不进入调研记录、统计或 AI 需求池。' : '填写内容自动保存；第二阶段只根据你填写的日常工作拆解，不使用岗位模板或案例。'}</span></div>
         </aside>
       </div>
 
       <footer class="step-bar">
-        <div class="step-bar__hint">请确认 AI 使用频率。下一步：进入第二阶段，按岗位预设补全岗位说明书</div>
+        <div class="step-bar__hint">请确认 AI 使用频率。下一步：描述日常工作，由 AI 拆解工作事项和业务活动</div>
         <div class="step-bar__actions">
           <button type="button" class="btn btn--ghost" data-action="home">上一步</button>
           <button type="button" class="btn btn--primary" data-action="next-step" data-from="s01">确认无误，进入第二阶段 ${icons.chevronRight(14)}</button>
@@ -324,9 +300,11 @@ function s01Html(state) {
 
 function s02Html(state) {
   const s = state.survey;
-  const role = currentRole(state);
-  const duties = s.duties || [];
-  const kw = roleHitKeyword(state, role);
+  const workItems = Array.isArray(state.ui.workItems)
+    ? state.ui.workItems
+    : (Array.isArray(s.form?.workItems) ? s.form.workItems : []);
+  const drafts = Array.isArray(state.ui.activityDrafts) ? state.ui.activityDrafts : [];
+  const workItemNames = new Map(workItems.map((item) => [item.id, item.title]));
   return `
   <section class="screen screen--survey">
     ${topbar({ variant: 'survey', survey: s, step: 's02', saveState: state.saveState, saveAt: state.saveAt })}
@@ -334,26 +312,66 @@ function s02Html(state) {
       ${surveyGuideHtml('s02')}
       <div class="survey-flow">
       ${pageHeader({
-        eyebrow: '第二阶段 · 岗位描述',
-        title: '把这个岗位的活，逐条拆开说清楚',
-        desc: '一条职责 = 一件能交付的事。系统按岗位预设给一版草稿，你按实际改、删、补；拆得越具体，第三阶段越容易对上业务活动。'
+        eyebrow: '第二阶段 · 工作事项与业务活动',
+        title: '先说日常工作，再由 AI 拆成业务活动',
+        desc: '不再使用岗位定位和职责预设。AI 先拆具体工作事项，再根据确认后的工作事项生成业务活动。'
       })}
-      <section class="card pad s02-card">
-        ${dutyEditor(s, role, '', new Set(), `
-        <label class="field field--block"><span class="field__label">日常工作与具体事项<span class="field__hint">选填，可直接粘贴岗位说明</span></span>
-        <textarea class="input" rows="3" data-bind="profile.summary" placeholder="例如：每天核对订单，整理异常清单，每周编写运营周报">${esc(s.profile.summary)}</textarea></label>
-        <div class="row-actions duty-suggest"><button type="button" class="btn btn--primary-soft" data-action="suggest-duties">${icons.spark(14)} 智能拆解职责与事项</button><span class="hint">${s.demo ? "体验模式使用本地拆解" : state.meta.deepseek ? "点击后将岗位、定位、职责与工作描述发送至 DeepSeek，请勿填写敏感信息" : "本地拆解 · 未配置 DeepSeek"}，预览后添加</span></div>
-        <div id="dutyPreview"></div>`)}
+      <section class="card pad s02-card work-story-card">
+        <label class="field field--block">
+          <span class="field__label">日常工作与具体事项<i class="req">*</i><span class="field__hint">按实际做法写，可直接粘贴脱敏后的岗位说明</span></span>
+          <textarea class="input work-story" id="workSummary" rows="6" maxlength="8000" data-bind="profile.summary" placeholder="例如：每天核对开发任务进度，收集延期原因并记录问题；每周汇总进度偏差和待处理问题，形成跟踪清单交给项目负责人复核。">${esc(s.profile.summary)}</textarea>
+        </label>
+        <div class="row-actions duty-suggest work-actions">
+          <button type="button" class="btn btn--primary-soft" data-action="preview-work-items">${icons.spark(14)} AI 拆解工作事项</button>
+          <button type="button" class="btn btn--ghost" data-action="add-work-item">${icons.plus(14)} 补充工作事项</button>
+          <span class="hint">${state.meta.deepseek ? '只根据本页填写内容拆解，不套用岗位模板，也不匹配案例。点击后会发送至 DeepSeek，请勿填写敏感信息。' : '当前未配置 DeepSeek。AI 按钮会提示不可用，不会回退到岗位模板；仍可手动补充工作事项。'}</span>
+        </div>
+        ${state.ui.workStale ? '<div class="tip-strip warning">日常工作内容已修改，请重新点击「AI 拆解工作事项」更新工作事项。</div>' : ''}
+      </section>
 
-        <div class="tip-strip">${icons.info(15)}<span>拆不动的地方就是「说不清怎么干」的地方：这类职责在第三阶段会被判为待补 SOP。</span></div>
-        <div class="template-note">${role ? `模板：${esc(role.label)}${kw ? ` · 命中「${esc(kw)}」` : ''}` : '当前岗位未命中专属模板：可直接手写职责，或在第一阶段把岗位改成模板内岗位。'}</div>
+      <section class="card pad work-items-card">
+        <div class="card-head">
+          <div><h3 class="card-title">工作事项</h3><span class="sub">AI 从原文提取，可修改、删除或手动补充</span></div>
+          <span class="badge ${workItems.length ? 'badge--green' : 'badge--dim'}">${workItems.length} 项</span>
+        </div>
+        ${workItems.length ? `<div class="work-item-list" id="workItemList">
+          ${workItems.map((item, i) => `<div class="work-item-row" data-work-item-index="${i}">
+            <span class="work-item-num">${String(i + 1).padStart(2, '0')}</span>
+            <div class="work-item-fields">
+              <input class="input work-item-title" type="text" data-work-item-field="title" data-index="${i}" value="${esc(item.title || '')}" placeholder="工作事项名称，如：核对开发任务进度" aria-label="工作事项 ${i + 1} 名称">
+              <textarea class="input work-item-desc" rows="2" data-work-item-field="description" data-index="${i}" placeholder="具体做什么、怎么做的">${esc(item.description || '')}</textarea>
+              ${item.sourceQuote ? `<span class="work-item-quote">原文依据：${esc(item.sourceQuote)}</span>` : ''}
+            </div>
+            <button type="button" class="icon-btn icon-btn--danger" data-action="delete-work-item" data-index="${i}" title="删除工作事项" aria-label="删除工作事项 ${i + 1}">${icons.close(15)}</button>
+          </div>`).join('')}
+        </div>` : `<div class="work-empty">填写日常工作后，点击上方「AI 拆解工作事项」；也可手动补充。</div>`}
+      </section>
+
+      <section class="card pad activity-drafts-card">
+        <div class="card-head">
+          <div><h3 class="card-title">AI 生成业务活动</h3><span class="sub">根据已确认工作事项归纳；生成后可进入第三阶段继续编辑和填写预计耗时</span></div>
+          <button type="button" class="btn btn--primary-soft btn--sm" data-action="preview-activities" ${workItems.length && !state.ui.workStale ? '' : 'disabled'}>${icons.spark(14)} ${drafts.length ? '重新生成业务活动' : '生成业务活动'}</button>
+        </div>
+        ${drafts.length ? `<div class="activity-draft-list">
+          ${drafts.map((item, i) => `<label class="activity-draft-card">
+            <input type="checkbox" data-activity-draft-key="${esc(item.key)}" checked>
+            <span class="activity-draft-main">
+              <b>${esc(item.name)}</b>
+              <span>${esc(item.description || '暂无说明')}</span>
+              <small>交付物：${esc(item.deliverable || '待第三阶段补充')} · 来源：${esc((item.sourceWorkItemIds || []).map((id) => workItemNames.get(id) || id).join('、'))}</small>
+            </span>
+          </label>`).join('')}
+        </div>
+        <div class="row-actions">
+          <button type="button" class="btn btn--primary" data-action="confirm-activity-drafts">${icons.check(14)} 确认 ${drafts.length} 条并进入业务矩阵</button>
+        </div>` : `<div class="work-empty">先确认工作事项，再点击「生成业务活动」。生成结果不会匹配任何案例。</div>`}
       </section>
 
       <footer class="step-bar">
-        <div class="step-bar__hint">过关条件：岗位定位非空 + 至少 1 条职责；已拆 <b id="dutyFootCount">${duties.length}</b> 条</div>
+        <div class="step-bar__hint">已拆 <b id="workItemCount">${workItems.length}</b> 条工作事项 · 已生成 <b>${s.activities.length}</b> 条业务活动</div>
         <div class="step-bar__actions">
           <button type="button" class="btn btn--ghost" data-action="goto-step" data-step="s01">上一步</button>
-          <button type="button" class="btn btn--primary" data-action="next-step" data-from="s02">职责确认，进入第三阶段：业务矩阵 ${icons.chevronRight(14)}</button>
+          <button type="button" class="btn btn--primary" data-action="next-step" data-from="s02">进入第三阶段：业务矩阵 ${icons.chevronRight(14)}</button>
         </div>
       </footer>
       </div>
@@ -368,7 +386,7 @@ function groupedCards(s, rows) {
   const groups = new Map(s.duties.map(d=>[d.id,[]]));
   groups.set('',[]);
   for (const a of rows) (groups.get(links.get(a.id)) || groups.get('')).push(a);
-  return [...s.duties,{id:'',name:'待关联职责'}].map(d=>{
+  return [...s.duties,{id:'',name:'未归组工作事项'}].map(d=>{
     const list=groups.get(d.id);
     return list.length ? `<h3 class="card-title duty-group" style="grid-column:1/-1;margin:10px 0 0">${esc(d.name)} · ${list.length} 项</h3>` + list.map(a=>activityCardHtml(a,s)).join('') : '';
   }).join('');
@@ -385,15 +403,12 @@ export function refreshMatrix(state,grid,stats) {
 }
 function s03Html(state) {
   const s = state.survey;
-  const meta = state.meta;
-  const role = currentRole(state);
-  const kw = roleHitKeyword(state, role);
   const f = state.ui.activityFilter || 'all';
   const filtered = filterActivities(s.activities, f);
   const eligible=qualityActivities(s.activities);
   const m = s.metrics;
   const drafts=s.activities.filter(a=>state.ui.incompleteActivities?.has(a.id) && !eligible.includes(a));
-  const hasPreset = !!role;
+  const workItems=s.form?.workItems || [];
   const grid = filtered.length
     ? groupedCards(s,filtered)
     : `<div class="act-grid__empty">${emptyState({
@@ -402,7 +417,7 @@ function s03Html(state) {
         desc: eligible.length ? '可切换筛选条件。' : '请返回岗位描述重新拆解，或添加有明确动作和交付物的工作。',
         action: eligible.length
           ? `<button class="btn btn--ghost btn--sm" data-action="filter-activity" data-filter="all">查看全部</button>`
-          : `${hasPreset ? `<button class="btn btn--primary btn--sm" data-action="apply-preset">${icons.spark(14)} 套用岗位预设</button>` : ''}<button class="btn btn--ghost btn--sm" data-action="add-activity">${icons.plus(14)} 手动添加一条任务</button>`
+          : `<button class="btn btn--ghost btn--sm" data-action="add-activity">${icons.plus(14)} 手动添加一条任务</button>`
       })}</div>`;
 
   return `
@@ -415,9 +430,7 @@ function s03Html(state) {
         eyebrow: '第三阶段 · 业务矩阵',
         title: '把岗位的活拆成一条条可盘点的业务活动',
         desc: '不需要逐项补全所有活动。先浏览并标记「希望改善」的重点活动，后续只为这些重点场景填写 AI 需求。',
-        right: role
-          ? `<div class="head-chip">模板：${esc(role.label)}${kw ? ` · 命中「${esc(kw)}」` : ''} · 带入职责 ${s.duties.length} 条</div>`
-          : `<div class="head-chip head-chip--dim">未匹配岗位模板 · 可手动添加业务活动</div>`
+        right: `<div class="head-chip">${workItems.length} 条工作事项 · ${s.activities.length} 条业务活动</div>`
       })}
 
       <div class="stat-grid stat-grid--4" id="matrixStats">${statCardsHtml(s)}</div>
@@ -491,6 +504,7 @@ export function renderActivityModal(state, modal) {
   const template = !!modal.template;
   const ro = !!modal.readOnly;
   const dis = ro ? 'disabled' : '';
+  const generated = !!state.survey.form?.activities.find((item) => item.id === a.id)?.aiGenerated;
   const secNum = n => `<span class="sec-no">${n}</span>`;
   const overview = `<section class="msec">
     <div class="msec__head">${secNum(modal.focusTime ? '02' : '01')}<h4>活动概况</h4></div>
@@ -519,7 +533,7 @@ export function renderActivityModal(state, modal) {
   return `<div class="modal-backdrop" data-action="close-modal-backdrop">
     <div class="modal modal--activity" role="dialog" aria-modal="true" aria-label="${modal.focusTime ? '预计耗时填写' : '细填业务活动'}">
       <header class="modal__head">
-        <div class="modal__eyebrow">${modal.focusTime ? 'WORKLOAD · 预计耗时填写' : 'DETAIL · 活动细节'}<span class="sep">·</span>来源：${a.source === 'manual' ? '手动添加' : '岗位模板'}<span class="sep">·</span>${template ? '模板编辑 · 保存配置后生效' : ro ? '只读查看' : '改动实时保存 · 关闭后卡片概览同步刷新'}</div>
+        <div class="modal__eyebrow">${modal.focusTime ? 'WORKLOAD · 预计耗时填写' : 'DETAIL · 活动细节'}<span class="sep">·</span>来源：${generated ? 'AI 生成' : a.source === 'manual' ? '手动添加' : '岗位模板'}<span class="sep">·</span>${template ? '模板编辑 · 保存配置后生效' : ro ? '只读查看' : '改动实时保存 · 关闭后卡片概览同步刷新'}</div>
         <button type="button" class="icon-btn" data-action="close-modal" aria-label="关闭">${icons.close(18)}</button>
       </header>
       <div class="modal__title-row">
@@ -540,53 +554,7 @@ export function renderActivityModal(state, modal) {
 
 /* ------------------------------- S04 ------------------------------- */
 
-export function casePanelInner(state) {
-  return casePanelHtml(state);
-}
-
-function casePanelHtml(state) {
-  const meta = state.meta;
-  const cr = state.ui.caseResult;
-  const loading = state.ui.caseLoading;
-  const err = state.ui.caseError;
-  const roleFallback = cr && cr.mode === 'role';
-  const title = roleFallback ? '按岗位匹配案例 Top5' : '本地案例匹配 Top5';
-  const head = `<div class="case-panel__head">
-    <div><h3 class="card-title">${title}</h3><span class="sub">${meta.casesTotal} 条已落地实践 · 主题词扩展 1.6 + BM25 + 岗位加权 1.45</span></div>
-    ${roleFallback ? '<span class="badge badge--amber">尚未选择活动，按岗位推荐</span>' : ''}
-  </div>`;
-  if (loading) {
-    return `${head}<div class="case-grid">${Array.from({ length: 5 }).map(() => '<div class="case-card case-card--skeleton"><i></i><i></i><i></i></div>').join('')}</div>`;
-  }
-  if (err) {
-    return `${head}<div class="case-error">${icons.warn(15)} <span>案例匹配失败：${esc(err)}</span><button class="link-btn" data-action="reload-cases">重试</button></div>`;
-  }
-  if (!cr || !cr.items || !cr.items.length) {
-    return `${head}<div class="case-empty">暂无可匹配的本地案例，可直接手写需求或调整活动描述。</div>`;
-  }
-  const items = cr.items.slice(0, 5);
-  return `${head}<div class="case-grid">${items.map(c => {
-    const theme = (c.hits || []).slice(0, 2).join(' / ') || c.ind || '实践案例';
-    const relCls = c.rel === '高' ? 'rel--high' : c.rel === '中' ? 'rel--mid' : 'rel--low';
-    return `<a class="case-card" href="/case.html?id=${encodeURIComponent(c.sid)}" target="_blank" rel="noopener noreferrer" title="查看案例详情：${esc(c.t)}">
-      <div class="case-card__title">${esc(c.t)} ${icons.external(12)}</div>
-      ${c.solution || c.effect ? `<div class="hint">${esc([c.solution,c.effect].filter(Boolean).join(' · '))}</div>` : ''}
-      <div class="case-card__meta"><span>${esc(theme)}</span><span class="dot">·</span><span>已落地</span>${c.roleHit ? '<span class="dot">·</span><span>岗位对口</span>' : ''}</div>
-      <div class="case-card__rel"><span class="badge ${relCls}">相似度 ${esc(c.rel)} · ${Number(c.ratio).toFixed(2)}</span> <span class="link-btn">查看案例 ↗</span></div>
-    </a>`;
-  }).join('')}</div>`;
-}
-
 function reqCardHtml(state, r) {
-  const cr = state.ui.caseResult;
-  const caseItems = cr && cr.activityId === r.activityId && cr.items ? cr.items : [];
-  const refCls = r.refCase?.rel === '高' ? 'badge--green' : r.refCase?.rel === '中' ? 'badge--amber' : 'badge--dim';
-  const refSelect = caseItems.length ? `<label class="mini-select mini-select--inline" title="从本地案例匹配结果中选择参考案例">
-      <select class="mini-select__el" data-change="req-ref" data-rid="${r.id}" aria-label="选择参考案例">
-        <option value="">${r.refCase ? '更换参考案例…' : '挂为参考案例…'}</option>
-        ${caseItems.map((c, i) => `<option value="${i}">${esc(c.t.length > 24 ? c.t.slice(0, 24) + '…' : c.t)} · ${esc(c.rel)} ${Number(c.ratio).toFixed(2)}</option>`).join('')}
-      </select>
-    </label>` : '';
   return `<article class="card pad req-card" data-req-card="${r.id}">
     <div class="req-head">
       <span class="req-code">${r.code}</span>
@@ -610,16 +578,7 @@ function reqCardHtml(state, r) {
     <label class="req-field req-field--full"><span class="req-field__label">验收标准、预期收益与人工复核</span>
       <textarea class="input" rows="2" data-bind="req.acceptance" data-rid="${r.id}" placeholder="例如：每单节省 10 分钟，抽查 20 条核对准确率，异常由负责人复核">${esc(r.acceptance)}</textarea>
     </label>
-    <div class="req-ref">
-      <span class="req-ref__label">${icons.spark(13)} 参考案例</span>
-      ${r.refCase ? `<span class="req-ref__title">${esc(r.refCase.t)}</span>
-        <span class="badge ${refCls}">相似度 ${esc(r.refCase.rel || '—')} · ${Number(r.refCase.ratio ?? 0).toFixed(2)}</span>
-        ${r.refCase.src ? `<a class="link-btn" href="${r.refCase.sid != null ? '/case.html?id='+encodeURIComponent(r.refCase.sid) : esc(r.refCase.src)}" target="_blank" rel="noopener noreferrer">查看案例 ${icons.external(12)}</a>` : ''}
-        <button type="button" class="link-btn link-btn--danger" data-action="remove-ref" data-rid="${r.id}">移除</button>` : `<span class="muted">未挂参考案例</span>`}
-      ${r.activityName ? `<span class="req-ref__label">自动关联活动</span><span class="req-ref__title">${esc(r.activityName)}</span>` : ''}
-      <span class="req-ref__spacer"></span>
-      ${refSelect}
-    </div>
+    ${r.activityName ? `<div class="req-ref"><span class="req-ref__label">自动关联活动</span><span class="req-ref__title">${esc(r.activityName)}</span></div>` : ''}
   </article>`;
 }
 
@@ -649,8 +608,6 @@ function s04Html(state) {
         <div class="kp"><span class="kp__num">②</span><div><b>输入</b><p>来源系统、文件格式、关键字段、获取权限。</p></div></div>
         <div class="kp"><span class="kp__num">③</span><div><b>输出</b><p>给谁使用、交付格式、内容与异常处理方式。</p></div></div>
       </div>
-
-      <section class="card pad case-panel" id="casePanel">${casePanelHtml(state)}</section>
 
       <section class="card pad draft-card">
         <label class="field field--block">
@@ -836,6 +793,7 @@ function s06Html(state) {
   const allTools = [...p.aiTools, ...p.models];
   const toolText = allTools.length ? `${allTools.slice(0, 3).join('、')} 等 ${allTools.length} 项` : '—';
   const matrix = s.activities.filter(a => a.included);
+  const workItems = Array.isArray(s.form?.workItems) ? s.form.workItems : [];
   const focusIds = new Set(s.form?.activities.filter(a => a.focus).map(a => a.id));
   const banner = submitted ? `
     <div class="submit-banner">
@@ -878,11 +836,10 @@ function s06Html(state) {
           </div>
           <div class="summary-divider" aria-hidden="true"></div>
           <div class="summary-col">
-            <div class="summary-col__head"><h3>岗位定位</h3><span>第二阶段 · 系统预设 + 业务补充</span></div>
-            <p class="summary-pos">${esc(s.positioning || '未填写岗位定位')}</p>
-            ${p.summary && p.summary !== s.positioning ? `<p class="summary-summary">${esc(p.summary)}</p>` : ''}
+            <div class="summary-col__head"><h3>工作事项</h3><span>第二阶段 · AI 拆解并确认</span></div>
+            <p class="summary-summary">${esc(p.summary || '未填写日常工作与具体事项')}</p>
             <div class="duty-chips">
-              ${s.duties.length ? s.duties.map(d => `<span class="duty-chip">${esc(d.name || '未命名职责')}</span>`).join('') : '<span class="muted">暂无职责</span>'}
+              ${workItems.length ? workItems.map(item => `<span class="duty-chip">${esc(item.title || '未命名工作事项')}</span>`).join('') : '<span class="muted">尚未拆解工作事项</span>'}
             </div>
           </div>
         </div>
@@ -977,7 +934,6 @@ function renderReqModal(state, rid) {
   const s = state.survey;
   const r = s.requirements.find(x => x.id === rid);
   if (!r) return '';
-  const refCls = r.refCase?.rel === '高' ? 'badge--green' : r.refCase?.rel === '中' ? 'badge--amber' : 'badge--dim';
   const block = (label, text, cls = '') => `<div class="req-detail__block ${cls}"><span>${esc(label)}</span><p>${esc(text || '—')}</p></div>`;
   return `<div class="modal-backdrop" data-action="close-modal-backdrop">
     <div class="modal modal--req" role="dialog" aria-modal="true" aria-label="需求详情">
@@ -999,10 +955,6 @@ function renderReqModal(state, rid) {
         ${block('② 输入资料及来源', r.input)}
         ${block('③ 输出成果及使用人', r.output)}
         ${block('验收标准', r.acceptance)}
-        <div class="req-detail__block req-detail__ref">
-          <span>${icons.spark(13)} 参考案例</span>
-          ${r.refCase ? `<p><b>${esc(r.refCase.t)}</b> <span class="badge ${refCls}">相似度 ${esc(r.refCase.rel || '—')} · ${Number(r.refCase.ratio ?? 0).toFixed(2)}</span>${r.refCase.src ? ` <a class="link-btn" href="${r.refCase.sid != null ? '/case.html?id='+encodeURIComponent(r.refCase.sid) : esc(r.refCase.src)}" target="_blank" rel="noopener noreferrer">查看案例 ${icons.external(12)}</a>` : ''}</p>` : '<p class="muted">未挂参考案例</p>'}
-        </div>
       </div>
       <footer class="modal__foot">
         <div class="modal__foot-hint">${s.status === 'submitted' ? '已提交 · 只读' : '可回到第四阶段继续修改'}</div>
@@ -1034,7 +986,7 @@ function renderActivityDetailModal(state, id) {
         <span class="badge ${focused ? 'badge--green' : 'badge--dim'}">${focused ? '希望改善' : '未标记希望改善'}</span>
       </div>
       <div class="req-detail__meta">
-        <div><span>自动匹配职责</span><b>${esc(duty?.name || '待关联')}</b></div>
+        <div><span>来源工作事项</span><b>${esc(duty?.name || '待关联')}</b></div>
         <div><span>预计年工时</span><b>${activity.hoursFilled ? fmt1(activity.annualHours) + ' h / 年' : '未填写'}</b></div>
         <div><span>预计耗时</span><b>${activity.hoursFilled ? `${fmt1(activity.monthlyCount)} 次/月 · ${fmt1(activity.minutes)} 分钟/次` : '—'}</b></div>
       </div>

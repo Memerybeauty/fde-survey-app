@@ -21,6 +21,25 @@ const ctx = createApp({ dbPath: ':memory:', insightOptions:{key:'mock',request:a
     const proposal={name:'归档核查助手',problem:'人工比对耗时',input:'归档记录',output:'生成差异清单',acceptance:'由主管复核'};
     return {ok:true,json:async()=>({choices:[{message:{content:JSON.stringify(proposal)}}]})};
   }
+}, workflowModel:{
+  key:'mock', request:async (_url,opts)=>{
+    const payload=JSON.parse(JSON.parse(opts.body).messages[1].content);
+    if(payload.日常工作与具体事项){
+      const archive=payload.日常工作与具体事项.includes('归档');
+      return {ok:true,json:async()=>({choices:[{message:{content:JSON.stringify({
+        items: archive
+          ? [{title:'核对文件归档完整性',description:'按周期核对归档文件和差异记录',sourceQuote:'每月核对文件归档完整性'}]
+          : [{title:'整理访谈纪要',description:'汇总访谈记录并形成纪要',sourceQuote:'每周输出访谈纪要'}]
+      })}}]})};
+    }
+    const ids=(payload.工作事项||[]).map(item=>item.id);
+    const archive=(payload.工作事项||[]).some(item=>item.title.includes('归档'));
+    return {ok:true,json:async()=>({choices:[{message:{content:JSON.stringify({
+      activities:[archive
+        ? {name:'归档完整性核查',description:'根据归档记录核对文件完整性并生成差异清单',deliverable:'归档差异清单',sourceWorkItemIds:ids}
+        : {name:'访谈纪要整理',description:'整理访谈记录并形成可复核纪要',deliverable:'访谈纪要',sourceWorkItemIds:ids}]
+    })}}]})};
+  }
 }});
 const server = await new Promise((resolve) => {
   const instance = ctx.app.listen(0, '127.0.0.1', () => resolve(instance));
@@ -133,17 +152,18 @@ try {
     await page.locator('[data-from="s01"]').click();
     await page.locator('[data-step="s02"].is-active').waitFor();
     assert.equal(await page.locator('.survey-guide[data-guide-step="s02"]').isVisible(),i % 2 === 0);
-    assert.equal(await page.locator('.duty-fields .chips').count(),0);
-    assert.equal(await by('owners').count(),0);
-    assert.equal(await by('scope').count(),0);
-    if (i===0) {
-      await page.locator('[data-bind="profile.summary"]').fill('每周输出访谈纪要');
-      await page.locator('[data-action="suggest-duties"]').click();
-      await page.locator('#dutyPreview').getByText(/访谈纪要/).first().waitFor();
-    }
-
+    assert.equal(await page.locator('#positioningInput,.duty-table,.duty-fields').count(),0);
+    assert.equal(await page.locator('[data-action="apply-preset-again"]').count(),0);
+    await page.locator('#workSummary').fill('每周输出访谈纪要，整理访谈记录并形成纪要，交给项目负责人复核。');
+    await page.locator('[data-action="preview-work-items"]').click();
+    await page.locator('.work-item-title').first().waitFor();
+    assert.equal(await page.locator('.work-item-title').first().inputValue(),'整理访谈纪要');
+    await page.locator('[data-action="preview-activities"]').click();
+    await page.locator('.activity-draft-card').first().waitFor();
+    assert.match(await page.locator('.activity-draft-card').first().innerText(),/访谈纪要整理/);
+    if (i === 0) await snap('s02');
+    await page.locator('[data-action="confirm-activity-drafts"]').click();
     await check();
-    await page.locator('[data-from="s02"]').click();
     await page
       .locator('[data-step="s03"].is-active')
       .waitFor()
@@ -179,7 +199,8 @@ try {
       await page.locator('.act-card').first().getByText('预计耗时填写 →').click();
       assert.match(await page.locator('.modal__eyebrow').innerText(),/预计耗时填写/);
       assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-act-field')),'monthlyCount');
-      assert.ok(await page.locator('.duty-group').count()>1);
+      assert.ok(await page.locator('.duty-group').count()>=1);
+      assert.match(await page.locator('.duty-group').first().innerText(),/整理访谈纪要/);
       assert.equal(await page.locator('[data-act-field="duty"],[data-act-field="category"],[data-act-field="hasSop"],[data-act-field="sopName"],[data-act-field="people"],[data-act-field="participantDepartment"]').count(),0);
       assert.equal(await page.locator('.activity-advanced').count(),0);
       await page.locator('[data-act-field="minutes"]').fill('37');
@@ -192,7 +213,7 @@ try {
     if (i === 4) await snap('work');
     assert.equal(await page.locator('[data-field$=".response"]').count(),0);
     if (i !== 1) {
-      for (let j = 0; j < (i === 4 ? 5 : 1); j++) {
+      for (let j = 0; j < 1; j++) {
         await click('focus:' + j);
         assert.equal(await page.locator('#matrixStats .stat--green b').textContent(),String(j+1));
         assert.equal(await page.locator('.act-card [data-field$=".pains"]').count(),0);
@@ -226,16 +247,11 @@ try {
       await page.locator('[data-action="delete-req"]').click();
       await page.locator('[data-dialog-ok]').click();
       await page.locator('[data-req-card]').waitFor({state:'detached'});
-      const newTab = page.waitForEvent('popup');
-      await page.locator('a.case-card').first().click();
-      const detail = await newTab;
-      await detail.locator('#detail h1').waitFor({timeout:5000});
-      assert.match(await detail.locator('#detail a').getAttribute('href'), /^https:/);
-      await detail.close();
+      assert.equal(await page.locator('.case-panel,a.case-card').count(),0);
     }
     assert.equal(await page.locator('[data-field$=".response"]').count(),0);
     if (i !== 1) {
-      for (let j = 0; j < (i === 4 ? 5 : 1); j++) {
+      for (let j = 0; j < 1; j++) {
         if (j) await click('nextScene:' + j);
 
         if (i === 0) {
@@ -296,8 +312,8 @@ try {
       assert.doesNotMatch(await page.locator('.scenario-summary').innerText(),/系统集成方式/);
     }
     assert.deepEqual(await page.locator('.cand-table th').allTextContents(),['业务活动','业务描述','交付物','改善意愿','团队年工时上界','详情']);
-    if (i === 4) assert.equal(await page.locator('.cand-table tbody tr').filter({hasText:'希望改善'}).count(), 5);
-    assert.equal(await page.locator('.cand-table tbody tr').count(), templates[i].activities.length);
+    if (i === 4) assert.equal(await page.locator('.cand-table tbody tr').filter({hasText:'希望改善'}).count(), 1);
+    assert.equal(await page.locator('.cand-table tbody tr').count(), 1);
     if (i !== 1) {
       const focusRow=page.locator('.cand-table tbody tr').filter({hasText:'希望改善'}).first();
       await focusRow.getByRole('button',{name:'查看详情'}).click();
@@ -419,8 +435,8 @@ try {
   await snap('analysis');
   const tabs = await (await fetch(origin + '/api/quick/report')).json();
   assert.equal(tabs.人员画像.length, 7);
-  assert.equal(tabs.业务活动明细.length, 55);
-  assert.equal(tabs.AI机会评估.length, 10);
+  assert.equal(tabs.业务活动明细.length, 7);
+  assert.equal(tabs.AI机会评估.length, 6);
   assert.equal(tabs.AI机会评估[1][11], 1);
   assert.equal(tabs.在用AI场景.length, 7);
   const file = join(tmpdir(), 'fde-quick-test.xlsx');
@@ -500,20 +516,17 @@ try {
   await page.locator('[data-bind="profile.role"]').fill('业务归档专员');
   await chip('usage','每周');
   await page.locator('[data-from="s01"]').click();
-  await page.locator('[data-bind="profile.summary"]').fill('每周输出归档清单，每月核对文件归档完整性');
-  await page.locator('[data-action="suggest-duties"]').click();
-  await page.locator('[data-action="apply-duties"]').click();
-  await page.locator('.duty-row').nth(1).waitFor();
-  for (const selector of ['.duty-desc','.duty-deliver']) {
-    const area=page.locator(selector).first();
-    const old=await area.inputValue();
-    await area.fill('测试内容'.repeat(80));
-    assert.ok(await area.evaluate(t=>t.scrollHeight<=t.clientHeight+1));
-    await area.fill(old);
-  }
-  await page.locator('[data-from="s02"]').click();
-  await page.locator('[data-action="toggle-activity"]').last().click();
-  await page.locator('.act-card:not(.is-in)').waitFor();
+  await page.locator('#workSummary').fill('每周输出归档清单，每月核对文件归档完整性');
+  await page.locator('[data-action="preview-work-items"]').click();
+  await page.locator('.work-item-title').first().waitFor();
+  assert.equal(await page.locator('.work-item-title').first().inputValue(),'核对文件归档完整性');
+  await page.locator('[data-action="preview-activities"]').click();
+  await page.locator('.activity-draft-card').first().waitFor();
+  assert.match(await page.locator('.activity-draft-card').first().innerText(),/归档完整性核查/);
+  await page.locator('[data-action="confirm-activity-drafts"]').click();
+  await page.locator('[data-step="s03"].is-active').waitFor();
+  assert.equal(await page.locator('.act-card').count(),1);
+  assert.equal(await page.locator('.case-panel').count(),0);
   await page.locator('[data-from="s03"]').click();
   assert.equal(await page.locator('#draftActivitySelect,[data-change="draft-activity"]').count(),0);
   await page.locator('#draftText').fill('人工归档耗时，希望 AI 根据归档记录，自动生成差异清单，由主管复核。');
@@ -538,7 +551,7 @@ try {
   await page.locator('[data-step="s06"].is-active').waitFor();
   await page.locator('.cand-table').waitFor();
   assert.equal(await page.locator('.cand-table tbody tr').count(),1);
-  assert.doesNotMatch(await page.locator('.cand-table').innerText(),/未纳入|核对文件/);
+  assert.doesNotMatch(await page.locator('.cand-table').innerText(),/未纳入/);
   await page.locator('#submitBtn').click();
   await page.locator('.submit-banner').waitFor();
   await check();
