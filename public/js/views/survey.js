@@ -8,7 +8,6 @@ import {
 import { qualityActivities } from '../activity-quality.js';
 import { icons } from '../icons.js';
 import { esc, fmt1, fmtDate } from '../ui.js';
-import { CHECK_LABELS } from '../calc.js';
 import { exportUrl } from '../api.js';
 import { topbar, pageHeader, emptyState, logicModalBody, STEPS } from './partials.js';
 
@@ -35,7 +34,7 @@ const surveyGuides = {
       ['日常工作与具体事项', '按平时实际做法描述做什么、处理什么对象、结果交给谁，可直接粘贴岗位说明。'],
       ['AI 拆工作事项', '只看这段原文，提取可核对的具体工作事项；不套用岗位模板，也不匹配案例。'],
       ['核对工作事项', 'AI 结果可修改、删除或补充；没有原文依据的内容可以删掉。'],
-      ['AI 生成业务活动', '根据已确认工作事项归纳可独立盘点的业务活动，并进入第三阶段继续填写预计耗时。']
+      ['自动生成业务活动', '核对工作事项后进入第三阶段，系统自动根据工作事项生成业务活动并纳入业务矩阵。']
     ],
     output: '工作事项清单 + 业务活动'
   },
@@ -303,8 +302,6 @@ function s02Html(state) {
   const workItems = Array.isArray(state.ui.workItems)
     ? state.ui.workItems
     : (Array.isArray(s.form?.workItems) ? s.form.workItems : []);
-  const drafts = Array.isArray(state.ui.activityDrafts) ? state.ui.activityDrafts : [];
-  const workItemNames = new Map(workItems.map((item) => [item.id, item.title]));
   return `
   <section class="screen screen--survey">
     ${topbar({ variant: 'survey', survey: s, step: 's02', saveState: state.saveState, saveAt: state.saveAt })}
@@ -347,28 +344,8 @@ function s02Html(state) {
         </div>` : `<div class="work-empty">填写日常工作后，点击上方「AI 拆解工作事项」；也可手动补充。</div>`}
       </section>
 
-      <section class="card pad activity-drafts-card">
-        <div class="card-head">
-          <div><h3 class="card-title">AI 生成业务活动 · 确认后纳入业务矩阵</h3><span class="sub">根据已确认工作事项归纳；确认后进入第三阶段继续编辑和填写预计耗时</span></div>
-          <button type="button" class="btn btn--primary-soft btn--sm" data-action="preview-activities" ${workItems.length && !state.ui.workStale ? '' : 'disabled'}>${icons.spark(14)} ${drafts.length ? '重新生成业务活动' : '生成业务活动'}</button>
-        </div>
-        ${drafts.length ? `<div class="activity-draft-list">
-          ${drafts.map((item, i) => `<label class="activity-draft-card">
-            <input type="checkbox" data-activity-draft-key="${esc(item.key)}" checked>
-            <span class="activity-draft-main">
-              <b>${esc(item.name)}</b>
-              <span>${esc(item.description || '暂无说明')}</span>
-              <small>交付物：${esc(item.deliverable || '待第三阶段补充')} · 来源：${esc((item.sourceWorkItemIds || []).map((id) => workItemNames.get(id) || id).join('、'))}</small>
-            </span>
-          </label>`).join('')}
-        </div>
-        <div class="row-actions">
-          <button type="button" class="btn btn--primary" data-action="confirm-activity-drafts">${icons.check(14)} 确认 ${drafts.length} 条并进入业务矩阵</button>
-        </div>` : `<div class="work-empty">先确认工作事项，再点击「生成业务活动」。生成结果不会匹配任何案例。</div>`}
-      </section>
-
       <footer class="step-bar">
-        <div class="step-bar__hint">已拆 <b id="workItemCount">${workItems.length}</b> 条工作事项 · 已生成 <b>${s.activities.length}</b> 条业务活动</div>
+        <div class="step-bar__hint">已拆 <b id="workItemCount">${workItems.length}</b> 条工作事项 · 进入第三阶段后自动生成业务活动</div>
         <div class="step-bar__actions">
           <button type="button" class="btn btn--ghost" data-action="goto-step" data-step="s01">上一步</button>
           <button type="button" class="btn btn--primary" data-action="next-step" data-from="s02">进入第三阶段：业务矩阵 ${icons.chevronRight(14)}</button>
@@ -463,29 +440,6 @@ function s03Html(state) {
 
 /* ------------------------------- Activity modal ------------------------------- */
 
-export function modalLiveHtml(a, meta) {
-  const th = meta.thresholds;
-  const checks = Object.entries(a.checklist || {}).map(([k, ok]) => `
-    <li class="${ok ? 'is-ok' : 'is-no'}">
-      <span class="check-ico">${ok ? icons.check(12) : icons.close(12)}</span>
-      <span>${esc(CHECK_LABELS[k] || k)}</span>
-    </li>`).join('');
-  return `<div class="live">
-    <div class="live__head"><span class="live__tag">实时初筛</span><span class="live__hint">${a.hoursFilled ? '已按公式计算' : '待填工时三数'}</span></div>
-    <div class="live__num">${a.hoursFilled ? fmt1(a.annualHours) : '—'} <small>h / 年</small></div>
-    <div class="live__sub">${a.hoursFilled ? `月工时 ${fmt1(a.annualHours / 12)} h/月` : '补齐月次数和单次耗时后自动计算'}</div>
-    <div class="live__badges">
-      <span class="badge ${a.isCandidate ? 'badge--green' : 'badge--dim'}">${a.isCandidate ? '进入候选' : '未进入候选'}</span>
-      ${a.isCandidate ? `<span class="live__form">建议：${esc(a.suggestedForm)}</span>` : ''}
-    </div>
-    <div class="live__formula">年工时上界 = 月次数 × 单次耗时 ÷ 60 × 12</div>
-    <div class="live__sep"></div>
-    <div class="live__check-title">初筛清单 <span>阈值 ${th.minAnnualHours} h/年</span></div>
-    <ul class="check-list">${checks}</ul>
-    ${!a.isCandidate && (a.failed || []).length ? `<div class="live__fail">未通过：${esc((a.failed || []).map(k => CHECK_LABELS[k] || k).join('、'))}</div>` : ''}
-  </div>`;
-}
-
 function boolSel(field, value, yes = '是', no = '否') {
   return `<select class="input" data-act-field="${field}" data-act-bool="1">
     ${opt('1', yes, value ? '1' : '0')}${opt('0', no, value ? '1' : '0')}
@@ -498,7 +452,6 @@ function actField(label, control, cls = '') {
 
 export function renderActivityModal(state, modal) {
   const s = state.survey;
-  const meta = state.meta;
   const a = s.activities.find(x => x.id === modal.id);
   if (!a) return '';
   const template = !!modal.template;
@@ -522,16 +475,14 @@ export function renderActivityModal(state, modal) {
   </section>`;
 
   const body = `
-    <div class="modal__body">
+    <div class="modal__body modal__body--single">
       <div class="modal__main">
         ${modal.focusTime ? workload + overview : overview + workload}
       </div>
-
-      <aside class="modal__aside" id="modalLive">${modalLiveHtml(a, meta)}</aside>
     </div>`;
 
   return `<div class="modal-backdrop" data-action="close-modal-backdrop">
-    <div class="modal modal--activity" role="dialog" aria-modal="true" aria-label="${modal.focusTime ? '预计耗时填写' : '细填业务活动'}">
+    <div class="modal modal--activity modal--activity--single" role="dialog" aria-modal="true" aria-label="${modal.focusTime ? '预计耗时填写' : '细填业务活动'}">
       <header class="modal__head">
         <div class="modal__eyebrow">${modal.focusTime ? 'WORKLOAD · 预计耗时填写' : 'DETAIL · 活动细节'}<span class="sep">·</span>来源：${generated ? 'AI 生成' : a.source === 'manual' ? '手动添加' : '岗位模板'}<span class="sep">·</span>${template ? '模板编辑 · 保存配置后生效' : ro ? '只读查看' : '改动实时保存 · 关闭后卡片概览同步刷新'}</div>
         <button type="button" class="icon-btn" data-action="close-modal" aria-label="关闭">${icons.close(18)}</button>
@@ -887,23 +838,13 @@ function s06Html(state) {
           <div><h3 class="card-title">在用 AI 场景</h3><span class="sub">${s.form?.aiScenarioUse === '无' ? '当前暂无在用场景' : `共 ${s.form?.aiScenarios?.length || 0} 项`}</span></div>
           ${!submitted ? `<button type="button" class="link-btn" data-action="goto-step" data-step="s05">${icons.edit(13)} 编辑在用场景</button>` : ''}
         </div>
-        ${s.form?.aiScenarioUse === '有' && s.form?.aiScenarios?.length ? `<div class="scenario-summary-list">
-          ${s.form.aiScenarios.map((item, i) => `<article class="scenario-summary">
-            <div class="scenario-summary__head">
-              <span class="req-code">AI-${String(i + 1).padStart(2, '0')}</span>
-              <b>${esc(item.name || '未命名场景')}</b>
-              <span class="badge badge--dim">${esc(item.status || '状态未填')}</span>
-              <span class="badge ${item.isAgent === '是' ? 'badge--green' : 'badge--dim'}">${item.isAgent === '是' ? '智能体' : item.isAgent === '否' ? '非智能体' : '智能体待确认'}</span>
-              <span class="badge ${item.isSkill === '是' ? 'badge--green' : 'badge--dim'}">${item.isSkill === '是' ? 'Skill' : item.isSkill === '否' ? '非 Skill' : 'Skill 待确认'}</span>
-              <span class="badge ${item.embeddedInSystem === '是' ? 'badge--green' : 'badge--dim'}">${item.embeddedInSystem === '是' ? '已嵌入系统' : item.embeddedInSystem === '否' ? '未嵌入系统' : '嵌入待确认'}</span>
-            </div>
-            <p>${esc(item.content || '场景内容待补充')}</p>
-            <div class="scenario-summary__meta">
-              <span><b>SOP</b> ${esc(item.hasSop || '—')}</span>
-              <span><b>是否 Skill</b> ${esc(item.isSkill || '—')}</span>
-              <span><b>软硬件结合</b> ${esc(item.hardwareSoftware || '—')}</span>
-            </div>
-          </article>`).join('')}
+        ${s.form?.aiScenarioUse === '有' && s.form?.aiScenarios?.length ? `<div class="s05-req-list scenario-summary-list">
+          ${s.form.aiScenarios.map((item, i) => `<div class="s05-req-row scenario-summary" data-scenario-summary="${i}">
+            <span class="req-code">AI-${String(i + 1).padStart(2, '0')}</span>
+            <div class="s05-req-name"><b>${esc(item.name || '未命名场景')}</b><span class="td-sub">${esc([item.status || '状态未填', item.content || '场景内容待补充'].join(' · '))}</span></div>
+            <span class="badge badge--dim">${esc(item.hasSop || 'SOP 未填')}</span>
+            <button type="button" class="link-btn" data-action="view-scenario" data-index="${i}">查看详情 ${icons.chevronRight(12)}</button>
+          </div>`).join('')}
         </div>` : s.form?.aiScenarioUse === '无' ? emptyState({ icon: 'doc', title: '当前暂无在用 AI 场景', desc: s.form?.noAiScenarioNote || '填写人已确认目前没有投入使用的 AI 场景。' }) : emptyState({ icon: 'spark', title: '尚未填写在用 AI 场景', desc: '请回到第五阶段确认当前是否有正在使用的 AI 场景。', action: submitted ? '' : `<button class="btn btn--ghost btn--sm" data-action="goto-step" data-step="s05">去第五阶段填写</button>` })}
       </section>
 
@@ -960,6 +901,44 @@ function renderReqModal(state, rid) {
         <div class="modal__foot-hint">${s.status === 'submitted' ? '已提交 · 只读' : '可回到第四阶段继续修改'}</div>
         <div class="modal__foot-actions">
           ${s.status !== 'submitted' ? `<button type="button" class="btn btn--ghost" data-action="goto-step" data-step="s04">去第四阶段编辑</button>` : ''}
+          <button type="button" class="btn btn--primary" data-action="close-modal">关闭</button>
+        </div>
+      </footer>
+    </div>
+  </div>`;
+}
+
+function renderScenarioModal(state, index) {
+  const s = state.survey;
+  const item = s.form?.aiScenarios?.[Number(index)];
+  if (!item) return '';
+  const block = (label, text) => `<div class="req-detail__block"><span>${esc(label)}</span><p>${esc(text || '—')}</p></div>`;
+  return `<div class="modal-backdrop" data-action="close-modal-backdrop">
+    <div class="modal modal--req" role="dialog" aria-modal="true" aria-label="在用 AI 场景详情">
+      <header class="modal__head">
+        <div class="modal__eyebrow">ADOPTED AI · 在用 AI 场景详情</div>
+        <button type="button" class="icon-btn" data-action="close-modal" aria-label="关闭">${icons.close(18)}</button>
+      </header>
+      <div class="req-detail__title">
+        <span class="req-code">AI-${String(Number(index) + 1).padStart(2, '0')}</span>
+        <h3>${esc(item.name || '未命名场景')}</h3>
+        <span class="badge badge--dim">${esc(item.status || '状态未填')}</span>
+      </div>
+      <div class="req-detail__meta">
+        <div><span>智能体</span><b>${esc(item.isAgent || '不确定')}</b></div>
+        <div><span>Skill</span><b>${esc(item.isSkill || '不确定')}</b></div>
+        <div><span>嵌入业务系统</span><b>${esc(item.embeddedInSystem || '不确定')}</b></div>
+      </div>
+      <div class="req-detail__body">
+        ${block('场景内容', item.content)}
+        ${block('流程与 SOP', item.hasSop)}
+        ${block('智能体工作方式', item.agentMode)}
+        ${block('软硬件结合', [item.hardwareSoftware, item.hardwareDetails].filter(Boolean).join(' · '))}
+      </div>
+      <footer class="modal__foot">
+        <div class="modal__foot-hint">${s.status === 'submitted' ? '已提交 · 只读' : '可回到第五阶段继续修改'}</div>
+        <div class="modal__foot-actions">
+          ${s.status !== 'submitted' ? `<button type="button" class="btn btn--ghost" data-action="goto-step" data-step="s05">去第五阶段编辑</button>` : ''}
           <button type="button" class="btn btn--primary" data-action="close-modal">关闭</button>
         </div>
       </footer>
@@ -1076,6 +1055,7 @@ export function renderOverlays(state) {
   }
   if (m.type === 'activity' && state.survey) return renderActivityModal(state, m);
   if (m.type === 'req' && state.survey) return renderReqModal(state, m.rid);
+  if (m.type === 'scenario' && state.survey) return renderScenarioModal(state, m.index);
   if (m.type === 'activity-detail' && state.survey) return renderActivityDetailModal(state, m.id);
   if (m.type === 'export') return renderExportModal(state, m.surveyId);
   return '';

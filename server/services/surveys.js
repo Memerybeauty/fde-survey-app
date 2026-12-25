@@ -212,18 +212,55 @@ export class SurveyService {
     const sample = structuredClone(this.sample);
     sample.step = 1;
     sample.positioning = '';
-    sample.duties = [];
-    sample.activities = [];
     sample.requirements = [];
-    if (sample.form) {
-      sample.form.activities = [];
-      sample.form.duties = [];
-      sample.form.workItems = [];
-      sample.form.positioning = '';
-      sample.form.skip = '';
-      sample.form.aiScenarioUse = '';
-      sample.form.aiScenarios = [];
-    }
+    const workItems = [
+      { id: 'wi_demo_1', title: '核对开发任务进度', description: '对照计划核对当前阶段、完成状态和进度偏差', sourceQuote: '每天核对开发任务进度' },
+      { id: 'wi_demo_2', title: '记录问题与延期原因', description: '针对延期情况收集原因并记录相关问题', sourceQuote: '收集延期原因并记录问题' },
+      { id: 'wi_demo_3', title: '汇总进度偏差', description: '每周汇总开发任务的进度偏差情况', sourceQuote: '每周汇总进度偏差' },
+      { id: 'wi_demo_4', title: '形成跟踪清单', description: '根据进度偏差形成跟踪清单，交项目负责人复核', sourceQuote: '形成跟踪清单交给项目负责人复核' }
+    ];
+    const duties = workItems.map((item) => ({ id: item.id, name: item.title, desc: item.description, deliverable: '' }));
+    const activities = [
+      {
+        id: 'activity-demo-1', duty: 'wi_demo_1', name: '核对开发任务进度并记录延期问题',
+        description: '每天对照计划核对当前阶段和完成状态，收集延期原因并记录相关问题。',
+        deliverable: '进度与问题记录', included: true, monthlyCount: null, minutes: null, people: 1,
+        source: 'manual', workItemIds: ['wi_demo_1', 'wi_demo_2'], aiGenerated: true
+      },
+      {
+        id: 'activity-demo-2', duty: 'wi_demo_3', name: '汇总进度偏差并形成跟踪清单',
+        description: '每周汇总开发任务进度偏差，形成跟踪清单交给项目负责人复核。',
+        deliverable: '进度偏差跟踪清单', included: true, monthlyCount: null, minutes: null, people: 1,
+        source: 'manual', workItemIds: ['wi_demo_3', 'wi_demo_4'], aiGenerated: true
+      }
+    ];
+    const formActivities = activities.map((item) => ({
+      ...item,
+      unit: '每月', count: '', minutes: '', projects: 1, people: item.people || 1,
+      source: '本人估算', checked: false, focus: false,
+      pains: [], inputs: [], steps: [], actions: [], outputs: [], sensitiveTypes: [],
+      category: '其他', participant: '', participantDepartment: '', bizObject: '',
+      hasSop: false, sopType: '', sopName: '', sopSteps: '', freqLabel: '中频', freqDesc: '',
+      volatility: '稳定', peak: false, standardProcess: true, dataForm: 'export', sensitive: false,
+      systems: '', dataUsed: '', materials: '', teamHours: null, reason: '',
+      description: item.description, deliverable: item.deliverable
+    }));
+    const dbActivities = formActivities.map((item) => ({ ...item, source: 'manual' }));
+    const signature = JSON.stringify(workItems.map(({ id, title, description, sourceQuote }) => [id, title, description, sourceQuote]));
+    sample.duties = duties;
+    sample.activities = dbActivities;
+    sample.form ||= { integrated: true };
+    sample.form = {
+      ...sample.form,
+      activities: structuredClone(formActivities),
+      duties: structuredClone(duties),
+      workItems: structuredClone(workItems),
+      generatedActivitySignature: signature,
+      positioning: '',
+      skip: '',
+      aiScenarioUse: '',
+      aiScenarios: []
+    };
     sample.profile = {
       ...sample.profile,
       summary: '每天核对开发任务进度，收集延期原因并记录问题；每周汇总进度偏差，形成跟踪清单交给项目负责人复核。'

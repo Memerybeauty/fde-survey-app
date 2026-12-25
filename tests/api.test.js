@@ -135,9 +135,10 @@ test('顾问运维室副主任示例保留工时和场景关联，多次载入�
   assert.equal(s.status,'draft');
   assert.equal(s.profile.employeeNo,'DEMO001');
   assert.equal(s.profile.role,'顾问运维室副主任');
-  assert.equal(s.duties.length,0);
-  assert.equal(s.activities.length,0);
-  assert.equal(s.metrics.includedCount,0);
+  assert.equal(s.duties.length,4);
+  assert.equal(s.activities.length,2);
+  assert.equal(s.form.workItems.length,4);
+  assert.equal(s.metrics.includedCount,2);
   assert.equal(s.metrics.candidateCount,0);
   assert.equal(s.metrics.totalAnnualHours,0);
   assert.equal(s.metrics.personalHours,0);
@@ -145,7 +146,7 @@ test('顾问运维室副主任示例保留工时和场景关联，多次载入�
   assert.equal(s.metrics.completeRequirementCount,0);
   assert.equal(s.requirements.filter(r=>r.focusCard).length,0);
   assert.match(s.profile.summary,/核对开发任务进度/);
-  assert.deepEqual(s.progress.completed, [true,false,false,false,false,false]);
+  assert.deepEqual(s.progress.completed, [true,true,true,false,false,false]);
   const other=(await api('POST','/surveys/sample')).json;
   assert.notEqual(s.id,other.id);
   assert.ok(other.activities.every(a=>!s.activities.some(b=>b.id===a.id)));

@@ -12,7 +12,6 @@ import {
   renderSurvey, renderOverlays, profileCardHtml, roleHintHtml
 } from './views/survey.js';
 import { STEPS, stepIndex, topbar } from './views/partials.js';
-import { modalLiveHtml } from './views/survey.js';
 
 const EMPTY_PENDING = () => ({ survey: null, acts: {}, reqs: {} });
 
@@ -32,8 +31,6 @@ const state = {
     workItems: null,
     workPreviewId: null,
     workStale: false,
-    activityDrafts: null,
-    activityPreviewId: null,
     modal: null,
     recordsQuery: '',
     recordsStatus: 'all',
@@ -223,8 +220,6 @@ function setSurvey(s) {
     state.ui.workItems = null;
     state.ui.workPreviewId = null;
     state.ui.workStale = false;
-    state.ui.activityDrafts = null;
-    state.ui.activityPreviewId = null;
   }
   state.survey = s;
   state.surveyId = s.id;
@@ -534,6 +529,13 @@ async function goStep(target) {
   const cur = stepIndex(state.step);
   await flushSaves();
   if(hasPending())return;
+  if (idx > cur && target === 's03' && cur === 1 && isEditable()) {
+    const generated = await generateActivitiesForMatrix();
+    if (!generated) {
+      toast('请先拆出或补充至少 1 条工作事项', 'warn');
+      return;
+    }
+  }
   if(idx>cur&&fields.missing(cur)){toast(fields.missing(cur),'warn');return;}
   if (idx > cur) {
     for (let i = 0; i < idx; i++) {
@@ -557,8 +559,8 @@ async function nextStep(from) {
   await flushSaves();
   if(hasPending())return;
   if (from === 's02' && isEditable()) {
-    const saved = await saveWorkItemDraft();
-    if (!saved) {
+    const generated = await generateActivitiesForMatrix();
+    if (!generated) {
       toast('请先拆出或补充至少 1 条工作事项', 'warn');
       return;
     }
@@ -691,9 +693,7 @@ async function addRequirement() {
   await flushSaves();
   if (hasPending() || !isEditable()) return;
   const sid=state.survey.id;
-  const name=await confirmDialog({title:'新增 AI 需求',message:'请先填写需求名称，再补充问题、输入和输出。',inputLabel:'需求名称',confirmText:'创建需求'});
-  if(!name || !isEditable() || state.survey.id!==sid) return;
-  const resp = await api.post(`/api/surveys/${sid}/requirements`, {name});
+  const resp = await api.post(`/api/surveys/${sid}/requirements`, {name:'新 AI 需求'});
   if(state.survey?.id!==sid) return;
   const newReq = resp.requirements.filter(r => !r.focusCard).at(-1);
   setSurvey(resp);
@@ -701,7 +701,11 @@ async function addRequirement() {
   renderScrollKeep();
   if (newReq) {
     const inp = $(`[data-req-card="${newReq.id}"] .req-name`);
-    if (inp) { inp.focus(); inp.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+    if (inp) {
+      inp.focus();
+      inp.select();
+      inp.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
   }
 }
 
@@ -743,17 +747,11 @@ function workItemDraft() {
   return source.map((item) => ({ ...item }));
 }
 
-function invalidateActivityDrafts() {
-  state.ui.activityDrafts = null;
-  state.ui.activityPreviewId = null;
-}
-
 function addWorkItem() {
   if (!isEditable()) return;
   const items = workItemDraft();
   items.push({ id: `wi_${crypto.randomUUID()}`, title: '', description: '', sourceQuote: '' });
   state.ui.workItems = items;
-  invalidateActivityDrafts();
   renderScrollKeep();
   const rows = document.querySelectorAll('.work-item-row');
   const last = rows[rows.length - 1];
@@ -767,7 +765,6 @@ function deleteWorkItem(index) {
   if (!items[index]) return;
   items.splice(index, 1);
   state.ui.workItems = items;
-  invalidateActivityDrafts();
   renderScrollKeep();
 }
 
@@ -781,23 +778,8 @@ async function previewWorkItemsAction() {
   state.ui.workItems = data.items || [];
   state.ui.workPreviewId = data.previewId || null;
   state.ui.workStale = false;
-  invalidateActivityDrafts();
   renderScrollKeep();
   toast(data.notice || 'AI 已拆出工作事项，请核对', 'success', 2800);
-}
-
-async function previewActivitiesAction() {
-  if (!isEditable()) return;
-  await flushSaves();
-  if (hasPending()) return;
-  const saved = await saveWorkItemDraft();
-  if (!saved) return toast('请先拆出或补充至少 1 条工作事项', 'warn');
-  invalidateActivityDrafts();
-  const data = await api.post(`/api/surveys/${saved.id}/activities/preview`, {});
-  state.ui.activityDrafts = data.activities || [];
-  state.ui.activityPreviewId = data.previewId || null;
-  renderScrollKeep();
-  toast(data.notice || 'AI 已生成业务活动，请确认', 'success', 2800);
 }
 
 async function saveWorkItemDraft() {
@@ -811,24 +793,31 @@ async function saveWorkItemDraft() {
   return saved;
 }
 
-async function confirmActivityDrafts() {
-  if (!isEditable()) return;
-  const selected = [...document.querySelectorAll('[data-activity-draft-key]:checked')]
-    .map((input) => input.dataset.activityDraftKey);
-  if (!selected.length) return toast('请至少保留 1 条业务活动', 'warn');
-  const result = await api.post(`/api/surveys/${state.survey.id}/activities/generate`, {
+function workItemsSignature(items) {
+  return JSON.stringify(items.map(({ id, title, description, sourceQuote }) =>
+    [id, title, description || '', sourceQuote || '']));
+}
+
+async function generateActivitiesForMatrix() {
+  if (!isEditable()) return null;
+  const saved = await saveWorkItemDraft();
+  if (!saved) return null;
+  const signature = workItemsSignature(saved.form?.workItems || []);
+  if (saved.activities.length && saved.form?.generatedActivitySignature === signature) return saved;
+  const preview = await api.post(`/api/surveys/${saved.id}/activities/preview`, {});
+  const selected = (preview.activities || []).map((item) => item.key);
+  if (!selected.length) throw new Error('AI 没有生成可纳入业务矩阵的活动');
+  const result = await api.post(`/api/surveys/${saved.id}/activities/generate`, {
     selected,
-    previewId: state.ui.activityPreviewId
+    previewId: preview.previewId
   });
-  if (state.survey?.id !== result.id) return;
+  if (state.survey?.id !== result.id) return null;
   state.ui.workItems = null;
   state.ui.workPreviewId = null;
   state.ui.workStale = false;
-  invalidateActivityDrafts();
   setSurvey(result);
   localRefresh();
-  toast(`已生成 ${result.activities.length} 条业务活动，进入第三阶段核对`, 'success', 2600);
-  await goStep('s03');
+  return result;
 }
 
 async function deleteRequirement(rid) {
@@ -1149,9 +1138,6 @@ function handleBoundInput(t) {
     if (field === 'summary' && val !== s.profile.summary) {
       state.ui.workPreviewId = null;
       state.ui.workStale = workItemDraft().length > 0;
-      invalidateActivityDrafts();
-      const generateButton = document.querySelector('[data-action="preview-activities"]');
-      if (generateButton) generateButton.disabled = state.ui.workStale;
     }
     if (field==='department' && val.trim() && val!==s.profile.department) {
       const role=state.meta.roles.find(r=>r.label===s.profile.role);
@@ -1209,10 +1195,7 @@ function handleWorkItemInput(t) {
   if (!items[index]) return;
   items[index][field] = t.value;
   state.ui.workItems = items;
-  invalidateActivityDrafts();
   if (state.ui.workStale) state.ui.workStale = false;
-  const generateButton = document.querySelector('[data-action="preview-activities"]');
-  if (generateButton) generateButton.disabled = false;
 }
 
 function handleActivityField(t) {
@@ -1234,16 +1217,12 @@ function handleActivityField(t) {
     a.name = val;
     if (val.trim()) fields.syncModal(a,field);
     localRefresh();
-    const live = document.getElementById('modalLive');
-    if (live) live.innerHTML = modalLiveHtml(a, state.meta);
     if (String(val).trim()) queueActivitySave(a.id, { name: val });
     return;
   }
   a[field] = val;
   fields.syncModal(a,field);
   localRefresh();
-  const live = document.getElementById('modalLive');
-  if (live) live.innerHTML = modalLiveHtml(a, state.meta);
   queueActivitySave(a.id, { [field]: a[field] });
   if (field === 'hasSop') {
     rerenderModalKeepScroll();
@@ -1306,18 +1285,6 @@ const actionHandlers = {
   }, 'AI 拆解工作事项'),
   'add-work-item': () => addWorkItem(),
   'delete-work-item': (el) => deleteWorkItem(Number(el.dataset.index)),
-  'preview-activities': (el) => guard(async () => {
-    const label = el.innerHTML;
-    el.disabled = true;
-    el.textContent = 'AI 正在生成业务活动…';
-    try { await previewActivitiesAction(); } finally { el.disabled = false; el.innerHTML = label; }
-  }, 'AI 生成业务活动'),
-  'confirm-activity-drafts': (el) => guard(async () => {
-    const label = el.innerHTML;
-    el.disabled = true;
-    el.textContent = '正在保存…';
-    try { await confirmActivityDrafts(); } finally { el.disabled = false; el.innerHTML = label; }
-  }, '确认业务活动'),
   'add-activity': () => guard(addActivity, '添加业务活动'),
   'open-activity': (el) => {
     const ro = el.dataset.readonly === '1' || (state.survey && state.survey.status === 'submitted');
@@ -1335,6 +1302,7 @@ const actionHandlers = {
   },
   'delete-req': (el) => guard(() => deleteRequirement(el.dataset.rid), '删除 AI 需求'),
   'view-req': (el) => { state.ui.modal = { type: 'req', rid: el.dataset.rid }; renderOverlaysOnly(); },
+  'view-scenario': (el) => { state.ui.modal = { type: 'scenario', index: Number(el.dataset.index) }; renderOverlaysOnly(); },
   'view-activity-detail': (el) => { state.ui.modal = { type: 'activity-detail', id: el.dataset.id }; renderOverlaysOnly(); },
   'set-ai-scenario-use': (el) => setAiScenarioUse(el.dataset.value),
   'add-ai-scenario': () => addAiScenario(),

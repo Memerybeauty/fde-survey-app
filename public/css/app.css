@@ -1089,6 +1089,8 @@ details.optional.card.pad[open] > summary { margin-bottom: 10px; }
 .modal__title-input:disabled { opacity: 1; color: var(--text); -webkit-text-fill-color: var(--text); cursor: default; }
 .modal__seq { flex: none; font-family: var(--font-mono); font-size: 11px; color: var(--dim); white-space: nowrap; }
 .modal__body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 290px; overflow: auto; overscroll-behavior: contain; }
+.modal__body--single { display: block; }
+.modal--activity--single { max-width: 840px; }
 .modal__main { min-width: 0; padding: 4px 22px 22px; display: flex; flex-direction: column; }
 .modal__aside {
   min-width: 0; padding: 14px 20px 20px; align-self: start; min-height: 100%;
@@ -1535,12 +1537,12 @@ details.optional.card.pad[open] > summary { margin-bottom: 10px; }
 .s02-card .duty-suggest {display:flex;flex-wrap:wrap;gap:12px 20px;margin:18px 0 24px;align-items:center}
 .duty-suggest .hint {flex:1 1 280px;line-height:1.65;margin:0}
 .duty-suggest .btn,.draft-row .btn {min-height:44px;padding:10px 22px;font-size:14px}
-.work-story-card,.work-items-card,.activity-drafts-card {margin-top:16px}
+.work-story-card,.work-items-card {margin-top:16px}
 .work-story {min-height:150px;line-height:1.75;font-size:14px;field-sizing:content}
 .work-actions {margin-top:16px}
 .work-actions .hint {color:var(--muted)}
 .work-empty {padding:18px 14px;border:1px dashed var(--c-neu-line-28);border-radius:10px;color:var(--muted);font-size:12.5px;line-height:1.7;text-align:center}
-.work-item-list,.activity-draft-list {display:flex;flex-direction:column;gap:10px}
+.work-item-list {display:flex;flex-direction:column;gap:10px}
 .work-item-row {display:grid;grid-template-columns:34px minmax(0,1fr) 34px;gap:10px;align-items:start;padding:12px 0;border-top:1px solid var(--c-neu-line-12)}
 .work-item-row:first-child {border-top:0;padding-top:2px}
 .work-item-num {padding-top:8px;font-family:var(--font-mono);font-size:11px;color:var(--c-neu-ink-07)}
@@ -1550,13 +1552,6 @@ details.optional.card.pad[open] > summary { margin-bottom: 10px; }
 .work-item-title {font-weight:600}
 .work-item-desc {min-height:62px;line-height:1.65;field-sizing:content}
 .work-item-quote {font-size:11px;line-height:1.6;color:var(--muted);overflow-wrap:anywhere}
-.activity-draft-card {display:grid;grid-template-columns:20px minmax(0,1fr);gap:10px;padding:12px 13px;border:1px solid var(--c-neu-line-20);border-radius:9px;background:var(--c-neu-surf-07);cursor:pointer}
-.activity-draft-card input {margin-top:3px;accent-color:var(--blue)}
-.activity-draft-main {display:flex;flex-direction:column;gap:5px;min-width:0}
-.activity-draft-main b {font-size:13.5px;color:var(--text);line-height:1.5}
-.activity-draft-main span {font-size:12px;color:var(--c-neu-ink-15);line-height:1.65;overflow-wrap:anywhere}
-.activity-draft-main small {font-size:11px;color:var(--muted);line-height:1.55;overflow-wrap:anywhere}
-.activity-drafts-card .row-actions {margin-top:14px;justify-content:flex-end}
 .tip-strip.warning {border-color:rgba(245,185,66,.34);color:var(--c-amb-ink-02)}
 .draft-card .draft-row {margin-top:14px}
 .draft-row .select-wrap {max-width:none}

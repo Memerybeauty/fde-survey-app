@@ -1,4 +1,4 @@
-import { renderActivityModal, modalLiveHtml } from './views/survey.js';
+import { renderActivityModal } from './views/survey.js';
 import { evaluateActivity } from './calc.js';
 import { api } from './api.js';
 
@@ -51,7 +51,6 @@ export async function editWork(template, original, index, accept) {
       : target.dataset.actNum && target.value !== '' ? Number(target.value) : target.value;
     if (k === 'hasSop') return draw();
     Object.assign(a, evaluateActivity(a));
-    host.querySelector('#modalLive').innerHTML = modalLiveHtml(a, meta);
   };
   host.onclick = ({target}) => {
     const action = target.closest('button')?.dataset.action;

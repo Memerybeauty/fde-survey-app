@@ -188,6 +188,7 @@ export function enrich(service, s) {
     aiScenarios: [],
     noAiScenarioNote: '',
     workItems: [],
+    generatedActivitySignature: '',
     times: [0, 0, 0, 0, 0, 0],
     seconds: 0,
     revision: 0,
@@ -260,6 +261,7 @@ export function saveFields(service, id, f) {
     !isAiScenarioListShape(f.aiScenarios || []) ||
     (f.aiScenarioUse != null && !['', '有', '无'].includes(f.aiScenarioUse)) ||
     (f.noAiScenarioNote != null && typeof f.noAiScenarioNote !== 'string') ||
+    (f.generatedActivitySignature != null && typeof f.generatedActivitySignature !== 'string') ||
     (f.workItems != null && (!Array.isArray(f.workItems) || !f.workItems.every((item) =>
       item && typeof item.id === 'string' && typeof item.title === 'string' &&
       (item.description == null || typeof item.description === 'string') &&
@@ -348,6 +350,7 @@ export function saveFields(service, id, f) {
     'aiScenarios',
     'noAiScenarioNote',
     'workItems',
+    'generatedActivitySignature',
     'status',
     'skip',
     'signed',

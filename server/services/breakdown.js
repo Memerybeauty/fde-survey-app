@@ -379,7 +379,10 @@ export function saveWorkItems(service, id, items) {
     service.requireEditable(id);
     const survey = service.aggregate(id);
     const workItems = normalizeWorkItems(items);
+    const signature = workItemsSignature(workItems);
     const hadWorkItems = Array.isArray(survey.form?.workItems) && survey.form.workItems.length > 0;
+    const previousSignature = survey.form?.generatedActivitySignature || '';
+    const generatedChanged = hadWorkItems && !!previousSignature && previousSignature !== signature;
     if (!hadWorkItems && survey.activities.length) {
       service.db.prepare('DELETE FROM activities WHERE survey_id=?').run(id);
       service.db.prepare('DELETE FROM requirements WHERE survey_id=?').run(id);
@@ -387,6 +390,16 @@ export function saveWorkItems(service, id, items) {
     const form = structuredClone(survey.form);
     form.workItems = workItems;
     if (!hadWorkItems) form.activities = [];
+    if (generatedChanged) {
+      const generatedIds = (survey.form?.activities || []).filter((item) => item.aiGenerated).map((item) => item.id);
+      for (const activityId of generatedIds) {
+        service.db.prepare('DELETE FROM activities WHERE survey_id=? AND id=?').run(id, activityId);
+        service.db.prepare('DELETE FROM requirements WHERE survey_id=? AND activity_id=?').run(id, activityId);
+      }
+      const generatedSet = new Set(generatedIds);
+      form.activities = (form.activities || []).filter((item) => !generatedSet.has(item.id));
+    }
+    if (!previousSignature || generatedChanged) form.generatedActivitySignature = '';
     const duties = workItems.map((item) => ({
       id: item.id,
       name: item.title,
@@ -483,6 +496,7 @@ export function confirmActivities(service, id, { selected, previewId } = {}) {
       const data = JSON.parse(saved.payload);
       data.activities ||= [];
       data.workItems = workItems;
+      data.generatedActivitySignature = workItemsSignature(workItems);
       for (const activity of next.form.activities) {
         const extra = inserted.get(activity.id);
         if (!extra) continue;

@@ -121,6 +121,12 @@ test('新流程先从日常工作拆工作事项，再根据确认事项生成�
   assert.equal(generated.form.activities[0].workItemIds.length, 2);
   assert.equal(generated.form.activities[0].aiGenerated, true);
   assert.deepEqual(generated.form.activities[0].workItemIds, work.items.map((item) => item.id));
+  assert.ok(generated.form.generatedActivitySignature);
+  const changed = saveWorkItems(service, id, [
+    { ...work.items[0], title: '核对每周开发任务进度' },
+    work.items[1]
+  ]);
+  assert.equal(changed.activities.length, 0, '工作事项变化后旧 AI 生成活动失效');
 });
 
 import {qualityActivities} from '../public/js/activity-quality.js';
