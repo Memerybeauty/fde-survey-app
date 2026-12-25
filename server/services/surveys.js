@@ -209,7 +209,26 @@ export class SurveyService {
 
   createSample() {
     if (!this.isTrial) throw conflict('示例只能在体验模式载入');
-    return atomic(this.db, () => this.copySurvey({ ...this.sample, step: 1 }));
+    const sample = structuredClone(this.sample);
+    sample.step = 1;
+    sample.positioning = '';
+    sample.duties = [];
+    sample.activities = [];
+    sample.requirements = [];
+    if (sample.form) {
+      sample.form.activities = [];
+      sample.form.duties = [];
+      sample.form.workItems = [];
+      sample.form.positioning = '';
+      sample.form.skip = '';
+      sample.form.aiScenarioUse = '';
+      sample.form.aiScenarios = [];
+    }
+    sample.profile = {
+      ...sample.profile,
+      summary: '每天核对开发任务进度，收集延期原因并记录问题；每周汇总进度偏差，形成跟踪清单交给项目负责人复核。'
+    };
+    return atomic(this.db, () => this.copySurvey(sample));
   }
 
   // Persist one debounce window atomically. A failed child edit cannot advance the

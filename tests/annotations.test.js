@@ -69,6 +69,8 @@ test('模型拆解只发送岗位信息，去重、预览校验、部分应用�
 test('新流程先从日常工作拆工作事项，再根据确认事项生成业务活动，不使用模板或案例', async (t) => {
   const service = setup(t);
   const { id } = service.createSurvey({ integrated: true, role: 'AI产品经理', profile: { summary: '' } });
+  service.applyPreset(id, 'consult_oa');
+  assert.ok(service.aggregate(id).activities.length > 0);
   const text = '每天核对开发任务进度，收集延期原因并记录问题；每周汇总进度偏差，形成跟踪清单交给项目负责人复核。';
   const workRequest = async (_, opts) => {
     const payload = JSON.parse(JSON.parse(opts.body).messages[1].content);
@@ -89,6 +91,7 @@ test('新流程先从日常工作拆工作事项，再根据确认事项生成�
 
   const saved = saveWorkItems(service, id, work.items);
   assert.equal(saved.form.workItems.length, 2);
+  assert.equal(saved.activities.length, 0, '旧模板活动不会进入新业务矩阵');
   assert.equal(saved.positioning, '');
   assert.deepEqual(saved.duties.map((item) => item.name), ['核对开发任务进度', '记录问题与延期原因']);
 

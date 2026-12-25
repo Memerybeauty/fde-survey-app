@@ -1545,6 +1545,8 @@ details.optional.card.pad[open] > summary { margin-bottom: 10px; }
 .work-item-row:first-child {border-top:0;padding-top:2px}
 .work-item-num {padding-top:8px;font-family:var(--font-mono);font-size:11px;color:var(--c-neu-ink-07)}
 .work-item-fields {display:flex;flex-direction:column;gap:7px;min-width:0}
+.work-item-field {display:flex;flex-direction:column;gap:4px;min-width:0}
+.work-item-field > span {font-size:11.5px;font-weight:600;color:var(--muted)}
 .work-item-title {font-weight:600}
 .work-item-desc {min-height:62px;line-height:1.65;field-sizing:content}
 .work-item-quote {font-size:11px;line-height:1.6;color:var(--muted);overflow-wrap:anywhere}

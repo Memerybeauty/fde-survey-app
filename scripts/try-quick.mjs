@@ -157,9 +157,11 @@ try {
     await page.locator('#workSummary').fill('每周输出访谈纪要，整理访谈记录并形成纪要，交给项目负责人复核。');
     await page.locator('[data-action="preview-work-items"]').click();
     await page.locator('.work-item-title').first().waitFor();
+    assert.deepEqual(await page.locator('.work-item-field > span').allTextContents(),['工作事项','具体操作']);
     assert.equal(await page.locator('.work-item-title').first().inputValue(),'整理访谈纪要');
     await page.locator('[data-action="preview-activities"]').click();
     await page.locator('.activity-draft-card').first().waitFor();
+    assert.match(await page.locator('.activity-drafts-card').innerText(),/确认后纳入业务矩阵/);
     assert.match(await page.locator('.activity-draft-card').first().innerText(),/访谈纪要整理/);
     if (i === 0) await snap('s02');
     await page.locator('[data-action="confirm-activity-drafts"]').click();
@@ -574,11 +576,10 @@ try {
   const beforeTrial=ctx.db.prepare('SELECT count(*) n FROM surveys').get().n;
   await page.locator('#loadSampleBtn').click();
   assert.equal(await page.locator('[data-bind="profile.name"]').inputValue(),'示例顾问');
-  await page.locator('.step[data-step="s05"]').click();
-  await page.locator('[data-action="set-ai-scenario-use"][data-value="无"]').click();
-  await page.locator('[data-from="s05"]').click();
+  await page.goto(page.url().replace('/s01','/s06'));
+  await page.locator('[data-step="s06"].is-active').waitFor();
   await page.locator('.cand-table').waitFor();
-  assert.equal(await page.locator('.cand-table tbody tr').count(),10);
+  assert.equal(await page.locator('.cand-table tbody tr').count(),0);
   assert.match(await page.locator('.summary-card').innerText(),/顾问运维室副主任/);
   await check();
   assert.equal(await page.locator('#submitBtn').count(),0);

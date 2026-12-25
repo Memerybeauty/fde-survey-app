@@ -49,7 +49,7 @@
 | 表组 | 表 | 用途 |
 | --- | --- | --- |
 | 调研主体 | `surveys`、`activities`、`requirements` | 统一六阶段记录与子资源；在用 AI 场景随 `survey_details` 快照保存 |
-| 扩展状态 | `survey_details` | 重点场景、工时确认、批次、修订号和计时 |
+| 扩展状态 | `survey_details` | 工作事项、重点场景、工时确认、批次、修订号和计时 |
 | 修订历史 | `survey_versions` | 提交快照与重开时间 |
 | 人工评审 | `survey_reviews` | 接口、技术、成本的人工评分 |
 | 历史迁移 | `quick_surveys`、`quick_settings`、`quick_reviews`、`imported_surveys` | 旧问卷兼容与幂等导入 |

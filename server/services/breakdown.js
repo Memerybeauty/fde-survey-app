@@ -379,8 +379,14 @@ export function saveWorkItems(service, id, items) {
     service.requireEditable(id);
     const survey = service.aggregate(id);
     const workItems = normalizeWorkItems(items);
+    const hadWorkItems = Array.isArray(survey.form?.workItems) && survey.form.workItems.length > 0;
+    if (!hadWorkItems && survey.activities.length) {
+      service.db.prepare('DELETE FROM activities WHERE survey_id=?').run(id);
+      service.db.prepare('DELETE FROM requirements WHERE survey_id=?').run(id);
+    }
     const form = structuredClone(survey.form);
     form.workItems = workItems;
+    if (!hadWorkItems) form.activities = [];
     const duties = workItems.map((item) => ({
       id: item.id,
       name: item.title,

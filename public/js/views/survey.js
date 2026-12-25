@@ -338,8 +338,8 @@ function s02Html(state) {
           ${workItems.map((item, i) => `<div class="work-item-row" data-work-item-index="${i}">
             <span class="work-item-num">${String(i + 1).padStart(2, '0')}</span>
             <div class="work-item-fields">
-              <input class="input work-item-title" type="text" data-work-item-field="title" data-index="${i}" value="${esc(item.title || '')}" placeholder="工作事项名称，如：核对开发任务进度" aria-label="工作事项 ${i + 1} 名称">
-              <textarea class="input work-item-desc" rows="2" data-work-item-field="description" data-index="${i}" placeholder="具体做什么、怎么做的">${esc(item.description || '')}</textarea>
+              <label class="work-item-field"><span>工作事项</span><input class="input work-item-title" type="text" data-work-item-field="title" data-index="${i}" value="${esc(item.title || '')}" placeholder="如：核对开发任务进度" aria-label="工作事项 ${i + 1} 名称"></label>
+              <label class="work-item-field"><span>具体操作</span><textarea class="input work-item-desc" rows="2" data-work-item-field="description" data-index="${i}" placeholder="具体做什么、怎么做的">${esc(item.description || '')}</textarea></label>
               ${item.sourceQuote ? `<span class="work-item-quote">原文依据：${esc(item.sourceQuote)}</span>` : ''}
             </div>
             <button type="button" class="icon-btn icon-btn--danger" data-action="delete-work-item" data-index="${i}" title="删除工作事项" aria-label="删除工作事项 ${i + 1}">${icons.close(15)}</button>
@@ -349,7 +349,7 @@ function s02Html(state) {
 
       <section class="card pad activity-drafts-card">
         <div class="card-head">
-          <div><h3 class="card-title">AI 生成业务活动</h3><span class="sub">根据已确认工作事项归纳；生成后可进入第三阶段继续编辑和填写预计耗时</span></div>
+          <div><h3 class="card-title">AI 生成业务活动 · 确认后纳入业务矩阵</h3><span class="sub">根据已确认工作事项归纳；确认后进入第三阶段继续编辑和填写预计耗时</span></div>
           <button type="button" class="btn btn--primary-soft btn--sm" data-action="preview-activities" ${workItems.length && !state.ui.workStale ? '' : 'disabled'}>${icons.spark(14)} ${drafts.length ? '重新生成业务活动' : '生成业务活动'}</button>
         </div>
         ${drafts.length ? `<div class="activity-draft-list">
