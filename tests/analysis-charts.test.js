@@ -55,7 +55,7 @@ test('在用 AI 场景汇总分析区分调研、场景与历史未采集数据'
   assert.match(html,/50%/);
   assert.match(html,/未采集 1/);
   assert.match(html,/合同审查/);
-  assert.match(html,/API 接口/);
+  assert.doesNotMatch(html,/API 接口|OA、合同系统/);
   assert.match(html,/是否为 Skill/);
   assert.doesNotMatch(adoptedAnalysis({在用AI场景:[rows[0]]}),/合同审查/);
 });

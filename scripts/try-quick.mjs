@@ -274,8 +274,7 @@ try {
       await page.locator('[data-action="set-scenario-attr"][data-field="hardwareSoftware"][data-value="是"]').click();
       await page.locator('[data-bind="aiScenario.hardwareDetails"]').fill('高拍仪 + 审查终端');
       await page.locator('[data-action="set-scenario-attr"][data-field="embeddedInSystem"][data-value="是"]').click();
-      assert.equal(await page.locator('[data-bind="aiScenario.embeddedSystems"]').count(),0);
-      await page.locator('[data-bind="aiScenario.integrationMode"]').selectOption('API 接口');
+      assert.equal(await page.locator('[data-bind="aiScenario.embeddedSystems"],[data-bind="aiScenario.integrationMode"]').count(),0);
       await page.waitForFunction(() => document.getElementById('aiScenarioFoot')?.textContent.includes('已完成 1 项在用 AI 场景记录'));
       if (i === 0) {
         await page.locator('[data-action="add-ai-scenario"]').click();
@@ -294,6 +293,7 @@ try {
     if (i === 0) {
       assert.match(await page.locator('.scenario-summary').innerText(),/是否 Skill[\s\S]+是/);
       assert.doesNotMatch(await page.locator('.scenario-summary').innerText(),/嵌入的业务系统/);
+      assert.doesNotMatch(await page.locator('.scenario-summary').innerText(),/系统集成方式/);
     }
     assert.deepEqual(await page.locator('.cand-table th').allTextContents(),['业务活动','业务描述','交付物','改善意愿','团队年工时上界','详情']);
     if (i === 4) assert.equal(await page.locator('.cand-table tbody tr').filter({hasText:'希望改善'}).count(), 5);
@@ -524,6 +524,7 @@ try {
   assert.equal(await page.locator('[data-bind="req.input"]').inputValue(),'归档记录');
   assert.equal(await page.locator('[data-bind="req.output"]').inputValue(),'生成差异清单');
   assert.ok(await page.getByText('自动关联活动').count());
+  assert.match(await page.locator('.survey-guide[data-guide-step="s04"]').innerText(),/R01 需求描述示例[\s\S]+归档核查助手[\s\S]+人工比对耗时/);
   assert.equal(await page.locator('[data-change="req-form"]').count(),0);
   assert.equal(await page.locator('[data-action="req-phrase"]').count(),0);
   const acceptance=page.locator('[data-bind="req.acceptance"]');

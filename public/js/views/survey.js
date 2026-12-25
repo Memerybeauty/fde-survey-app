@@ -1,7 +1,6 @@
 import { issues, sceneInputValue } from '../model.js';
 import {
   aiAgentModes,
-  aiIntegrationModes,
   aiScenarioSopOptions,
   aiScenarioStatuses,
   aiTriStates
@@ -87,15 +86,29 @@ const surveyGuides = {
       ['场景内容', '写清谁在什么触发条件下使用、输入什么、AI 处理什么、结果交给谁。'],
       ['流程与 SOP', '只判断是否已有 SOP：有完整 SOP、有部分、没有或不清楚。'],
       ['智能体与 Skill', '根据实际能力分别判断是否为智能体、是否为 Skill；不确定可明确选择「不确定」。'],
-      ['软硬件与系统嵌入', '选择“是”时补充软硬件组成或系统集成方式；不采集嵌入系统名称。']
+      ['软硬件与系统嵌入', '软硬件结合选择“是”时补充组成；业务系统嵌入只判断是否嵌入，不再填写系统名称或集成方式。']
     ],
     output: '当前在用 AI 场景清单'
   }
 };
 
-function surveyGuideHtml(step) {
-  const guide = surveyGuides[step];
+function surveyGuideHtml(step, context = {}) {
+  let guide = surveyGuides[step];
   if (!guide) return '';
+  if (step === 's04' && context.requirement) {
+    const requirement = context.requirement;
+    guide = {
+      ...guide,
+      exampleTitle: `${requirement.code || 'R01'} 需求描述示例`,
+      exampleContext: requirement.name || '新增 AI 需求',
+      examples: [
+        ['① 现有流程、痛点和目标', requirement.problem],
+        ['② 输入资料及来源', requirement.input],
+        ['③ 输出成果及使用人', requirement.output],
+        ['验收标准与人工复核', requirement.acceptance]
+      ]
+    };
+  }
   return `<aside class="survey-guide" data-guide-step="${step}" aria-label="${esc(guide.title)}">
     <div class="survey-guide__eyebrow">${icons.info(14)}<span>本页填写说明</span></div>
     <div class="survey-guide__step">${guide.step}</div>
@@ -106,6 +119,7 @@ function surveyGuideHtml(step) {
     </div>
     ${guide.examples ? `<div class="survey-guide__examples">
       <b>${esc(guide.exampleTitle || '填写示例')}</b>
+      ${guide.exampleContext ? `<small>${esc(guide.exampleContext)}</small>` : ''}
       ${guide.examples.map(([label, text]) => `<div><span>${esc(label)}</span><p>${esc(text)}</p></div>`).join('')}
     </div>` : ''}
     <div class="survey-guide__output"><b>本页产出</b><span>${esc(guide.output)}</span></div>
@@ -622,7 +636,7 @@ function s04Html(state) {
   <section class="screen screen--survey">
     ${topbar({ variant: 'survey', survey: s, step: 's04', saveState: state.saveState, saveAt: state.saveAt })}
     <div class="page page--survey page--guided">
-      ${surveyGuideHtml('s04')}
+      ${surveyGuideHtml('s04', { requirement: reqs[0] })}
       <div class="survey-flow">
       ${pageHeader({
         eyebrow: '第四阶段 · 明确的 AI 需求清单',
@@ -742,9 +756,6 @@ function scenarioCardHtml(scenario, index, state) {
         </div>
         <div>
           ${scenarioChoice(index, 'embeddedInSystem', '是否嵌入业务系统 *', aiTriStates, scenario.embeddedInSystem)}
-          ${scenario.embeddedInSystem === '是' ? `<div class="scenario-conditional">
-            ${scenarioSelect(index, 'integrationMode', '系统集成方式 *', aiIntegrationModes, scenario.integrationMode)}
-          </div>` : ''}
         </div>
       </div>
     </section>
@@ -934,7 +945,6 @@ function s06Html(state) {
               <span><b>SOP</b> ${esc(item.hasSop || '—')}</span>
               <span><b>是否 Skill</b> ${esc(item.isSkill || '—')}</span>
               <span><b>软硬件结合</b> ${esc(item.hardwareSoftware || '—')}</span>
-              <span><b>系统集成方式</b> ${esc(item.integrationMode || '—')}</span>
             </div>
           </article>`).join('')}
         </div>` : s.form?.aiScenarioUse === '无' ? emptyState({ icon: 'doc', title: '当前暂无在用 AI 场景', desc: s.form?.noAiScenarioNote || '填写人已确认目前没有投入使用的 AI 场景。' }) : emptyState({ icon: 'spark', title: '尚未填写在用 AI 场景', desc: '请回到第五阶段确认当前是否有正在使用的 AI 场景。', action: submitted ? '' : `<button class="btn btn--ghost btn--sm" data-action="goto-step" data-step="s05">去第五阶段填写</button>` })}

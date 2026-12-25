@@ -951,6 +951,10 @@ function setScenarioAttr(index, field, value) {
     hardwareSoftware: ['hardwareDetails'],
     embeddedInSystem: ['embeddedSystems', 'integrationMode']
   }[field];
+  if (field === 'embeddedInSystem') {
+    item.embeddedSystems = '';
+    item.integrationMode = '';
+  }
   if (dependents && !(
     (field === 'hasSop' && ['有完整 SOP', '有部分 SOP'].includes(value)) || value === '是'
   )) {
