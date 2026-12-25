@@ -36,9 +36,18 @@ function current() {
   });
   if (s.step === 3) {
     for (const activity of s.activities || []) {
+      let guided = false;
       for (const key of M.sceneTextKeys) {
-        const preview = M.sceneTextValue(activity, key, s.config);
-        if (preview && preview !== (activity[key] || []).join('；')) activity[key] = [preview];
+        if (!M.isPresetSceneText(activity, key, s.config)) continue;
+        const guide = M.sceneTextValue(activity, key, s.config);
+        if (!guide) continue;
+        activity.sceneGuides ||= {};
+        activity.sceneGuides[key] = guide;
+        activity[key] = [];
+        guided = true;
+      }
+      if (guided) {
+        activity.response = '';
       }
     }
   }
@@ -309,10 +318,13 @@ function scene() {
   const a = items[selected],
     p = activityKey(a);
   const next = items.findIndex((v,j) => j !== selected && !v.response);
-  const textList = (label, key, placeholder) => `<label class="field field--block">
+  const textList = (label, key, placeholder) => {
+    const guide = a.sceneGuides?.[key] || M.sceneTextValue(a, key, s.config) || placeholder;
+    return `<label class="field field--block">
     <span class="field__label">${e(label)}<i class="req">*</i></span>
-    <textarea class="input scenario-textarea" rows="2" data-key="${p}${key}" data-scene-text="1" placeholder="${e(placeholder)}">${e(M.sceneTextValue(a, key, s.config))}</textarea>
+    <textarea class="input scenario-textarea" rows="2" data-key="${p}${key}" data-scene-text="1" placeholder="${e(guide)}">${e(M.sceneInputValue(a, key, s.config))}</textarea>
   </label>`;
+  };
   return (
     `<div class="sceneTabs">${items.map((v, j) => btn('scene:' + j, (v.response ? '✓ ' : '') + (j + 1) + ' · ' + e(v.name), selected === j ? 'chosen' : '')).join('')}</div>` +
     section(
@@ -369,6 +381,12 @@ root.addEventListener('input', (ev) => {
   current();
   if (t.dataset.sceneText === '1') {
     const value = t.value.trim();
+    const [, , index, field] = key.split('.');
+    const activity = s.activities[Number(index)];
+    if (activity) {
+      activity.sceneTextEdited ||= {};
+      activity.sceneTextEdited[field] = true;
+    }
     write(key, value ? [value] : []);
   } else {
     write(key, t.type === 'number' && t.value !== '' ? Number(t.value) : t.value);

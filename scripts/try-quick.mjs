@@ -242,6 +242,9 @@ try {
           await page.getByRole('button',{name:'编辑活动详情'}).click();
           assert.equal(await page.locator('[data-act-field="people"],[data-act-field="duty"],[data-act-field="hasSop"]').count(),0);
           await page.locator('.modal__foot-actions [data-action="close-modal"]').first().click();
+          const guidedInput=page.locator('[data-key$=".inputs"][data-scene-text="1"]');
+          assert.equal(await guidedInput.inputValue(),'');
+          assert.ok((await guidedInput.getAttribute('placeholder')).length>10);
         }
         await page.locator('[data-key$=".pains"][data-scene-text="1"]').fill('重复劳动，人工整理耗时且容易遗漏');
         await page.locator('[data-key$=".inputs"][data-scene-text="1"]').fill('业务表单、历史记录');
@@ -252,6 +255,8 @@ try {
     if (i === 0) await snap('s04');
     await page.locator('[data-from="s04"]').click();
     await page.locator('[data-step="s05"].is-active').waitFor();
+    assert.equal(await page.locator('.survey-guide[data-guide-step="s05"]').isVisible(),i % 2 === 0);
+    if (i % 2 === 0) assert.match(await page.locator('.survey-guide[data-guide-step="s05"]').innerText(),/只记录已经投入使用的 AI 场景/);
     assert.equal(await page.getByText('当前使用 AI 的主要障碍').count(),0);
     assert.equal(await page.locator('[data-bind="noAiScenarioNote"]').count(),0);
     if (i === 0 || i === 1) {
@@ -300,6 +305,7 @@ try {
       await detailModal.waitFor();
       assert.match(await detailModal.innerText(),/当前填写详情/);
       assert.doesNotMatch(await detailModal.innerText(),/AI 形态/);
+      if (i === 0) assert.match(await detailModal.innerText(),/重复劳动，人工整理耗时且容易遗漏/);
       await detailModal.locator('[data-action="close-modal"]').last().click();
     }
     assert.doesNotMatch(await page.locator('body').innerText(), /P[012] ≥|快照冻结|工作量与数据核对/);

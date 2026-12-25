@@ -1,4 +1,4 @@
-import { issues, sceneTextValue } from '../model.js';
+import { issues, sceneInputValue } from '../model.js';
 import {
   aiAgentModes,
   aiIntegrationModes,
@@ -62,14 +62,34 @@ const surveyGuides = {
   s04: {
     step: '04',
     title: '用四句话说明希望 AI 解决什么',
-    intro: '每个重点活动只填写四段文字，不再选择大量选项。',
+    intro: '每个重点活动填写四段文字。写具体动作、资料和结果，不要只写「重复劳动」「提效」这类结论。',
     items: [
-      ['痛点描述', '哪里最耗时、最容易出错，或最依赖个人经验。'],
-      ['用到哪些资料', '需要哪些文件、系统数据或历史记录，写清来源和关键字段即可。'],
-      ['希望 AI 做什么', '说明希望 AI 接手的具体动作，例如提取、核对、归纳、生成初稿。'],
-      ['希望得到什么结果', '写清最终产出、交给谁使用，以及哪些结果需要人工复核。']
+      ['痛点描述', '写清在哪个环节、做什么时耗时或容易出错，以及当前做法。'],
+      ['用到哪些资料', '写出来源、文件或记录名称、关键字段，以及资料由谁提供。'],
+      ['希望 AI 做什么', '用动词写清 AI 接手的具体动作，例如提取、核对、筛选、汇总或生成初稿。'],
+      ['希望得到什么结果', '写清产出形式、异常怎么标出、交给谁，以及哪些内容必须人工复核。']
     ],
-    output: '重点场景描述 + 自动生成的 AI 需求'
+    output: '重点场景描述 + 自动生成的 AI 需求',
+    exampleTitle: '需求描述示例',
+    examples: [
+      ['痛点描述', 'Agent 上线前要逐条运行评测集并比对预期答案，重复操作多，异常样本和评分口径容易漏记。'],
+      ['用到哪些资料', '评测集（业务提供）、Agent 回复记录、预期答案、评分规则、历史缺陷清单。'],
+      ['希望 AI 做什么', '整理每题的回答和耗时，按评分规则检查遗漏与异常，归类问题并生成初稿。'],
+      ['希望得到什么结果', 'Agent 评估报告和测试用例清单，标明未通过项、判断依据及需人工复核的异常。']
+    ]
+  },
+  s05: {
+    step: '05',
+    title: '只记录已经投入使用的 AI 场景',
+    intro: '计划尝试、临时问答或没有形成业务用途的试用，不计入这一页。',
+    items: [
+      ['使用范围', '先选择当前是否有在用场景；没有就选「暂无在用场景」。'],
+      ['场景内容', '写清谁在什么触发条件下使用、输入什么、AI 处理什么、结果交给谁。'],
+      ['流程与 SOP', '只判断是否已有 SOP：有完整 SOP、有部分、没有或不清楚。'],
+      ['智能体与 Skill', '根据实际能力分别判断是否为智能体、是否为 Skill；不确定可明确选择「不确定」。'],
+      ['软硬件与系统嵌入', '选择“是”时补充软硬件组成或系统集成方式；不采集嵌入系统名称。']
+    ],
+    output: '当前在用 AI 场景清单'
   }
 };
 
@@ -84,6 +104,10 @@ function surveyGuideHtml(step) {
     <div class="survey-guide__items">
       ${guide.items.map(([label, text]) => `<div class="survey-guide__item"><b>${esc(label)}</b><span>${esc(text)}</span></div>`).join('')}
     </div>
+    ${guide.examples ? `<div class="survey-guide__examples">
+      <b>${esc(guide.exampleTitle || '填写示例')}</b>
+      ${guide.examples.map(([label, text]) => `<div><span>${esc(label)}</span><p>${esc(text)}</p></div>`).join('')}
+    </div>` : ''}
     <div class="survey-guide__output"><b>本页产出</b><span>${esc(guide.output)}</span></div>
   </aside>`;
 }
@@ -768,7 +792,9 @@ function s05Html(state) {
   return `
   <section class="screen screen--survey">
     ${topbar({ variant: 'survey', survey: s, step: 's05', saveState: state.saveState, saveAt: state.saveAt })}
-    <div class="page page--survey">
+    <div class="page page--survey page--guided">
+      ${surveyGuideHtml('s05')}
+      <div class="survey-flow">
       ${pageHeader({
         eyebrow: '第五阶段 · 在用 AI 场景',
         title: '盘点现在已经用起来的 AI，而不只是计划做什么',
@@ -784,6 +810,7 @@ function s05Html(state) {
           <button type="button" class="btn btn--primary" data-action="next-step" data-from="s05">检查并进入第六阶段：查看汇总 ${icons.chevronRight(14)}</button>
         </div>
       </footer>
+      </div>
     </div>
   </section>`;
 }
@@ -1003,10 +1030,10 @@ function renderActivityDetailModal(state, id) {
       </div>
       <div class="req-detail__body">
         ${focused
-          ? block('痛点描述', sceneTextValue(detail, 'pains', s.form?.config)) +
-            block('用到哪些资料', sceneTextValue(detail, 'inputs', s.form?.config)) +
-            block('希望 AI 帮忙做什么', sceneTextValue(detail, 'actions', s.form?.config)) +
-            block('希望得到什么结果', sceneTextValue(detail, 'outputs', s.form?.config))
+          ? block('痛点描述', sceneInputValue(detail, 'pains', s.form?.config)) +
+            block('用到哪些资料', sceneInputValue(detail, 'inputs', s.form?.config)) +
+            block('希望 AI 帮忙做什么', sceneInputValue(detail, 'actions', s.form?.config)) +
+            block('希望得到什么结果', sceneInputValue(detail, 'outputs', s.form?.config))
           : '<div class="req-detail__block"><span>AI 需求详细填写</span><p>该活动未标记「希望改善」，因此只记录了预计耗时。</p></div>'}
       </div>
       <footer class="modal__foot">

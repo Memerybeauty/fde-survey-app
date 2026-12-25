@@ -4,7 +4,7 @@ import {
   THRESHOLDS, toNum, hasHours, annualHours, suggestForm, priorityOf,
   evaluateActivity, isThreeReady, isRequirementComplete, computeMetrics, progressOf
 } from '../server/services/calc.js';
-import { proposal, sceneTextValue } from '../public/js/model.js';
+import { proposal, sceneInputValue, sceneTextValue } from '../public/js/model.js';
 
 const base = {
   name: '日常巡检', category: '运维', hasSop: false, monthlyCount: 10, minutes: 30, people: 1,
@@ -139,7 +139,10 @@ test('旧选项值转成预设描述句，已经填写的自然语言保持不�
   assert.equal(sceneTextValue(activity, 'inputs'), '需要用到评测集（业务提供）等资料。');
   assert.equal(sceneTextValue(activity, 'actions'), '希望 AI 能执行固定操作，并保留必要的人工确认。');
   assert.equal(sceneTextValue(activity, 'outputs'), '希望产出agent评估报告、测试用例、其他，由填写人复核后使用。');
+  assert.equal(sceneInputValue(activity, 'pains'), '', '预设描述只作引导，不计为已填内容');
+  assert.equal(sceneInputValue({ ...activity, sceneTextEdited: { pains: true } }, 'pains'), '重复劳动', '用户输入后按实际内容提交');
   const natural = { ...activity, inputs: ['业务系统导出的合同明细，需包含签署日期和金额字段。'] };
   assert.equal(sceneTextValue(natural, 'inputs'), '业务系统导出的合同明细，需包含签署日期和金额字段。');
+  assert.equal(sceneInputValue(natural, 'inputs'), '业务系统导出的合同明细，需包含签署日期和金额字段。');
   assert.match(proposal(activity).input, /需要用到评测集（业务提供）等资料/);
 });

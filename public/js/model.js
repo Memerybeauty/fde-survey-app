@@ -68,18 +68,37 @@ export const total = (s) =>
 
 export const sceneTextKeys = ['pains', 'inputs', 'actions', 'outputs'];
 
-export function sceneTextValue(a, key, config = {}) {
-  const values = Array.isArray(a?.[key])
+function sceneTextValues(a, key) {
+  return Array.isArray(a?.[key])
     ? [...new Set(a[key].map((value) => String(value || '').trim()).filter(Boolean))]
     : [];
-  if (!values.length) return '';
-  const allowed = {
+}
+
+function allowedScenePresets(a, key, config = {}) {
+  return {
     pains: config.pains || defaults.pains,
     inputs: [...(config.inputs || defaults.inputs), a.materials].filter(Boolean),
     actions: config.actions || defaults.actions,
     outputs: [...(config.outputs || defaults.outputs), a.deliverable].filter(Boolean)
   }[key] || [];
-  if (!values.every((value) => allowed.includes(value))) return values.join('；');
+}
+
+export function isPresetSceneText(a, key, config = {}) {
+  if (a?.sceneTextEdited?.[key]) return false;
+  const values = sceneTextValues(a, key);
+  if (!values.length) return false;
+  const allowed = allowedScenePresets(a, key, config);
+  return values.every((value) => allowed.includes(value));
+}
+
+export function sceneInputValue(a, key, config = {}) {
+  return isPresetSceneText(a, key, config) ? '' : sceneTextValues(a, key).join('；');
+}
+
+export function sceneTextValue(a, key, config = {}) {
+  const values = sceneTextValues(a, key);
+  if (!values.length) return '';
+  if (!isPresetSceneText(a, key, config)) return values.join('；');
   const list = values.join('、');
   if (key === 'pains') return `当前主要痛点是${list}，希望优先改善这一环节。`;
   if (key === 'inputs') return `需要用到${list}等资料。`;
