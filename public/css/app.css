@@ -1053,6 +1053,7 @@ details.optional.card.pad[open] > summary { margin-bottom: 10px; }
 .s05-req-row:last-child { border-bottom: none; }
 .s05-req-name { flex: 1 1 240px; min-width: 160px; display: flex; flex-direction: column; gap: 1px; }
 .s05-req-name b { font-size: 12.5px; font-weight: 500; color: var(--c-neu-ink-32); line-height: 1.5; overflow-wrap: anywhere; }
+.s05-req-name .td-sub { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
 .s05-req-form { flex: none; width: 124px; font-size: 11.5px; color: var(--muted); }
 .s05-req-row .link-btn { margin-left: auto; }
 .step-bar--submit { margin-top: 18px; }
@@ -1535,6 +1536,8 @@ details.optional.card.pad[open] > summary { margin-bottom: 10px; }
 .work-story {min-height:150px;line-height:1.75;font-size:14px;field-sizing:content}
 .work-actions {margin-top:16px}
 .work-actions .hint {color:var(--muted)}
+.scene-sop-field {margin:12px 0 16px;padding:12px 14px;border:1px solid var(--c-neu-line-18);border-radius:9px;background:var(--c-neu-surf-07)}
+.scene-sop-field .field__label {display:block;margin-bottom:8px}
 .work-empty {padding:18px 14px;border:1px dashed var(--c-neu-line-28);border-radius:10px;color:var(--muted);font-size:12.5px;line-height:1.7;text-align:center}
 .work-item-list {display:flex;flex-direction:column;gap:10px}
 .work-item-row {display:grid;grid-template-columns:34px minmax(0,1fr) 34px;gap:10px;align-items:start;padding:12px 0;border-top:1px solid var(--c-neu-line-12)}

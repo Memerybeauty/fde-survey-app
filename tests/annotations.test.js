@@ -87,6 +87,10 @@ test('新流程先从日常工作拆工作事项，再根据确认事项生成�
   const work = await previewWorkItems(service, id, text, { key: 'mock', request: workRequest });
   assert.equal(work.items.length, 2);
   assert.ok(work.items.every((item) => item.id.startsWith('wi_')));
+  const repeated = await previewWorkItems(service, id, text, { key: 'mock', request: workRequest }, work.items);
+  assert.equal(repeated.added, 0);
+  assert.equal(repeated.merged, 2);
+  assert.deepEqual(repeated.items.map((item) => item.id), work.items.map((item) => item.id));
   await assert.rejects(previewWorkItems(service, id, text, { key: '', request: workRequest }), { status: 503 });
 
   const saved = saveWorkItems(service, id, work.items);

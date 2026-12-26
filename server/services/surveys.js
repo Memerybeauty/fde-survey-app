@@ -15,6 +15,13 @@ const str = (v, max = 20000) => (v === null || v === undefined ? '' : String(v))
 const bool = v => (v === true || v === 1 || v === '1' || v === 'true' ? 1 : 0);
 const newId = prefix => `${prefix}_${crypto.randomBytes(6).toString('hex')}`;
 const MAX_ACTIVITY_NUMBER = 1_000_000;
+const SOP_STATUSES = ['有', '没有', '不确定'];
+const requirementSop = (value) => {
+  const text = str(value, 20).trim();
+  if (!text) return '不确定';
+  if (!SOP_STATUSES.includes(text)) throw badRequest('SOP 选项无效');
+  return text;
+};
 
 function normalizeDuties(list) {
   if (!Array.isArray(list)) return [];
@@ -117,6 +124,7 @@ export class SurveyService {
       name: row.name, activityId: row.activity_id || null,
       activityName: activityName || '',
       form: row.form,
+      hasSop: row.has_sop || '不确定',
       problem: row.problem, input: row.input, output: row.output,
       acceptance: row.acceptance,
       refCase: cleanRefCase(parseJson(row.ref_case_json, null)),
@@ -425,10 +433,10 @@ export class SurveyService {
     });
     src.requirements.filter(r=>!r.focusCard).forEach((r, i) => {
       this.db.prepare(`
-        INSERT INTO requirements (id, survey_id, seq, name, activity_id, form, problem, input, output, acceptance, ref_case_json, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO requirements (id, survey_id, seq, name, activity_id, form, has_sop, problem, input, output, acceptance, ref_case_json, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(newId('rq'), nid, i + 1, r.name, r.activityId ? (actIdMap.get(r.activityId) || null) : null,
-        r.form, r.problem, r.input, r.output, r.acceptance, r.refCase ? JSON.stringify(r.refCase) : null, ts, ts);
+        r.form, r.hasSop || '不确定', r.problem, r.input, r.output, r.acceptance, r.refCase ? JSON.stringify(r.refCase) : null, ts, ts);
     });
     if(src.form?.integrated){
       const f=structuredClone(src.form);
@@ -583,7 +591,7 @@ export class SurveyService {
     const input = inputParts.length ? inputParts.join('；') : '相关业务字段、历史记录与依据文档';
     const output = `${activity.deliverable || '结果初稿'}（草稿 + 依据说明，人工确认后使用）`;
     const acceptance = `输出与源数据一致、可追溯到出处；按「${form}」交付；涉及对外发布、生产写操作或最终口径须人工确认`;
-    return { name, form, problem, input, output, acceptance };
+    return { name, form, hasSop: activity.hasSop ? '有' : '没有', problem, input, output, acceptance };
   }
 
   addRequirement(id, payload = {}) {
@@ -605,6 +613,7 @@ export class SurveyService {
       }
       data = {
         name: str(payload.name, 300), form: str(payload.form, 50), activityId,
+        hasSop: requirementSop(payload.hasSop),
         problem: str(payload.problem), input: str(payload.input), output: str(payload.output),
         acceptance: str(payload.acceptance), refCase: cleanRefCase(payload.refCase)
       };
@@ -614,9 +623,9 @@ export class SurveyService {
     const max = this.db.prepare('SELECT COALESCE(MAX(seq), 0) AS m FROM requirements WHERE survey_id = ?').get(id).m;
     const ts = now();
     this.db.prepare(`
-      INSERT INTO requirements (id, survey_id, seq, name, activity_id, form, problem, input, output, acceptance, ref_case_json, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(newId('rq'), id, max + 1, data.name, data.activityId || null, data.form || '', data.problem || '', data.input || '',
+      INSERT INTO requirements (id, survey_id, seq, name, activity_id, form, has_sop, problem, input, output, acceptance, ref_case_json, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(newId('rq'), id, max + 1, data.name, data.activityId || null, data.form || '', data.hasSop || '不确定', data.problem || '', data.input || '',
       data.output || '', data.acceptance || '', data.refCase ? JSON.stringify(data.refCase) : null, ts, ts);
     return this.aggregate(id);
   }
@@ -636,6 +645,10 @@ export class SurveyService {
     if (!hasDemand(revised)) throw unprocessable('不能清空整条需求。请填写内容，或使用删除按钮移除需求');
     for (const f of [...demandFields,'form']) {
       if (patch[f] !== undefined) { sets.push(`${f} = ?`); vals.push(revised[f]); }
+    }
+    if (patch.hasSop !== undefined) {
+      sets.push('has_sop = ?');
+      vals.push(requirementSop(patch.hasSop));
     }
     if (patch.activityId !== undefined) {
       if (patch.activityId) {

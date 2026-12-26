@@ -230,6 +230,7 @@ export function enrich(service, s) {
       activityName: a.name,
       name: card.title,
       form: a.actions.join('、'),
+      hasSop: a.sopStatus || '不确定',
       problem: card.problem,
       input: card.input,
       output: card.output,

@@ -772,7 +772,10 @@ async function previewWorkItemsAction() {
   if (hasPending()) return;
   const text = ($('#workSummary')?.value || state.survey.profile.summary || '').trim();
   if (text.length < 4) return toast('请先填写日常工作与具体事项', 'warn');
-  const data = await api.post(`/api/surveys/${state.survey.id}/work-items/preview`, { text });
+  const data = await api.post(`/api/surveys/${state.survey.id}/work-items/preview`, {
+    text,
+    items: workItemDraft().filter((item) => String(item.title || '').trim())
+  });
   state.ui.workItems = data.items || [];
   state.ui.workPreviewId = data.previewId || null;
   state.ui.workStale = false;

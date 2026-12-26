@@ -111,13 +111,8 @@ export function proposal(a) {
   const painText = sceneTextValue(a, 'pains');
   const inputText = sceneTextValue(a, 'inputs');
   const outputText = sceneTextValue(a, 'outputs');
-  const rawAction = a.actions.join('、');
-  const actionTitle = rawAction
-    .replace(/^希望 AI 能/, '')
-    .replace(/，并保留必要的人工确认。?$/, '')
-    .slice(0, 30);
   return {
-    title: a.name + ' · ' + actionTitle,
+    title: a.name,
     problem: painText || `${a.name}中存在${a.pains.join('、')}，希望改善${a.goal || '当前工作效率'}。`,
     input: inputText || a.inputs.join('、'),
     output: outputText || a.outputs.join('、'),
@@ -228,6 +223,7 @@ export function newActivity(id, duty, name) {
     steps: [],
     actions: [],
     outputs: [],
-    sensitiveTypes: []
+    sensitiveTypes: [],
+    sopStatus: '不确定'
   };
 }

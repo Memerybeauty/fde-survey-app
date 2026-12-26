@@ -77,6 +77,7 @@ export function buildMarkdown(agg) {
     agg.requirements.forEach(r => {
       L.push(`### ${r.code} ${r.name || '（未命名需求）'}`, '');
       L.push(`- 关联活动：${r.activityName || '未关联活动'}`);
+      L.push(`- 是否有 SOP：${r.hasSop || '不确定'}`);
       L.push(`- 完整性：${r.complete ? '三件事已写齐' : r.threeReady ? '三件事已写齐（缺需求名称）' : '三件事待补齐'}`);
       L.push(`- ① 要解决的问题：${r.problem || '—'}`);
       L.push(`- ② 输入：${r.input || '—'}`);
@@ -163,9 +164,9 @@ export function buildActivitiesCsv(agg) {
 }
 
 function requirementsTable(agg, analysis = false) {
-  const headers = ['编号', '需求名称', '关联活动', '①要解决的问题', '②输入', '③输出', '验收标准', '三件事已齐', '完整性', '参考案例', '参考案例链接'];
+  const headers = ['编号', '需求名称', '关联活动', '是否有 SOP', '①要解决的问题', '②输入', '③输出', '验收标准', '三件事已齐', '完整性', '参考案例', '参考案例链接'];
   const rows = agg.requirements.map(r => [
-    r.code, r.name, r.activityName || '', r.problem, r.input, r.output, r.acceptance,
+    r.code, r.name, r.activityName || '', r.hasSop || '不确定', r.problem, r.input, r.output, r.acceptance,
     r.threeReady ? '是' : '否', r.complete ? '三件事已写齐' : r.threeReady ? '缺需求名称' : '待补齐',
     r.refCase?.t || '', r.refCase?.src || ''
   ]);

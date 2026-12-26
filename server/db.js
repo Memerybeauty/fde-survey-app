@@ -71,6 +71,7 @@ CREATE TABLE IF NOT EXISTS requirements (
   name TEXT NOT NULL DEFAULT '',
   activity_id TEXT,
   form TEXT NOT NULL DEFAULT '',
+  has_sop TEXT NOT NULL DEFAULT '',
   problem TEXT NOT NULL DEFAULT '',
   input TEXT NOT NULL DEFAULT '',
   output TEXT NOT NULL DEFAULT '',
@@ -91,5 +92,7 @@ export function openDatabase(dbPath) {
   db.exec(SCHEMA);
   if (!db.prepare('PRAGMA table_info(activities)').all().some(c => c.name === 'participant_department'))
     db.exec("ALTER TABLE activities ADD COLUMN participant_department TEXT NOT NULL DEFAULT ''");
+  if (!db.prepare('PRAGMA table_info(requirements)').all().some(c => c.name === 'has_sop'))
+    db.exec("ALTER TABLE requirements ADD COLUMN has_sop TEXT NOT NULL DEFAULT ''");
   return db;
 }

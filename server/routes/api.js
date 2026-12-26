@@ -128,7 +128,7 @@ export function createApiRouter(service, trial, draftModel, workflowModel) {
   r.post('/surveys/:id/work-items/preview', async (req, res, next) => {
     try {
       res.set('Cache-Control', 'no-store').json(
-        await previewWorkItems(req.store, req.params.id, req.body?.text, workflowModel)
+        await previewWorkItems(req.store, req.params.id, req.body?.text, workflowModel, req.body?.items)
       );
     } catch (err) { next(err); }
   });

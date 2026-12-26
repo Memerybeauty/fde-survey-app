@@ -334,6 +334,49 @@ function normalizeWorkItems(items) {
   return rows;
 }
 
+function existingWorkItems(items) {
+  if (!Array.isArray(items)) return [];
+  return items
+    .map((item) => ({
+      id: /^wi_[\w-]{1,100}$/.test(String(item?.id || '')) ? item.id : `wi_${randomUUID()}`,
+      title: cleanText(item?.title, 120),
+      description: cleanText(item?.description, 1200),
+      sourceQuote: cleanText(item?.sourceQuote, 1200)
+    }))
+    .filter((item) => meaningful(item.title));
+}
+
+function workItemScore(left, right) {
+  if (norm(left) === norm(right)) return 1;
+  const a = grams(left), b = grams(right);
+  const overlap = [...a].filter((value) => b.has(value)).length;
+  return overlap >= 2 ? overlap / Math.sqrt(a.size * b.size) : 0;
+}
+
+function mergeWorkItems(existing, incoming) {
+  const rows = existingWorkItems(existing);
+  let added = 0, merged = 0;
+  for (const next of incoming) {
+    let best = null, score = 0.62;
+    for (const row of rows) {
+      const current = workItemScore(row.title, next.title);
+      if (current > score) { score = current; best = row; }
+    }
+    if (!best) {
+      rows.push(next);
+      added++;
+      continue;
+    }
+    merged++;
+    if (next.description && !best.description) best.description = next.description;
+    else if (next.description && !norm(best.description).includes(norm(next.description)) &&
+             !norm(next.description).includes(norm(best.description)))
+      best.description = `${best.description}；${next.description}`.slice(0, 1200);
+    if (next.sourceQuote && !best.sourceQuote) best.sourceQuote = next.sourceQuote;
+  }
+  return { rows, added, merged };
+}
+
 function workItemsSignature(items) {
   return JSON.stringify(items.map(({ id, title, description, sourceQuote }) => [id, title, description, sourceQuote]));
 }
@@ -353,7 +396,7 @@ function cachedPreview(map, previewId, id, signature) {
   return item;
 }
 
-export async function previewWorkItems(service, id, text, options) {
+export async function previewWorkItems(service, id, text, options, existing = []) {
   service.requireEditable(id);
   const source = cleanText(text, 8000);
   if (source.length < 4) throw badRequest('请先填写日常工作与具体事项，至少 4 个字');
@@ -369,9 +412,19 @@ export async function previewWorkItems(service, id, text, options) {
   } catch {
     throw new HttpError(502, 'INCOMPLETE_RESULT', 'AI 没有返回可用工作事项，请重试');
   }
-  const signature = JSON.stringify(source);
-  const previewId = rememberPreview(workPreviews, { id, signature, rows: items });
-  return { items, previewId, notice: `AI 已拆出 ${items.length} 条工作事项，请核对后生成业务活动` };
+  const merged = mergeWorkItems(existing, items);
+  const signature = JSON.stringify([source, merged.rows.map((item) => [item.id, item.title])]);
+  const previewId = rememberPreview(workPreviews, { id, signature, rows: merged.rows });
+  const summary = merged.merged
+    ? `AI 新增 ${merged.added} 条，合并 ${merged.merged} 条重复工作事项`
+    : `AI 新增 ${merged.added} 条工作事项`;
+  return {
+    items: merged.rows,
+    added: merged.added,
+    merged: merged.merged,
+    previewId,
+    notice: `${summary}，请核对后生成业务活动`
+  };
 }
 
 export function saveWorkItems(service, id, items) {

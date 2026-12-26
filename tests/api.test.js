@@ -332,19 +332,21 @@ test('AI 需求：从活动生成草稿（带参考案例）、手工新增、�
   assert.equal(r.activityId, act.id);
   assert.equal(r.activityName, '月度运行分析报告');
   assert.equal(r.complete, true);
+  assert.equal(r.hasSop, '没有');
   assert.ok(r.problem.includes('月度运行分析报告'));
   assert.ok(r.input.includes('监控平台'));
   assert.ok(r.output.includes('运行分析报告'));
   assert.equal(r.refCase, null, '新流程不再自动匹配参考案例');
 
   const manual = await api('POST', `/surveys/${s.id}/requirements`, {
-    name: '手工需求', form: 'AI 助手 / 问答', problem: '问题', input: '', output: ''
+    name: '手工需求', form: 'AI 助手 / 问答', hasSop: '有', problem: '问题', input: '', output: ''
   });
   assert.equal(manual.status, 201);
   assert.equal(manual.json.requirements.length, 2);
   assert.equal(manual.json.requirements[1].code, 'R02');
   assert.equal(manual.json.requirements[1].complete, false);
   assert.equal(manual.json.requirements[1].threeReady, false);
+  assert.equal(manual.json.requirements[1].hasSop, '有');
 
   const rid = manual.json.requirements[1].id;
   const patched = await api('PATCH', `/surveys/${s.id}/requirements/${rid}`, { input: '输入', output: '输出', activityId: act.id });
@@ -513,7 +515,7 @@ test('导出：json / md / csv-activities / csv-requirements 与非法格式', a
   assert.ok(csvR.text.startsWith('编号,需求名称,关联活动'));
   const linesR = csvR.text.trim().split('\r\n');
   assert.equal(linesR.length, 7);
-  assert.equal(linesR[0].split(',').length, 11);
+  assert.equal(linesR[0].split(',').length, 12);
 
   const bad = await call('GET', `/api/surveys/${id}/export?format=xml`);
   assert.equal(bad.status, 400);

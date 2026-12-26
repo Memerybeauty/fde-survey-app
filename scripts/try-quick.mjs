@@ -159,6 +159,14 @@ try {
     await page.locator('.work-item-title').first().waitFor();
     assert.deepEqual(await page.locator('.work-item-field > span').allTextContents(),['工作事项','具体操作']);
     assert.equal(await page.locator('.work-item-title').first().inputValue(),'整理访谈纪要');
+    if (i === 0) {
+      const repeated=page.waitForResponse(r=>r.url().endsWith('/work-items/preview')&&r.status()===200);
+      await page.locator('[data-action="preview-work-items"]').click();
+      const merged=await (await repeated).json();
+      assert.equal(merged.added,0);
+      assert.equal(merged.merged,1);
+      assert.equal(merged.items.length,1);
+    }
     assert.equal(await page.locator('.activity-drafts-card,[data-action="preview-activities"],[data-action="confirm-activity-drafts"]').count(),0);
     if (i === 0) await snap('s02');
     await page.locator('[data-from="s02"]').click();
@@ -256,6 +264,8 @@ try {
           await page.getByRole('button',{name:'编辑活动详情'}).click();
           assert.equal(await page.locator('[data-act-field="people"],[data-act-field="duty"],[data-act-field="hasSop"]').count(),0);
           await page.locator('.modal__foot-actions [data-action="close-modal"]').first().click();
+          assert.equal(await page.locator('.scene-sop-field').count(),1);
+          await page.locator('.scene-sop-field [data-field$=".sopStatus"][data-value="有"]').click();
           const guidedInput=page.locator('[data-key$=".inputs"][data-scene-text="1"]');
           assert.equal(await guidedInput.inputValue(),'');
           assert.ok((await guidedInput.getAttribute('placeholder')).length>10);
@@ -312,6 +322,10 @@ try {
       assert.match(await scenarioModal.innerText(),/场景内容/);
       assert.match(await scenarioModal.innerText(),/Skill\s+是/);
       await scenarioModal.locator('[data-action="close-modal"]').last().click();
+      const requirementRow=page.locator('.s05-req-list').first().locator('.s05-req-row').first();
+      assert.equal(await requirementRow.locator('.s05-req-name b').innerText(),'访谈纪要整理');
+      assert.match(await requirementRow.locator('.td-sub').innerText(),/重复劳动/);
+      assert.doesNotMatch(await requirementRow.locator('.td-sub').innerText(),/未关联活动/);
     }
     assert.deepEqual(await page.locator('.cand-table th').allTextContents(),['业务活动','业务描述','交付物','改善意愿','预计年工时','详情']);
     if (i === 4) assert.equal(await page.locator('.cand-table tbody tr').filter({hasText:'希望改善'}).count(), 1);
@@ -323,7 +337,10 @@ try {
       await detailModal.waitFor();
       assert.match(await detailModal.innerText(),/当前填写详情/);
       assert.doesNotMatch(await detailModal.innerText(),/AI 形态/);
-      if (i === 0) assert.match(await detailModal.innerText(),/重复劳动，人工整理耗时且容易遗漏/);
+      if (i === 0) {
+        assert.match(await detailModal.innerText(),/重复劳动，人工整理耗时且容易遗漏/);
+        assert.match(await detailModal.innerText(),/是否有 SOP\s+有/);
+      }
       await detailModal.locator('[data-action="close-modal"]').last().click();
     }
     assert.doesNotMatch(await page.locator('body').innerText(), /P[012] ≥|快照冻结|工作量与数据核对/);
@@ -542,6 +559,8 @@ try {
   assert.doesNotMatch(s04Guide,/R01 需求描述示例/);
   assert.match(s04Guide,/写清谁在什么场景做什么/);
   assert.match(s04Guide,/写资料或系统、文件和记录名称/);
+  assert.equal(await page.locator('[data-bind="req.hasSop"]').count(),1);
+  await page.locator('[data-bind="req.hasSop"]').selectOption('有');
   assert.equal(await page.locator('[data-change="req-form"]').count(),0);
   assert.equal(await page.locator('[data-action="req-phrase"]').count(),0);
   const acceptance=page.locator('[data-bind="req.acceptance"]');

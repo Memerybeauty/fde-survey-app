@@ -5,7 +5,7 @@ import {
   aiScenarioStatuses,
   aiTriStates
 } from '../ai-scenarios.js';
-import { qualityActivities } from '../activity-quality.js';
+import { meaningful, qualityActivities } from '../activity-quality.js';
 import { icons } from '../icons.js';
 import { esc, fmt1, fmtDate } from '../ui.js';
 import { exportUrl } from '../api.js';
@@ -486,6 +486,7 @@ function reqCardHtml(state, r) {
       <input class="input req-name" type="text" data-bind="req.name" data-rid="${r.id}" value="${esc(r.name)}" placeholder="需求名称（未命名）" aria-label="需求名称">
       <span class="badge ${r.complete ? 'badge--green' : 'badge--amber'}" data-req-badge="${r.id}">${r.complete ? '三件事已写齐' : (r.threeReady ? '缺需求名称' : '三件事待补齐')}</span>
       <div class="req-controls">
+        <label class="mini-select"><span>是否有 SOP</span><select class="mini-select__el" data-bind="req.hasSop" data-rid="${r.id}" aria-label="是否有 SOP">${['有','没有','不确定'].map(v => opt(v, v, r.hasSop || '不确定')).join('')}</select></label>
         <button type="button" class="icon-btn icon-btn--danger" data-action="delete-req" data-rid="${r.id}" title="删除这条需求" aria-label="删除需求 ${r.code}">${icons.trash(15)}</button>
       </div>
     </div>
@@ -798,12 +799,21 @@ function s06Html(state) {
           <div><h3 class="card-title">明确的 AI 需求</h3><span class="sub">共 ${m.requirementCount} 条 · 评审立项最小单元</span></div>
         </div>
         ${s.requirements.length ? `<div class="s05-req-list">
-          ${s.requirements.map(r => `<div class="s05-req-row">
-            <span class="req-code">${r.code}</span>
-            <div class="s05-req-name"><b>${esc(r.name || '未命名需求')}</b><span class="td-sub">${esc(r.activityName || '未关联活动')}</span></div>
-            <span class="badge ${r.complete ? 'badge--green' : 'badge--amber'}">${r.complete ? '三件事已写齐' : (r.threeReady ? '缺需求名称' : '三件事待补齐')}</span>
-            <button type="button" class="link-btn" data-action="view-req" data-rid="${r.id}">查看详情 ${icons.chevronRight(12)}</button>
-          </div>`).join('')}
+          ${s.requirements.map(r => {
+            const title = r.activityName || r.name || '未命名需求';
+            const linked = matrix.find((activity) => activity.id === r.activityId);
+            const scene = meaningful(r.problem)
+              ? r.problem
+              : meaningful(linked?.description)
+                ? linked.description
+                : '业务场景描述待补充';
+            return `<div class="s05-req-row">
+              <span class="req-code">${r.code}</span>
+              <div class="s05-req-name"><b title="${esc(title)}">${esc(title)}</b><span class="td-sub" title="${esc(scene)}">${esc(scene)}</span></div>
+              <span class="badge ${r.complete ? 'badge--green' : 'badge--amber'}">${r.complete ? '三件事已写齐' : (r.threeReady ? '缺需求名称' : '三件事待补齐')}</span>
+              <button type="button" class="link-btn" data-action="view-req" data-rid="${r.id}">查看详情 ${icons.chevronRight(12)}</button>
+            </div>`;
+          }).join('')}
         </div>` : emptyState({ icon: 'spark', title: '暂无 AI 需求', desc: esc(s.form?.skip || (submitted ? '未提交独立需求' : '可回到第四阶段生成需求草案或手写一条。')), action: submitted ? '' : `<button class="btn btn--ghost btn--sm" data-action="goto-step" data-step="s04">回到 AI 需求</button>` })}
       </section>
 
@@ -863,6 +873,7 @@ function renderReqModal(state, rid) {
       </div>
       <div class="req-detail__meta">
         <div><span>关联活动</span><b>${esc(r.activityName || '未关联')}</b></div>
+        <div><span>是否有 SOP</span><b>${esc(r.hasSop || '不确定')}</b></div>
         <div><span>更新时间</span><b>${esc(fmtDate(r.updatedAt))}</b></div>
       </div>
       <div class="req-detail__body">
@@ -948,7 +959,8 @@ function renderActivityDetailModal(state, id) {
           ? block('痛点描述', sceneInputValue(detail, 'pains', s.form?.config)) +
             block('用到哪些资料', sceneInputValue(detail, 'inputs', s.form?.config)) +
             block('希望 AI 帮忙做什么', sceneInputValue(detail, 'actions', s.form?.config)) +
-            block('希望得到什么结果', sceneInputValue(detail, 'outputs', s.form?.config))
+            block('希望得到什么结果', sceneInputValue(detail, 'outputs', s.form?.config)) +
+            block('是否有 SOP', detail.sopStatus || '不确定')
           : '<div class="req-detail__block"><span>AI 需求详细填写</span><p>该活动未标记「希望改善」，因此只记录了预计耗时。</p></div>'}
       </div>
       <footer class="modal__foot">

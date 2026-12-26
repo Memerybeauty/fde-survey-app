@@ -145,4 +145,5 @@ test('旧选项值转成预设描述句，已经填写的自然语言保持不�
   assert.equal(sceneTextValue(natural, 'inputs'), '业务系统导出的合同明细，需包含签署日期和金额字段。');
   assert.equal(sceneInputValue(natural, 'inputs'), '业务系统导出的合同明细，需包含签署日期和金额字段。');
   assert.match(proposal(activity).input, /需要用到评测集（业务提供）等资料/);
+  assert.equal(proposal(activity).title, 'AI智能体评测');
 });
