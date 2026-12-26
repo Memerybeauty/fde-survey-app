@@ -341,7 +341,10 @@ test('记录页按 V3 指标渲染，V3 基础接口不存在旧模板入口', a
   assert.deepEqual(headers, ['填写人', '岗位 / 部门', '状态', '进度', '已纳入', '希望改善', 'AI 需求', '更新时间', '填写时长', '操作']);
   assert.ok(tableHtml.includes("16'50s"));
   assert.doesNotMatch(tableHtml, /预计年工时/);
-  assert.match(html, /预计年工时合计/);
+  assert.match(html, /导出筛选结果/);
+  assert.doesNotMatch(html, /按 V3 调研口径导出/);
+  assert.doesNotMatch(html, /预计年工时合计/);
+  assert.equal((html.match(/class="stat"/g) || []).length, 3);
   assert.equal((await api('POST', `/surveys/${survey.id}/apply-preset`, { roleId: 'sre' })).status, 404);
   assert.equal((await api('POST', `/surveys/${survey.id}/breakdown`, {})).status, 404);
 });

@@ -1,5 +1,5 @@
 import { icons } from '../icons.js';
-import { esc, fmtDate, fmt1 } from '../ui.js';
+import { esc, fmtDate } from '../ui.js';
 import { topbar, pageHeader, emptyState } from './partials.js';
 
 function statusBadge(status) {
@@ -134,17 +134,16 @@ export function renderRecords(state) {
         right: `<div class="row-actions"><button type="button" class="btn btn--ghost btn--sm" disabled aria-disabled="true">分析筛选结果</button><button type="button" class="btn btn--ghost btn--sm" disabled aria-disabled="true">基础数据</button></div>`,
         desc: '所有草稿与已提交调研都保存在服务端 SQLite；可继续填写、导出交付物、复制为新调研或删除。'
       })}
-      <div class="stat-grid stat-grid--4">
+      <div class="stat-grid stat-grid--3">
         <div class="stat"><span class="stat__label">全部记录</span><div class="stat__val"><b>${overall.surveys}</b><small>份</small></div></div>
         <div class="stat"><span class="stat__label">已提交</span><div class="stat__val"><b class="c-green">${overall.submitted}</b><small>份</small></div></div>
         <div class="stat"><span class="stat__label">草稿</span><div class="stat__val"><b>${overall.drafts}</b><small>份</small></div></div>
-        <div class="stat"><span class="stat__label">预计年工时合计</span><div class="stat__val"><b>${fmt1(overall.totalAnnualHours)}</b><small>h / 年</small></div></div>
       </div>
       <div class="card records-card">
         <div class="records-card__head">${toolbar}</div>
         ${items.length ? `
           <div class="analysis-export">
-            <div><b>导出筛选结果 · ${items.length} 份</b><div class="td-sub">按 V3 调研口径导出，工作簿包含 10 张分析表。文件含个人信息，请妥善保管。</div></div>
+            <div><b>导出筛选结果 · ${items.length} 份</b></div>
             <div class="analysis-links">${exports}</div>
           </div>
           <div class="table-wrap records-table-wrap">

@@ -137,14 +137,11 @@ function statCardsHtml(s) {
   const eligible=qualityActivities(s.activities);
   const included=eligible.filter(a=>a.included);
   const focused=new Set(s.form.activities.filter(a=>a.focus).map(a=>a.id));
-  const m={includedCount:included.length,focusCount:included.filter(a=>focused.has(a.id)).length,
-    totalAnnualHours:included.reduce((sum,a)=>sum+(a.annualHours||0),0)};
+  const m={includedCount:included.length,focusCount:included.filter(a=>focused.has(a.id)).length};
 
   return `
     <div class="stat"><span class="stat__label">已纳入盘点的业务活动</span><div class="stat__val"><b>${m.includedCount}</b><small>条</small></div></div>
-    <div class="stat stat--green"><span class="stat__label">迫切希望改善的 AI 场景</span><div class="stat__val"><b>${m.focusCount}</b><small>条</small></div></div>
-    <div class="stat"><span class="stat__label">预计年工时合计</span><div class="stat__val"><b>${fmt1(m.totalAnnualHours)}</b><small>h / 年</small></div></div>
-    <div class="stat"><span class="stat__label">工时未填 · 选填</span><div class="stat__val"><b>${included.filter(a=>a.missingHours).length}</b><small>条</small></div></div>`;
+    <div class="stat stat--green"><span class="stat__label">迫切希望改善的 AI 场景</span><div class="stat__val"><b>${m.focusCount}</b><small>条</small></div></div>`;
 }
 
 /* ------------------------------- S01 ------------------------------- */
@@ -384,7 +381,7 @@ function s03Html(state) {
         right: `<div class="head-chip">${workItems.length} 条工作事项 · ${s.activities.length} 条业务活动</div>`
       })}
 
-      <div class="stat-grid stat-grid--4" id="matrixStats">${statCardsHtml(s)}</div>
+      <div class="stat-grid stat-grid--2" id="matrixStats">${statCardsHtml(s)}</div>
 
 
       ${drafts.length ? `<details><summary>继续补充暂存内容 · ${drafts.length} 项（未计入盘点）</summary>
@@ -771,10 +768,9 @@ function s06Html(state) {
         </div>
       </section>
 
-      <div class="stat-grid stat-grid--4">
+      <div class="stat-grid stat-grid--3">
         <div class="stat"><span class="stat__label">已纳入盘点的业务活动</span><div class="stat__val"><b>${m.includedCount}</b><small>条</small></div></div>
         <div class="stat stat--green"><span class="stat__label">希望改善的活动</span><div class="stat__val"><b>${matrix.filter(a => focusIds.has(a.id)).length}</b><small>条</small></div></div>
-        <div class="stat"><span class="stat__label">预计年工时合计</span><div class="stat__val"><b>${fmt1(m.totalAnnualHours)}</b><small>h / 年</small></div></div>
         <div class="stat"><span class="stat__label">明确的 AI 需求</span><div class="stat__val"><b>${m.requirementCount}</b><small>条 · 三件事齐 ${m.completeRequirementCount} 条</small></div></div>
       </div>
 

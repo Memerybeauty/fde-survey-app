@@ -230,6 +230,9 @@ try {
     assert.equal(await page.locator('.workTable').count(),0);
     if (i === 4) await snap('work');
     assert.equal(await page.locator('[data-field$=".response"]').count(),0);
+    assert.equal(await page.locator('#matrixStats .stat').count(),2);
+    assert.equal(await page.locator('#matrixStats').getByText('预计年工时合计').count(),0);
+    assert.equal(await page.locator('#matrixStats').getByText('工时未填 · 选填').count(),0);
     if (i !== 1) {
       for (let j = 0; j < 1; j++) {
         await click('focus:' + j);
@@ -322,6 +325,8 @@ try {
     await page.locator('[data-from="s05"]').click();
     await page.locator('[data-step="s06"].is-active').waitFor();
     assert.equal(await by('sign').count(),0);
+    assert.equal(await page.locator('.page--survey > .stat-grid .stat').count(),3);
+    assert.equal(await page.locator('.page--survey > .stat-grid').getByText('预计年工时合计').count(),0);
     if (i === 0) {
       assert.match(await page.locator('.scenario-summary').innerText(),/合同条款审查/);
       await page.locator('.scenario-summary [data-action="view-scenario"]').click();
@@ -481,6 +486,9 @@ try {
   assert.equal(await page.locator('#caseEditor,#caseSearch').count(),0);
   await page.locator('a[href="/#/records"]').click();
   await page.locator('.records-card').waitFor();
+  assert.equal(await page.locator('.screen--records .stat-grid .stat').count(),3);
+  assert.equal(await page.locator('.screen--records .stat-grid').getByText('预计年工时合计').count(),0);
+  assert.equal(await page.locator('.analysis-export .td-sub').count(),0);
   await check();
   await page.goto(origin + '/classic.html#/records');
   await page.locator('.records-card').waitFor();
