@@ -87,7 +87,7 @@ export function renderRecords(state) {
           </div>
         </div>
       </td>
-      <td><span class="td-main">${esc(it.profile.department || '—')}</span><span class="td-sub">${esc(it.profile.role || '岗位未填')}</span></td>
+      <td><span class="td-main">${esc(it.profile.role || '岗位未填')}</span><span class="td-sub">${esc(it.profile.department || '—')}</span></td>
       <td>${it.paused?'<span class="badge badge--amber">待补充</span>':statusBadge(it.status)}</td>
       <td>${progressPips(it.progress)}</td>
       <td class="num">${it.metrics.includedCount} 条</td>
@@ -110,7 +110,7 @@ export function renderRecords(state) {
         </div>
         ${it.paused?'<span class="badge badge--amber">待补充</span>':statusBadge(it.status)}
       </div>
-      <div class="record-card__role">${esc(it.profile.department || '—')} · ${esc(it.profile.role || '岗位未填')}</div>
+      <div class="record-card__role">${esc(it.profile.role || '岗位未填')} · ${esc(it.profile.department || '—')}</div>
       <div class="record-card__metrics">
         <div><span>进度</span><b>${progressPips(it.progress)}</b></div>
         <div><span>已纳入</span><b>${it.metrics.includedCount} 条</b></div>
@@ -150,7 +150,7 @@ export function renderRecords(state) {
           <div class="table-wrap records-table-wrap">
             <table class="data-table records-table">
               <thead><tr>
-                <th>填写人</th><th>部门 / 岗位</th><th>状态</th><th>进度</th><th class="num">已纳入</th><th class="num">希望改善</th><th class="num">AI 需求</th><th>更新时间</th><th class="num">填写时长</th><th>操作</th>
+                <th>填写人</th><th>岗位 / 部门</th><th>状态</th><th>进度</th><th class="num">已纳入</th><th class="num">希望改善</th><th class="num">AI 需求</th><th>更新时间</th><th class="num">填写时长</th><th>操作</th>
               </tr></thead>
               <tbody>${tableRows}</tbody>
             </table>

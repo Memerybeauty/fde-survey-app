@@ -335,9 +335,10 @@ test('记录页按 V3 指标渲染，V3 基础接口不存在旧模板入口', a
   assert.ok(html.includes(survey.id));
   assert.ok(tableHtml.includes('信息中心-AI研究室'));
   assert.ok(tableHtml.includes('AI产品经理'));
+  assert.ok(tableHtml.indexOf('AI产品经理') < tableHtml.indexOf('信息中心-AI研究室'));
   assert.ok(!tableHtml.includes(item.section));
   assert.ok(!tableHtml.includes(item.batch));
-  assert.deepEqual(headers, ['填写人', '部门 / 岗位', '状态', '进度', '已纳入', '希望改善', 'AI 需求', '更新时间', '填写时长', '操作']);
+  assert.deepEqual(headers, ['填写人', '岗位 / 部门', '状态', '进度', '已纳入', '希望改善', 'AI 需求', '更新时间', '填写时长', '操作']);
   assert.ok(tableHtml.includes("16'50s"));
   assert.doesNotMatch(tableHtml, /预计年工时/);
   assert.match(html, /预计年工时合计/);
