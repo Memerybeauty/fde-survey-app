@@ -11,7 +11,6 @@ export const scenarioTextFields = [
   'isAgent',
   'isSkill',
   'hardwareSoftware',
-  'hardwareDetails',
   'embeddedInSystem'
 ];
 
@@ -25,7 +24,6 @@ export function newAiScenario(id = 'sc_' + crypto.randomUUID()) {
     isAgent: '不确定',
     isSkill: '不确定',
     hardwareSoftware: '不确定',
-    hardwareDetails: '',
     embeddedInSystem: '不确定'
   };
 }
@@ -42,8 +40,6 @@ export function scenarioError(scenario = {}) {
   if (!oneOf(scenario.isAgent, aiTriStates)) return `${scenario.name} · 请选择是否为智能体`;
   if (!oneOf(scenario.isSkill, aiTriStates)) return `${scenario.name} · 请选择是否为 Skill`;
   if (!oneOf(scenario.hardwareSoftware, aiTriStates)) return `${scenario.name} · 请选择是否软硬件结合`;
-  if (scenario.hardwareSoftware === '是' && !filled(scenario.hardwareDetails))
-    return `${scenario.name} · 请说明软硬件组成`;
   if (!oneOf(scenario.embeddedInSystem, aiTriStates)) return `${scenario.name} · 请选择是否嵌入业务系统`;
   return '';
 }

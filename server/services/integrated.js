@@ -112,7 +112,10 @@ export function enrich(service, s) {
     config
   };
   for (const scenario of Array.isArray(form.aiScenarios) ? form.aiScenarios : []) {
-    if (scenario && typeof scenario === 'object') delete scenario.agentMode;
+    if (scenario && typeof scenario === 'object') {
+      delete scenario.agentMode;
+      delete scenario.hardwareDetails;
+    }
   }
   for (const key of ['uses', 'blocks', 'noAiScenarioNote', 'positioning', 'officeTools', 'tools', 'years', 'scope', 'signed'])
     delete form[key];

@@ -27,7 +27,6 @@ test('在用 AI 场景字段校验覆盖 SOP、智能体、Skill、软硬件与�
   assert.equal(scenarioError(validScenario()), '', '选择有 SOP 也不再要求填写 SOP 细则');
   assert.match(scenarioError({ ...validScenario(), isSkill: '' }), /是否为 Skill/);
   assert.match(scenarioError({ ...validScenario(), isSkill: '待确认' }), /是否为 Skill/);
-  assert.match(scenarioError({ ...validScenario(), hardwareSoftware: '是', hardwareDetails: '' }), /软硬件组成/);
   assert.equal(scenarioError({ ...validScenario(), embeddedInSystem: '是' }), '');
   assert.equal(scenarioError({
     ...validScenario(),
@@ -93,7 +92,6 @@ test('API 保存在用 AI 场景，缺失时阻止提交，完整后可从 Markd
       isAgent: '是',
       isSkill: '是',
       hardwareSoftware: '是',
-      hardwareDetails: '高拍仪 + 审查终端',
       embeddedInSystem: '是'
     };
     form = { ...current.form, aiScenarioUse: '有', aiScenarios: [scenario] };
@@ -111,17 +109,18 @@ test('API 保存在用 AI 场景，缺失时阻止提交，完整后可从 Markd
     assert.ok(markdown.text.includes('## 六、在用 AI 场景'));
     assert.ok(markdown.text.includes('合同条款审查'));
     assert.ok(markdown.text.includes('是否 Skill：是'));
-    assert.ok(markdown.text.includes('高拍仪 + 审查终端'));
     assert.doesNotMatch(markdown.text, /系统集成方式|嵌入的业务系统/);
     assert.doesNotMatch(markdown.text, /智能体工作方式/);
+    assert.doesNotMatch(markdown.text, /软硬件组成/);
 
     const csv = await call('GET', `/surveys/${id}/export?format=csv-ai-scenarios`);
     assert.equal(csv.status, 200);
     assert.match(csv.text, /场景名称/);
     assert.match(csv.text, /合同条款审查/);
     assert.match(csv.text, /是否 Skill/);
-    assert.match(csv.text, /软硬件组成/);
+    assert.match(csv.text, /是否软硬件结合/);
     assert.doesNotMatch(csv.text, /智能体工作方式/);
+    assert.doesNotMatch(csv.text, /软硬件组成/);
 
     const batch = await call('GET', `/surveys/export?format=aiScenarios&status=submitted&q=${id}`);
     assert.equal(batch.status, 200);
@@ -131,6 +130,7 @@ test('API 保存在用 AI 场景，缺失时阻止提交，完整后可从 Markd
     assert.equal(json.json.form.aiScenarios[0].embeddedInSystem, '是');
     assert.ok(!Object.hasOwn(json.json.form.aiScenarios[0], 'embeddedSystems'));
     assert.ok(!Object.hasOwn(json.json.form.aiScenarios[0], 'agentMode'));
+    assert.ok(!Object.hasOwn(json.json.form.aiScenarios[0], 'hardwareDetails'));
 
     const report = await call('GET', `/quick/report?id=${id}`);
     assert.equal(report.status, 200);
@@ -138,7 +138,7 @@ test('API 保存在用 AI 场景，缺失时阻止提交，完整后可从 Markd
     assert.equal(report.json.在用AI场景[1][3], '合同条款审查');
     assert.equal(report.json.在用AI场景[1][6], '有完整 SOP');
     assert.equal(report.json.在用AI场景[1][8], '是');
-    assert.equal(report.json.在用AI场景[1][11], '是');
+    assert.equal(report.json.在用AI场景[1][10], '是');
   } finally {
     await new Promise((resolve) => server.close(resolve));
     ctx.close();

@@ -189,7 +189,7 @@ export function adoptedSummary(report = {}) {
     agentCount: scenarios.filter((row) => row[7] === '是').length,
     skillCount: scenarios.filter((row) => row[8] === '是').length,
     hardwareCount: scenarios.filter((row) => row[9] === '是').length,
-    embeddedCount: scenarios.filter((row) => row[11] === '是').length
+    embeddedCount: scenarios.filter((row) => row[10] === '是').length
   };
 }
 
@@ -224,20 +224,20 @@ export function adoptedAnalysis(report = {}) {
       <td>${esc(row[6] || '—')}</td>
       <td>${esc(row[8] || '—')}</td>
       <td>${esc(row[7] || '—')}</td>
-      <td>${esc(row[9] || '—')}${row[10] ? ' · ' + esc(row[10]) : ''}</td>
-      <td>${esc(row[11] || '—')}</td>
+      <td>${esc(row[9] || '—')}</td>
+      <td>${esc(row[10] || '—')}</td>
     </tr>`;
   }).join('');
   return kpis + `
     <div class="charts">
       ${ring('使用状态', scenarios.map((row) => row[4]))}
       ${ring('SOP 覆盖情况', scenarios.map((row) => row[6]))}
-      ${ring('是否为 Skill', scenarios.map((row) => row[9]))}
+      ${ring('是否为 Skill', scenarios.map((row) => row[8]))}
     </div>
     <div class="charts">
       ${ring('是否智能体', scenarios.map((row) => row[7]))}
-      ${ring('是否软硬件结合', scenarios.map((row) => row[10]))}
-      ${ring('是否嵌入业务系统', scenarios.map((row) => row[12]))}
+      ${ring('是否软硬件结合', scenarios.map((row) => row[9]))}
+      ${ring('是否嵌入业务系统', scenarios.map((row) => row[10]))}
     </div>
     <div class="charts">
       ${bars('场景分布 · 按岗位', roles)}

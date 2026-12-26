@@ -70,7 +70,7 @@ const surveyGuides = {
       ['场景内容', '写清谁在什么触发条件下使用、输入什么、AI 处理什么、结果交给谁。'],
       ['流程与 SOP', '只判断是否已有 SOP：有完整 SOP、有部分、没有或不清楚。'],
       ['智能体与 Skill', '根据实际能力分别判断是否为智能体、是否为 Skill；不确定可明确选择「不确定」。'],
-      ['软硬件与系统嵌入', '软硬件结合选择“是”时补充组成；业务系统嵌入只判断是否嵌入，不再填写系统名称或集成方式。']
+      ['软硬件与系统嵌入', '软硬件结合和业务系统嵌入只判断是、否或不确定，不再填写组成、系统名称或集成方式。']
     ],
     output: '当前在用 AI 场景清单'
   }
@@ -630,7 +630,6 @@ function scenarioCardHtml(scenario, index, state) {
         </div>
         <div>
           ${scenarioChoice(index, 'hardwareSoftware', '是否软硬件结合 *', aiTriStates, scenario.hardwareSoftware)}
-          ${scenario.hardwareSoftware === '是' ? scenarioText(index, 'hardwareDetails', '软硬件组成 *', scenario.hardwareDetails, '例如：摄像头 + 边缘盒子 + 识别平台') : ''}
         </div>
         <div>
           ${scenarioChoice(index, 'embeddedInSystem', '是否嵌入业务系统 *', aiTriStates, scenario.embeddedInSystem)}
@@ -911,7 +910,7 @@ function renderScenarioModal(state, index) {
       <div class="req-detail__body">
         ${block('场景内容', item.content)}
         ${block('流程与 SOP', item.hasSop)}
-        ${block('软硬件结合', [item.hardwareSoftware, item.hardwareDetails].filter(Boolean).join(' · '))}
+        ${block('软硬件结合', item.hardwareSoftware)}
       </div>
       <footer class="modal__foot">
         <div class="modal__foot-hint">${s.status === 'submitted' ? '已提交 · 只读' : '可回到第五阶段继续修改'}</div>

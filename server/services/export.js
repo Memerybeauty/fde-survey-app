@@ -113,7 +113,7 @@ export function buildMarkdown(agg) {
       lines.push(`- 是否有 SOP：${item.hasSop || '—'}`);
       lines.push(`- 是否智能体：${item.isAgent || '—'}`);
       lines.push(`- 是否 Skill：${item.isSkill || '—'}`);
-      lines.push(`- 是否软硬件结合：${item.hardwareSoftware || '—'}${item.hardwareDetails ? `；组成：${item.hardwareDetails}` : ''}`);
+      lines.push(`- 是否软硬件结合：${item.hardwareSoftware || '—'}`);
       lines.push(`- 是否嵌入业务系统：${item.embeddedInSystem || '—'}`, '');
     });
   } else {
@@ -193,12 +193,11 @@ function aiScenariosTable(agg) {
       item.isAgent,
       item.isSkill,
       item.hardwareSoftware,
-      item.hardwareDetails,
       item.embeddedInSystem
     ])
-    : [['', '', '', '', '', '', '', '', '', '', '']];
+    : [['', '', '', '', '', '', '', '', '', '']];
   return {
-    headers: ['是否有在用场景', '场景序号', '场景名称', '使用状态', '场景内容', '是否有 SOP', '是否智能体', '是否 Skill', '是否软硬件结合', '软硬件组成', '是否嵌入业务系统'],
+    headers: ['是否有在用场景', '场景序号', '场景名称', '使用状态', '场景内容', '是否有 SOP', '是否智能体', '是否 Skill', '是否软硬件结合', '是否嵌入业务系统'],
     rows
   };
 }

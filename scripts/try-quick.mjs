@@ -308,7 +308,8 @@ try {
       assert.equal(await page.getByText('智能体工作方式').count(),0);
       await page.locator('[data-action="set-scenario-attr"][data-field="isSkill"][data-value="是"]').click();
       await page.locator('[data-action="set-scenario-attr"][data-field="hardwareSoftware"][data-value="是"]').click();
-      await page.locator('[data-bind="aiScenario.hardwareDetails"]').fill('高拍仪 + 审查终端');
+      assert.equal(await page.locator('[data-bind="aiScenario.hardwareDetails"]').count(),0);
+      assert.equal(await page.getByText('软硬件组成').count(),0);
       await page.locator('[data-action="set-scenario-attr"][data-field="embeddedInSystem"][data-value="是"]').click();
       assert.equal(await page.locator('[data-bind="aiScenario.embeddedSystems"],[data-bind="aiScenario.integrationMode"]').count(),0);
       await page.waitForFunction(() => document.getElementById('aiScenarioFoot')?.textContent.includes('已完成 1 项在用 AI 场景记录'));
@@ -336,6 +337,7 @@ try {
       assert.match(await scenarioModal.innerText(),/场景内容/);
       assert.match(await scenarioModal.innerText(),/Skill\s+是/);
       assert.doesNotMatch(await scenarioModal.innerText(),/智能体工作方式/);
+      assert.doesNotMatch(await scenarioModal.innerText(),/软硬件组成/);
       await scenarioModal.locator('[data-action="close-modal"]').last().click();
       const requirementRow=page.locator('.s05-req-list').first().locator('.s05-req-row').first();
       assert.equal(await requirementRow.locator('.s05-req-name b').innerText(),'访谈纪要整理');
