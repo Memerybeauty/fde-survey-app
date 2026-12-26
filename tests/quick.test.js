@@ -138,10 +138,10 @@ test('V3 报告使用工作事项、预计工时、四段需求与精简 AI 场�
   assert.equal(tabs.AI需求池[1][9], '独立需求');
   assert.ok(tabs.AI需求池[2].includes('不确定'));
   assert.equal(tabs.AI需求池[2][9], '重点场景');
-  assert.equal(tabs.在用AI场景[0].length, 13);
+  assert.equal(tabs.在用AI场景[0].length, 11);
   assert.equal(tabs.在用AI场景[1][3], '月度报告辅助撰写');
-  assert.equal(tabs.在用AI场景[1][9], '是');
-  assert.equal(tabs.在用AI场景[1][12], '是');
+  assert.equal(tabs.在用AI场景[1][8], '是');
+  assert.equal(tabs.在用AI场景[1][10], '是');
   assert.equal(tabs.待补充事项.length, 1, '预计工时和描述完整时不产生旧版风险/核定提醒');
   const overview = Object.fromEntries(tabs.调研概览.slice(1));
   assert.equal(overview['预计年工时合计'], '60.0');

@@ -230,6 +230,9 @@ try {
     assert.equal(await page.locator('.workTable').count(),0);
     if (i === 4) await snap('work');
     assert.equal(await page.locator('[data-field$=".response"]').count(),0);
+    assert.equal(await page.locator('#matrixStats .stat').count(),2);
+    assert.equal(await page.locator('#matrixStats').getByText('预计年工时合计').count(),0);
+    assert.equal(await page.locator('#matrixStats').getByText('工时未填 · 选填').count(),0);
     if (i !== 1) {
       for (let j = 0; j < 1; j++) {
         await click('focus:' + j);
@@ -301,10 +304,12 @@ try {
       await page.locator('[data-bind="aiScenario.content"]').fill('法务上传合同后，AI 标记风险条款并给出修改建议，法务复核后进入审批。');
       await page.locator('[data-action="set-scenario-attr"][data-field="hasSop"][data-value="有完整 SOP"]').click();
       await page.locator('[data-action="set-scenario-attr"][data-field="isAgent"][data-value="是"]').click();
-      await page.locator('[data-bind="aiScenario.agentMode"]').selectOption('调用工具执行');
+      assert.equal(await page.locator('[data-bind="aiScenario.agentMode"]').count(),0);
+      assert.equal(await page.getByText('智能体工作方式').count(),0);
       await page.locator('[data-action="set-scenario-attr"][data-field="isSkill"][data-value="是"]').click();
       await page.locator('[data-action="set-scenario-attr"][data-field="hardwareSoftware"][data-value="是"]').click();
-      await page.locator('[data-bind="aiScenario.hardwareDetails"]').fill('高拍仪 + 审查终端');
+      assert.equal(await page.locator('[data-bind="aiScenario.hardwareDetails"]').count(),0);
+      assert.equal(await page.getByText('软硬件组成').count(),0);
       await page.locator('[data-action="set-scenario-attr"][data-field="embeddedInSystem"][data-value="是"]').click();
       assert.equal(await page.locator('[data-bind="aiScenario.embeddedSystems"],[data-bind="aiScenario.integrationMode"]').count(),0);
       await page.waitForFunction(() => document.getElementById('aiScenarioFoot')?.textContent.includes('已完成 1 项在用 AI 场景记录'));
@@ -322,6 +327,8 @@ try {
     await page.locator('[data-from="s05"]').click();
     await page.locator('[data-step="s06"].is-active').waitFor();
     assert.equal(await by('sign').count(),0);
+    assert.equal(await page.locator('.page--survey > .stat-grid .stat').count(),3);
+    assert.equal(await page.locator('.page--survey > .stat-grid').getByText('预计年工时合计').count(),0);
     if (i === 0) {
       assert.match(await page.locator('.scenario-summary').innerText(),/合同条款审查/);
       await page.locator('.scenario-summary [data-action="view-scenario"]').click();
@@ -329,6 +336,8 @@ try {
       await scenarioModal.waitFor();
       assert.match(await scenarioModal.innerText(),/场景内容/);
       assert.match(await scenarioModal.innerText(),/Skill\s+是/);
+      assert.doesNotMatch(await scenarioModal.innerText(),/智能体工作方式/);
+      assert.doesNotMatch(await scenarioModal.innerText(),/软硬件组成/);
       await scenarioModal.locator('[data-action="close-modal"]').last().click();
       const requirementRow=page.locator('.s05-req-list').first().locator('.s05-req-row').first();
       assert.equal(await requirementRow.locator('.s05-req-name b').innerText(),'访谈纪要整理');
@@ -481,6 +490,9 @@ try {
   assert.equal(await page.locator('#caseEditor,#caseSearch').count(),0);
   await page.locator('a[href="/#/records"]').click();
   await page.locator('.records-card').waitFor();
+  assert.equal(await page.locator('.screen--records .stat-grid .stat').count(),3);
+  assert.equal(await page.locator('.screen--records .stat-grid').getByText('预计年工时合计').count(),0);
+  assert.equal(await page.locator('.analysis-export .td-sub').count(),0);
   await check();
   await page.goto(origin + '/classic.html#/records');
   await page.locator('.records-card').waitFor();

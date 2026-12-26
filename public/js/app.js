@@ -901,7 +901,7 @@ async function deleteAiScenario(index) {
   const list = state.survey.form.aiScenarios || [];
   const item = list[index];
   if (!item) return;
-  const hasContent = [item.name, item.content, item.agentMode, item.hardwareDetails].some((v) => String(v || '').trim());
+  const hasContent = [item.name, item.content].some((v) => String(v || '').trim());
   if (hasContent) {
     const ok = await confirmDialog({
       title: '删除在用 AI 场景',
@@ -921,13 +921,6 @@ function setScenarioAttr(index, field, value) {
   const item = state.survey?.form?.aiScenarios?.[index];
   if (!item) return;
   item[field] = value;
-  const dependents = {
-    isAgent: ['agentMode'],
-    hardwareSoftware: ['hardwareDetails']
-  }[field];
-  if (dependents && value !== '是') {
-    for (const key of dependents) item[key] = '';
-  }
   saveScenarioForm();
   renderScrollKeep();
 }

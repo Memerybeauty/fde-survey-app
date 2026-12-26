@@ -1,5 +1,5 @@
 import { icons } from '../icons.js';
-import { esc, fmtDate, fmt1 } from '../ui.js';
+import { esc, fmtDate } from '../ui.js';
 import { topbar, pageHeader, emptyState } from './partials.js';
 
 function statusBadge(status) {
@@ -12,6 +12,14 @@ function progressPips(progress) {
   const done = progress?.completed || [false, false, false, false, false, false];
   const count = done.filter(Boolean).length;
   return `<span class="pips" title="已完成 ${count} / ${done.length} 个阶段">${done.map((d, i) => `<i class="${d ? 'is-on' : ''}"></i>`).join('')}</span><span class="pips__txt">${count}/${done.length}</span>`;
+}
+
+function fmtFillDuration(seconds) {
+  const total = Math.max(0, Math.round(Number(seconds) || 0));
+  if (!total) return '—';
+  const mins = Math.floor(total / 60);
+  const secs = String(total % 60).padStart(2, '0');
+  return `${mins}'${secs}s`;
 }
 
 function rowActions(item) {
@@ -79,14 +87,14 @@ export function renderRecords(state) {
           </div>
         </div>
       </td>
-      <td><span class="td-main">${esc([it.profile.department,it.section].filter(Boolean).join(' · ') || '—')}</span><span class="td-sub">${esc([it.profile.role||'岗位未填',it.batch].filter(Boolean).join(' · '))}</span></td>
+      <td><span class="td-main">${esc(it.profile.role || '岗位未填')}</span><span class="td-sub">${esc(it.profile.department || '—')}</span></td>
       <td>${it.paused?'<span class="badge badge--amber">待补充</span>':statusBadge(it.status)}</td>
       <td>${progressPips(it.progress)}</td>
       <td class="num">${it.metrics.includedCount} 条</td>
       <td class="num c-green">${it.metrics.focusCount || 0} 条</td>
-      <td class="num">${fmt1(it.metrics.totalAnnualHours)} <small>h</small></td>
       <td class="num">${it.metrics.requirementCount} 条</td>
       <td><span class="td-sub">${fmtDate(it.updatedAt)}</span></td>
+      <td class="num">${fmtFillDuration(it.fillSeconds)}</td>
       <td>${rowActions(it)}</td>
     </tr>`).join('');
 
@@ -102,12 +110,12 @@ export function renderRecords(state) {
         </div>
         ${it.paused?'<span class="badge badge--amber">待补充</span>':statusBadge(it.status)}
       </div>
-      <div class="record-card__role">${esc(it.profile.department || '—')} · ${esc(it.profile.role || '岗位未填')}</div>
+      <div class="record-card__role">${esc(it.profile.role || '岗位未填')} · ${esc(it.profile.department || '—')}</div>
       <div class="record-card__metrics">
         <div><span>进度</span><b>${progressPips(it.progress)}</b></div>
         <div><span>已纳入</span><b>${it.metrics.includedCount} 条</b></div>
         <div><span>希望改善</span><b class="c-green">${it.metrics.focusCount || 0} 条</b></div>
-        <div><span>预计年工时</span><b>${fmt1(it.metrics.totalAnnualHours)} h</b></div>
+        <div><span>填写时长</span><b>${fmtFillDuration(it.fillSeconds)}</b></div>
         <div><span>AI 需求</span><b>${it.metrics.requirementCount} 条</b></div>
       </div>
       <div class="record-card__foot">
@@ -126,23 +134,22 @@ export function renderRecords(state) {
         right: `<div class="row-actions"><button type="button" class="btn btn--ghost btn--sm" disabled aria-disabled="true">分析筛选结果</button><button type="button" class="btn btn--ghost btn--sm" disabled aria-disabled="true">基础数据</button></div>`,
         desc: '所有草稿与已提交调研都保存在服务端 SQLite；可继续填写、导出交付物、复制为新调研或删除。'
       })}
-      <div class="stat-grid stat-grid--4">
+      <div class="stat-grid stat-grid--3">
         <div class="stat"><span class="stat__label">全部记录</span><div class="stat__val"><b>${overall.surveys}</b><small>份</small></div></div>
         <div class="stat"><span class="stat__label">已提交</span><div class="stat__val"><b class="c-green">${overall.submitted}</b><small>份</small></div></div>
         <div class="stat"><span class="stat__label">草稿</span><div class="stat__val"><b>${overall.drafts}</b><small>份</small></div></div>
-        <div class="stat"><span class="stat__label">预计年工时合计</span><div class="stat__val"><b>${fmt1(overall.totalAnnualHours)}</b><small>h / 年</small></div></div>
       </div>
       <div class="card records-card">
         <div class="records-card__head">${toolbar}</div>
         ${items.length ? `
           <div class="analysis-export">
-            <div><b>导出筛选结果 · ${items.length} 份</b><div class="td-sub">按 V3 调研口径导出，工作簿包含 10 张分析表。文件含个人信息，请妥善保管。</div></div>
+            <div><b>导出筛选结果 · ${items.length} 份</b></div>
             <div class="analysis-links">${exports}</div>
           </div>
           <div class="table-wrap records-table-wrap">
             <table class="data-table records-table">
               <thead><tr>
-                <th>填写人</th><th>部门 / 岗位</th><th>状态</th><th>进度</th><th class="num">已纳入</th><th class="num">希望改善</th><th class="num">预计年工时</th><th class="num">AI 需求</th><th>更新时间</th><th>操作</th>
+                <th>填写人</th><th>岗位 / 部门</th><th>状态</th><th>进度</th><th class="num">已纳入</th><th class="num">希望改善</th><th class="num">AI 需求</th><th>更新时间</th><th class="num">填写时长</th><th>操作</th>
               </tr></thead>
               <tbody>${tableRows}</tbody>
             </table>
