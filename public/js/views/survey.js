@@ -1,6 +1,5 @@
 import { issues, sceneInputValue } from '../model.js';
 import {
-  aiAgentModes,
   aiScenarioSopOptions,
   aiScenarioStatuses,
   aiTriStates
@@ -625,7 +624,6 @@ function scenarioCardHtml(scenario, index, state) {
       <div class="scenario-tech-grid">
         <div>
           ${scenarioChoice(index, 'isAgent', '是否为智能体（Agent）*', aiTriStates, isAgent)}
-          ${isAgent === '是' ? scenarioSelect(index, 'agentMode', '智能体工作方式 *', aiAgentModes, scenario.agentMode) : ''}
         </div>
         <div>
           ${scenarioChoice(index, 'isSkill', '是否为 Skill *', aiTriStates, isSkill)}
@@ -913,7 +911,6 @@ function renderScenarioModal(state, index) {
       <div class="req-detail__body">
         ${block('场景内容', item.content)}
         ${block('流程与 SOP', item.hasSop)}
-        ${block('智能体工作方式', item.agentMode)}
         ${block('软硬件结合', [item.hardwareSoftware, item.hardwareDetails].filter(Boolean).join(' · '))}
       </div>
       <footer class="modal__foot">

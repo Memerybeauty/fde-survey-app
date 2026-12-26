@@ -1,7 +1,6 @@
 export const aiScenarioUseOptions = ['有', '无'];
 export const aiScenarioStatuses = ['稳定使用', '试点使用', '阶段性使用'];
 export const aiScenarioSopOptions = ['有完整 SOP', '有部分 SOP', '没有 SOP', '不清楚'];
-export const aiAgentModes = ['问答或建议辅助', '调用工具执行', '多步骤自主执行', '不确定'];
 export const aiTriStates = ['是', '否', '不确定'];
 
 export const scenarioTextFields = [
@@ -10,7 +9,6 @@ export const scenarioTextFields = [
   'content',
   'hasSop',
   'isAgent',
-  'agentMode',
   'isSkill',
   'hardwareSoftware',
   'hardwareDetails',
@@ -25,7 +23,6 @@ export function newAiScenario(id = 'sc_' + crypto.randomUUID()) {
     content: '',
     hasSop: '不清楚',
     isAgent: '不确定',
-    agentMode: '',
     isSkill: '不确定',
     hardwareSoftware: '不确定',
     hardwareDetails: '',
@@ -43,8 +40,6 @@ export function scenarioError(scenario = {}) {
   if (!filled(scenario.content)) return `${scenario.name} · 请说明场景内容`;
   if (!oneOf(scenario.hasSop, aiScenarioSopOptions)) return `${scenario.name} · 请选择是否有 SOP`;
   if (!oneOf(scenario.isAgent, aiTriStates)) return `${scenario.name} · 请选择是否为智能体`;
-  if (scenario.isAgent === '是' && !oneOf(scenario.agentMode, aiAgentModes))
-    return `${scenario.name} · 请选择智能体工作方式`;
   if (!oneOf(scenario.isSkill, aiTriStates)) return `${scenario.name} · 请选择是否为 Skill`;
   if (!oneOf(scenario.hardwareSoftware, aiTriStates)) return `${scenario.name} · 请选择是否软硬件结合`;
   if (scenario.hardwareSoftware === '是' && !filled(scenario.hardwareDetails))

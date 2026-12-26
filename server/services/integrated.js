@@ -111,6 +111,9 @@ export function enrich(service, s) {
     activities,
     config
   };
+  for (const scenario of Array.isArray(form.aiScenarios) ? form.aiScenarios : []) {
+    if (scenario && typeof scenario === 'object') delete scenario.agentMode;
+  }
   for (const key of ['uses', 'blocks', 'noAiScenarioNote', 'positioning', 'officeTools', 'tools', 'years', 'scope', 'signed'])
     delete form[key];
   form.times = Array.from({ length: 6 }, (_, i) => Number.isFinite(Number(form.times?.[i])) ? Number(form.times[i]) : 0);
