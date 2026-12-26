@@ -8,9 +8,9 @@ import { join } from 'node:path';
 let firstIdea=true;
 const ctx = createApp({ dbPath: ':memory:', insightOptions:{key:'mock',request:async(_,options)=>{
     const input=JSON.parse(JSON.parse(options.body).messages[1].content);
-    const response=input.candidates?{rows:input.candidates.map(v=>({id:v.id,value:75,feasibility:80,reason:'具备材料'}))}:input.demands?{paragraphs:Array(7).fill('试点核验')}:input.items?{groups:[{members:input.items.map(v=>v.id),title:'共性测试',shared:'核验',difference:'材料',plan:'分批'}]}:
-      input.demand?{boundary:'未知',boundaryReason:'材料不足',reach:null,overhead:null,scores:Array(13).fill(72),evidence:Array(13).fill('测试'),root:input.roots[0],cap:input.capabilities[0],tech:input.technologies[0],
-      confidence:'中',actions:'生成',plan:'人工核验',reason:'测试',cause:'重复劳动',gaps:'待核验'}:{ideas:firstIdea?[{title:'测试培训手册',cap:input.capabilities[0],kind:'全新机会',reason:'重复编辑',input:'材料',output:'手册',plan:'编排',checks:'核验',risk:'待确认',difficulty:'中',reuse:'培训'}]:[]};
+    const response=input.candidates?{rows:input.candidates.map(v=>({id:v.id,value:75,feasibility:80,reason:'具备材料'}))}:input.demands?{paragraphs:Array(7).fill('整体研判')}:
+      input.demand?{boundary:'未知',boundaryReason:'材料不足',reach:null,overhead:null,scores:Array(13).fill(72),evidence:Array(13).fill('测试'),
+      confidence:'中',actions:'生成',plan:'人工核验',reason:'测试',gaps:'待核验'}:{ideas:firstIdea?[{title:'测试培训手册',theme:'培训资料整理',kind:'全新机会',reason:'重复编辑',input:'材料',output:'手册',plan:'编排',checks:'核验',risk:'待确认',difficulty:'中',reuse:'培训'}]:[]};
     if(input.activity&&!input.demand)firstIdea=false;
     return {ok:true,json:async()=>({choices:[{message:{content:JSON.stringify(response)}}]})};
   }}, draftModel:{
@@ -112,7 +112,15 @@ try {
   assert.deepEqual(await disabledRecordActions.allTextContents(), ['分析筛选结果', '基础数据']);
   await page.locator('.brand').click();
   await page.locator('.pipeline').waitFor();
-  const templates = (await (await fetch(origin + '/api/quick/settings')).json()).templates;
+  const baseSettings = await (await fetch(origin + '/api/quick/settings')).json();
+  assert.equal(baseSettings.schemaVersion, 3);
+  assert.equal(baseSettings.templates, undefined);
+  const roles = baseSettings.roles
+    .filter((role) => {
+      const linked = baseSettings.roleDepartments[role.id] || [];
+      return !linked.length || linked.includes('系统运维部');
+    })
+    .slice(0, 6);
   assert.notEqual(await page.locator('html').getAttribute('data-theme'), theme);
   await page.locator('.theme-btn').click();
   assert.equal(await page.locator('html').getAttribute('data-theme'), theme);
@@ -132,7 +140,7 @@ try {
       await page.locator('[data-bind="profile.employeeNo"]').fill('000');
       await page.waitForFunction(() => document.querySelector('[data-bind="profile.name"]')?.value === '试填0');
       assert.equal(await page.locator('[data-bind="profile.department"]').inputValue(),'系统运维部');
-      assert.equal(await page.locator('[data-bind="profile.role"]').inputValue(),templates[0].label);
+      assert.equal(await page.locator('[data-bind="profile.role"]').inputValue(),roles[0].label);
     }
     await page.locator('[data-bind="profile.employeeNo"]').fill('00' + i);
     const dept = page.locator('[data-bind="profile.department"]');
@@ -145,7 +153,7 @@ try {
     await page.locator('[data-bind="profile.name"]').fill('试填' + i);
     await page.locator('[data-bind="profile.role"]').click();
     assert.equal(await page.locator('[data-role-id="content"]:visible').count(),0);
-    await page.locator('#roleOptions').getByText(templates[i].label, {exact:true}).first().click();
+    await page.locator('#roleOptions').getByText(roles[i].label, {exact:true}).first().click();
     await chip('usage', '从未使用');
     await check();
     if (i === 1) await snap('mobile');
@@ -365,33 +373,14 @@ try {
   await page.locator('.pool-dot').first().waitFor({timeout:15000});
   await click('sort:1');
   await click('sort:0');
+  assert.doesNotMatch(await page.locator('.contender').first().innerText(),/预计年节省/);
+  assert.deepEqual(await page.locator('.op-nav button').allTextContents(),['01　整体需求分析','02　应用机会挖掘']);
+  const navWidths=await page.locator('.op-nav button').evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().width));
+  assert.ok(Math.abs(navWidths[0]-navWidths[1])<1);
   await click('panel:2');
-  assert.equal(await page.locator('#advanced,#flow,#heat,#bubble').count(),0);
-  const graph=page.locator('#causeMap');
-  for(const kind of ['role','activity','pain','demand']){
-    await graph.locator('[data-node="'+kind+'"]:not(.dim)').first().click();
-  }
-  assert.equal(await graph.locator('path.lit').count(),7);
-  assert.ok((await graph.locator("svg").boundingBox()).width>0);
-  await graph.locator('[data-node=plan]:not(.dim)').first().waitFor();
-  await graph.locator('.kg-evidence').waitFor();
-  const scale=await graph.locator('output').innerText();
-  await graph.locator('[data-tool=plus]').click();
-  assert.notEqual(await graph.locator('output').innerText(),scale);
-  await graph.locator('[data-tool=full]').click();
-  await graph.locator('[data-tool=full]',{hasText:'退出全屏'}).waitFor();
-  await graph.locator('[data-tool=full]').click();
-  await graph.locator('[data-tool=reset]').click();
-  for(const axis of [0,1,2,3]){
-    await click('axis:'+axis);
-    await click('metric:'+axis);
-    const row=page.locator('.compare-row').first();
-    await row.locator(':scope > summary').click();
-    await row.locator('.op-tile details').first().waitFor();
-    assert.equal(await page.locator('.compare-row .op-tile details').count(),await page.locator('#related details').count());
-  }
+  await page.getByRole('heading',{name:/应用建议/}).waitFor();
+  assert.equal(await page.locator('#causeMap,.compare-rows,#advanced,#flow,#heat,#bubble').count(),0);
   await check();
-  await click('panel:3');
   await click('mine');
   await page.locator('#status0').waitFor({timeout:15000});
   const reportFile=page.waitForEvent('download');
@@ -399,7 +388,7 @@ try {
   assert.equal(await (await reportFile).failure(),null);
   await page.locator('#note0').fill('保留意见');
   await page.reload();
-  await click('panel:3');
+  await click('panel:2');
   assert.equal(await page.locator('#note0').inputValue(),'保留意见');
   await click('decision:1');
   await click('decision:0');
@@ -408,7 +397,7 @@ try {
   await click('decide:0');
   await page.getByText('暂缓 · 全新机会',{exact:false}).first().waitFor();
   const exported=page.waitForEvent('download');
-  await page.getByText('全部分析 · 8 张表').click();
+  await page.getByText('全部分析 · 4 张表').click();
   assert.equal(await (await exported).failure(),null);
   await click('panel:1');
   assert.equal(await page.locator('.pool-zone').count(),4);
@@ -444,20 +433,16 @@ try {
   await snap('adopted-analysis');
   await click('tab:AI需求池');
   await page.getByText('需求状态分布').waitFor();
-  await click('tab:AI机会评估');
   await check();
-  await click('review:1');
-  await page.locator('#score0').selectOption({ index: 3 });
-  await click('reviewSave:1');
-  await by('reviewSave:1').waitFor({ state: 'hidden' });
   await page.setViewportSize({ width: 1366, height: 860 });
   await snap('analysis');
   const tabs = await (await fetch(origin + '/api/quick/report')).json();
   assert.equal(tabs.人员画像.length, 7);
   assert.equal(tabs.业务活动明细.length, 7);
-  assert.equal(tabs.AI机会评估.length, 6);
-  assert.equal(tabs.AI机会评估[1][11], 1);
+  assert.equal(tabs.工作事项.length, 7);
+  assert.equal(tabs.AI需求池.length, 6);
   assert.equal(tabs.在用AI场景.length, 7);
+  assert.equal(tabs.AI机会评估, undefined);
   const file = join(tmpdir(), 'fde-quick-test.xlsx');
   await writeFile(
     file,
@@ -465,63 +450,35 @@ try {
   );
   console.log('Excel', file);
   await click('settings');
-  await page.locator('[data-dict="categories"]').fill('运营、审核');
-  assert.equal(await page.getByText('通用岗位名称').count(),0);
+  assert.equal(await page.getByText('岗位模板').count(),0);
+  assert.equal(await page.getByText('调研范围与折算标准').count(),0);
+  assert.equal(await page.locator('[data-dict="categories"],[data-dict="roots"],[data-dict="capabilities"],[data-dict="technologies"],[data-forms]').count(),0);
   await page.locator('#departmentTree summary').filter({hasText:'信息部'}).click();
   await page.locator('[data-department="信息部"][data-link-role="content"]').uncheck();
-  await page.locator('[data-forms]').fill('接口读取、文件导出、需申请、不可得');
   await check();
   await click('config');
   await page.getByText('已保存，新调研将使用更新后的配置').waitFor();
   const meta=await (await fetch(origin+'/api/meta')).json();
-  assert.deepEqual(meta.categories,['运营','审核']);
+  assert.equal(meta.categories,undefined);
+  assert.equal(meta.dataForms,undefined);
   assert.deepEqual(meta.roleDepartments.content,['市场部']);
-  assert.equal(meta.dataForms[0].label,'接口读取');
+  const beforeRole = await (await fetch(origin + '/api/quick/settings')).json();
+  const roleIndex = beforeRole.roles.length;
   await click('addRole');
-  const templateInput = key => page.locator('[data-key="c.templates.6.' + key + '"]');
-  await templateInput('label').fill('案例研究员');
-  await templateInput('positioning').fill('收集案例');
-  await templateInput('duties.0.name').fill('调研');
-  await click('addDuty');
-  assert.equal(await page.locator('.duty-row').count(), 2);
-  await click('removeDuty:1');
-  assert.equal(await page.locator('.duty-row').count(), 1);
-  await templateInput('duties.0.desc').fill('访谈与归纳');
-  await templateInput('duties.0.deliverable').fill('分析报告');
-  await page.locator('[data-keep="d6-0"] summary').click();
-  await click('addWork:0');
-  const workField = k => page.locator('[data-act-field="' + k + '"]');
-  await workField('name').fill('收集信息');
-  await workField('monthlyCount').fill('12');
-  await workField('minutes').fill('30');
-  await workField('deliverable').fill('分析报告');
-  await page.locator('[data-action="accept-work"]').click();
-  await click('editWork:0');
-  assert.equal(await workField('minutes').inputValue(), '30');
-  await page.locator('.modal__foot [data-action="close-modal"]').click();
+  await page.locator(`[data-key="c.roles.${roleIndex}.label"]`).fill('案例研究员');
   const savedRole = page.waitForResponse(r => r.url().endsWith('/settings') && r.request().method() === 'PUT');
   await click('config');
   assert.equal((await savedRole).status(), 200);
-  await page.getByRole('button', {name:'案例研究员'}).waitFor();
   const created = await (await fetch(origin + '/api/quick/settings')).json();
-  const custom = created.templates.at(-1);
-  const post = async (path, body) => (await fetch(origin + '/api/surveys' + path, {
-    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)
-  })).json();
-  const record = await post('', {integrated:true, role:custom.label});
-  const applied = await post('/' + record.id + '/apply-preset', {roleId:custom.id});
-  assert.equal(applied.activities[0].minutes, 30);
-  assert.equal(applied.activities[0].deliverable, '分析报告');
-  assert.equal(applied.form.activities[0].included, true);
-  await click('library');
-  await page.locator('#case-solution').fill('结构化资料提取');
-  await page.locator('#caseTitle').fill('内部案例测试');
-  await page.locator('[data-do^="saveCase:"]').click();
-  await page.getByText('案例已保存').waitFor();
+  assert.equal(created.roles.at(-1).label, '案例研究员');
+  assert.ok((await (await fetch(origin + '/api/meta')).json()).roles.some((role) => role.label === '案例研究员'));
+  assert.equal(await page.locator('[data-do="library"]').count(),0);
+  assert.equal(await page.getByText('内部案例').count(),0);
+  await page.goto(origin + '/analysis.html#library');
   await page.reload();
-  await page.locator('#caseSearch').fill('结构化资料提取');
-  assert.equal(await page.locator('#case-solution').inputValue(), '结构化资料提取');
-  assert.equal(await page.locator('#caseTitle').inputValue(), '内部案例测试');
+  await page.locator('.op-nav').waitFor();
+  await page.waitForURL(/#analysis$/);
+  assert.equal(await page.locator('#caseEditor,#caseSearch').count(),0);
   await page.locator('a[href="/#/records"]').click();
   await page.locator('.records-card').waitFor();
   await check();

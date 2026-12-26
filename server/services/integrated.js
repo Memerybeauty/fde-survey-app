@@ -2,7 +2,6 @@ import {qualityActivities} from '../../public/js/activity-quality.js';
 import {hasDemand} from '../../public/js/requirement-content.js';
 import {isAiScenarioListShape} from '../../public/js/ai-scenarios.js';
 import {isThreeReady,isRequirementComplete,computeMetrics,progressOf} from './calc.js';
-import { randomUUID } from 'node:crypto';
 import { badRequest, conflict } from '../errors.js';
 import {
   impacts, newActivity,
@@ -10,7 +9,6 @@ import {
   verified,
   focus,
   workload,
-  total,
   units,
   sources
 } from '../../public/js/model.js';
@@ -31,92 +29,16 @@ export function monthly(a, c) {
   if (a.source === '待核定' || !a.count) return null;
   return (a.count * [c.days, c.weeks, 12, 4, 1, a.projects, 1][units.indexOf(a.unit)]) / 12;
 }
-function activityData(a, c) {
-  return {
-    ...a,
-    monthlyCount: monthly(a, c),
-    minutes: a.minutes || null,
-    people: a.people || 1,
-    source: a.preset ? 'preset' : 'manual',
-    dataUsed: a.materials,
-    standardProcess: a.rule !== '没有',
-    sensitive: a.risk === '涉及',
-    dataForm: a.access === '无法获取' ? 'none' : a.access === '需申请' ? 'apply' : 'export'
-  };
-}
 export function initialize(service, config) {
   const db = service.db;
   service.settings = config;
-  db.exec(`CREATE TABLE IF NOT EXISTS survey_details(survey TEXT PRIMARY KEY REFERENCES surveys(id) ON DELETE CASCADE, payload TEXT NOT NULL);
-    CREATE TABLE IF NOT EXISTS survey_reviews(survey TEXT REFERENCES surveys(id) ON DELETE CASCADE, activity TEXT, payload TEXT NOT NULL, PRIMARY KEY(survey,activity));
-    CREATE TABLE IF NOT EXISTS imported_surveys(source_id TEXT PRIMARY KEY);`);
-  if (service.isTrial) return;
-  // Retain the source documents. The ledger also prevents a deleted import reappearing.
-  atomic(db, () => {
-    for (const { payload } of db
-      .prepare('SELECT payload FROM quick_surveys WHERE id NOT IN (SELECT source_id FROM imported_surveys)')
-      .all()) {
-      const f = JSON.parse(payload);
-      if (!/^[a-zA-Z0-9_-]+$/.test(f.id)) throw badRequest('历史编号无效');
-      const ts = f.updatedAt,
-        submitted = f.status === '已提交';
-      db.prepare(
-        `INSERT INTO surveys(id,status,step,employee_no,name,department,role,survey_date,positioning,duties_json,ai_tools_json,models_json,created_at,updated_at,submitted_at)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
-      ).run(
-        f.id,
-        submitted ? 'submitted' : 'draft',
-        f.step + 1,
-        f.employeeNo,
-        f.name,
-        f.department,
-        f.role,
-        ts.slice(0, 10),
-        f.positioning || '',
-        JSON.stringify(f.duties),
-        JSON.stringify(f.tools || []),
-        JSON.stringify(f.models || []),
-        ts,
-        ts,
-        f.submittedAt || null
-      );
-      f.activities.forEach((a, i) => {
-        const old = a.id;
-        a.id = 'ac_' + randomUUID();
-        service.insertActivity(f.id, activityData(a, f.config), i + 1, ts);
-        db.prepare(
-          'INSERT INTO survey_reviews SELECT survey,?,payload FROM quick_reviews WHERE survey=? AND activity=?'
-        ).run(a.id, f.id, old);
-      });
-      f.integrated = true;
-      db.prepare('INSERT INTO survey_details VALUES(?,?)').run(f.id, JSON.stringify(f));
-      if (submitted)
-        db.prepare('UPDATE surveys SET snapshot_json=? WHERE id=?').run(
-          JSON.stringify(service.aggregate(f.id)),
-          f.id
-        );
-      db.prepare('INSERT INTO imported_surveys VALUES(?)').run(f.id);
-    }
-  });
+  db.exec(`CREATE TABLE IF NOT EXISTS survey_details(survey TEXT PRIMARY KEY REFERENCES surveys(id) ON DELETE CASCADE, payload TEXT NOT NULL);`);
 }
-// Legacy templates shipped without activity-to-duty IDs. Resolve by original names.
-const dutyNumbers = {
-  content:[1,6,2,2,3,3,4,5,6], ecommerce:[1,1,2,2,3,3,4,5,6],
-  generic:[1,2,3,4,5,6], sre:[1,2,4,1,3,3,1,3,2,1,3,1,2,4,1,4,1,1,4,4]
-};
 export function enrich(service, s) {
   const row = service.db.prepare('SELECT payload FROM survey_details WHERE survey=?').get(s.id);
   const f = row ? JSON.parse(row.payload) : {};
-  const { templates, ...defaults } = service.settings();
-  const template = templates.find((t) => t.id === s.rolePresetId);
-  const config = {...defaults,...f.config};
-  for (const k of ['usage','uses','blocks']) config[k]=defaults[k];
-  const role = service.roles.find(r=>r.id===s.rolePresetId);
-  const legacy = dutyNumbers[s.rolePresetId];
-  const unlinked = legacy && s.status !== 'submitted' &&
-    !f.activities?.some(a=>a.dutyExplicit || (a.duty && a.duty!==(s.duties[0]?.id || 'd0')));
-  if (f.usage && f.config?.usage?.includes(f.usage) && !config.usage.includes(f.usage))
-    config.usage=[...config.usage,f.usage];
+  const defaults = service.settings();
+  const config = {...defaults};
   if (f.integrated) for (const a of s.activities) a.priority = null;
   // Keep incomplete rows editable without counting them or rewriting historical submissions.
   const qualityOnly = f.integrated && (s.status==='draft' || f.qualityOnly);
@@ -133,48 +55,35 @@ export function enrich(service, s) {
   }
   const old = new Map((f.activities || []).map((a) => [a.id, a]));
   const duties = s.duties.map((d, i) => {
-    const id = d.id || template?.duties.find((x) => x.name === d.name)?.id || 'd' + i;
+    const id = d.id || 'd' + i;
     return { ...d, id, owner: f.duties?.find((x) => x.id === id)?.owner || d.owner || '' };
   });
   const activities = s.activities.map((a) => {
     const previous = old.get(a.id);
-    const preset = template?.activities.find((x) => x.name === a.name);
     const x = {
-      ...newActivity(a.id, preset?.duty || duties[0]?.id || '', a.name),
+      ...newActivity(a.id, duties[0]?.id || '', a.name),
       ...previous,
+      ...a,
       name: a.name,
       category: a.category,
       participant:a.participant, participantDepartment:a.participantDepartment,
       materials: a.dataUsed,
       description: a.description,
       systems: a.systems,
-      hints: preset?.hints || [],
       deliverable: a.deliverable,
       included: a.included,
       teamHours: a.hoursFilled ? a.annualHours : null
     };
-    if (unlinked) {
-      const n=legacy[role.activities.findIndex(v=>v.name===a.name)];
-      const match=duties.find(d=>d.name===role.duties[n-1]?.name);
-      if(match) x.duty=match.id;
-    }
     if (!duties.some((d) => d.id === x.duty)) x.duty = duties[0]?.id || '';
-    if (
-      !previous ||
-      previous.minutes !== (a.minutes ?? '') ||
-      previous.people !== (a.people ?? '') ||
-      Math.abs((monthly(x, config) || 0) - (a.monthlyCount || 0)) > 1e-6
-    ) {
-      Object.assign(x, {
-        unit: '每月',
-        count: a.monthlyCount ?? '',
-        minutes: a.minutes ?? '',
-        people: a.people ?? 1,
-        checked: false,
-        source: !previous && preset ? '模板核定' : '本人估算',
-        reason: ''
-      });
-    }
+    Object.assign(x, {
+      unit: '每月',
+      count: a.monthlyCount ?? null,
+      minutes: a.minutes ?? null,
+      people: 1,
+      checked: previous?.checked ?? false,
+      source: previous?.source || '本人估算',
+      reason: previous?.reason || ''
+    });
     if (!a.included && !a.outsideInventory) x.focus = false;
     return x;
   });
@@ -182,11 +91,8 @@ export function enrich(service, s) {
     section: '',
     batch: '',
     systems: [],
-    uses: [],
-    blocks: [],
     aiScenarioUse: '',
     aiScenarios: [],
-    noAiScenarioNote: '',
     workItems: [],
     generatedActivitySignature: '',
     times: [0, 0, 0, 0, 0, 0],
@@ -195,8 +101,6 @@ export function enrich(service, s) {
     ...f,
     qualityOnly,
     ...s.profile,
-    tools: s.profile.aiTools,
-    officeTools: s.profile.tools,
     id: s.id,
     step: s.step - 1,
     roleId: s.rolePresetId,
@@ -205,9 +109,10 @@ export function enrich(service, s) {
     submittedAt: s.submittedAt,
     duties,
     activities,
-    config,
-    positioning: s.positioning
+    config
   };
+  for (const key of ['uses', 'blocks', 'noAiScenarioNote', 'positioning', 'officeTools', 'tools', 'years', 'scope', 'signed'])
+    delete form[key];
   form.times = Array.from({ length: 6 }, (_, i) => Number.isFinite(Number(form.times?.[i])) ? Number(form.times[i]) : 0);
   form.seconds = Math.round(form.times.reduce((x, y) => x + y, 0));
   form.systems = [...new Set([
@@ -216,7 +121,8 @@ export function enrich(service, s) {
   ])];
   s.form = form;
   s.duties = duties;
-  s.metrics.personalHours = total(form);
+  s.activities = activities;
+  s.metrics.personalHours = s.metrics.totalAnnualHours;
   s.metrics.focusCount = focus(form).length;
   for (const a of focus(form).filter(verified)) {
     const card = a.card || proposal(a);
@@ -276,8 +182,8 @@ export function saveFields(service, id, f) {
     typeof f.batch !== 'string'
   )
     throw badRequest('科室、批次或职责格式错误');
-  for (const k of ['uses', 'blocks', 'systems'])
-    if (!Array.isArray(f[k]) || !f[k].every((v) => typeof v === 'string')) throw badRequest('选项格式错误');
+  if (f.systems != null && (!Array.isArray(f.systems) || !f.systems.every((v) => typeof v === 'string')))
+    throw badRequest('选项格式错误');
   const found = new Map(before.activities.map((a) => [a.id, a]));
   if (found.size !== f.activities.length || new Set(f.activities.map((a) => a.id)).size !== found.size)
     throw conflict('工作范围已改变，请刷新');
@@ -292,7 +198,7 @@ export function saveFields(service, id, f) {
         (k) => Array.isArray(a[k]) && a[k].every((v) => typeof v === 'string')
       ) ||
       ![a.count, a.minutes, a.projects, a.people].every(
-        (v) => v === '' || (Number.isFinite(v) && v >= 0 && v <= 1000000)
+        (v) => v === '' || v == null || (Number.isFinite(v) && v >= 0 && v <= 1000000)
       )
     )
       throw badRequest('工时或场景字段无效');
@@ -341,27 +247,20 @@ export function saveFields(service, id, f) {
     'activities',
     'section',
     'batch',
-    'years',
     'systems',
     'usage',
-    'uses',
-    'blocks',
     'times',
     'aiScenarioUse',
     'aiScenarios',
-    'noAiScenarioNote',
     'workItems',
     'generatedActivitySignature',
     'status',
-    'skip',
-    'signed',
-    'scope'
+    'skip'
   ])
     data[key] = f[key];
   data.times = times;
   data.aiScenarioUse ||= '';
   data.aiScenarios ||= [];
-  data.noAiScenarioNote ||= '';
   db.prepare(
     'INSERT INTO survey_details VALUES(?,?) ON CONFLICT(survey) DO UPDATE SET payload=excluded.payload'
   ).run(id, JSON.stringify(data));

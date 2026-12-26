@@ -19,12 +19,13 @@
 | 页面入口 | `public/*.html` | 调研、分析、案例详情与旧地址兼容 |
 | 前端状态 | `public/js/app.js`、`quick.js` | 路由、自动保存、表单和交互状态 |
 | 前端规则 | `public/js/model.js`、`calc.js` | 与后端一致的工时、初筛、完整度、阶段规则和预设描述句转换 |
-| 可视化 | `analysis-charts.js`、`cause-map.js`、`centre.js` | 四象限、对比图、知识图谱和报告界面 |
+| 可视化 | `analysis-charts.js`、`centre.js` | 四象限、需求池、机会挖掘和报告界面 |
+| 分析 Skill | `server/skills/`、`server/services/insight-model.js` | 整体需求分析、应用机会挖掘的指导文档、输出约束与校验 |
 | HTTP 路由 | `server/routes/` | 参数校验、资源聚合、导出和任务触发 |
 | 领域服务 | `server/services/` | 调研生命周期、案例、AI 评估、机会模型和工作簿 |
 | 持久化 | `server/db.js` | 表结构、WAL、外键、等待超时 |
 
-`server/services/calc.js` 是初筛与时长的后端规则源；`public/js/calc.js` 是浏览器即时反馈镜像。`public/js/model.js` 中的场景与阶段规则同时被后端导入，减少前后端口径漂移。
+`server/services/calc.js` 是预计工时与阶段规则的后端源；`public/js/calc.js` 是浏览器即时反馈镜像。`public/js/model.js` 中的场景与阶段规则同时被后端导入，减少前后端口径漂移。分析模型直接加载 `server/skills/` 下的两个 Skill 文档和对应 JSON 契约。
 
 ## 3. 请求与数据流
 
@@ -49,13 +50,12 @@
 | 表组 | 表 | 用途 |
 | --- | --- | --- |
 | 调研主体 | `surveys`、`activities`、`requirements` | 统一六阶段记录与子资源；在用 AI 场景随 `survey_details` 快照保存 |
-| 扩展状态 | `survey_details` | 工作事项、重点场景、工时确认、批次、修订号和计时 |
+| 扩展状态 | `survey_details` | 工作事项、重点场景、预计工时、批次、修订号和计时 |
 | 修订历史 | `survey_versions` | 提交快照与重开时间 |
-| 人工评审 | `survey_reviews` | 接口、技术、成本的人工评分 |
-| 历史迁移 | `quick_surveys`、`quick_settings`、`quick_reviews`、`imported_surveys` | 旧问卷兼容与幂等导入 |
 | 案例 | `case_edits` | 本地案例修订覆盖 |
 | AI 结果 | `ai_results`、`ai_runs` | 缓存结果、任务进度和 token |
 | 人工决策 | `ai_decisions`、`ai_review_log`、`ai_pilots` | 当前决定、历史与试点记录 |
+| 基础配置 | `quick_settings` | V3 选项字典、岗位名称与部门岗位关系 |
 
 数据库启用 `foreign_keys=ON`、`busy_timeout=5000`、WAL 和 `synchronous=NORMAL`。删除调研会级联清理其活动、需求、详情、版本和分析记录。
 
@@ -80,20 +80,18 @@
 - `GET/PATCH/DELETE /api/surveys/:id`
 - `PATCH /api/surveys/:id/draft`
 - `POST /api/surveys/:id/duplicate`
-- `POST /api/surveys/:id/apply-preset`
 - `POST /api/surveys/:id/reopen`
 - `POST /api/surveys/:id/submit`
 - 活动：`/:id/activities`、`/:id/activities/bulk`、`/:id/activities/:aid`
 - 需求：`/:id/requirements`、`/:id/requirements/:rid`
 - 案例：`/:id/cases`、`/api/cases/:sid`
-- 两段式工作流：`/:id/work-items/preview`、`/:id/work-items`、`/:id/activities/preview`、`/:id/activities/generate`
-- 旧版拆解兼容：`/:id/breakdown`；新填写界面不再调用
+- V3 工作流：`/:id/work-items/preview`、`/:id/work-items`、`/:id/activities/preview`、`/:id/activities/generate`
 - 需求草案：`/:id/describe-demand`
 
 ### 导出与配置
 
-- `GET /api/surveys/export?format=xlsx|summary|activities|requirements|json`
-- `GET /api/surveys/:id/export?format=json|md|csv-activities|csv-requirements`
+- `GET /api/surveys/export?format=xlsx|summary|activities|requirements|aiScenarios|json`
+- `GET /api/surveys/:id/export?format=json|md|csv-activities|csv-requirements|csv-ai-scenarios`
 - `/api/quick/settings` 维护基础配置
 - `/api/quick/library` 读取和修订内部案例
 - `/api/quick/records`、`/report`、`/insights` 和 `/insight-job` 支撑分析界面
@@ -104,23 +102,22 @@
 
 ### 工时与初筛
 
-- 年工时上界 = 月发生次数 × 单次分钟 ÷ 60 × 12，保留 1 位小数。
-- 工时三项都必须大于 0；数字接口上限为 1,000,000，防止非有限值污染汇总。
-- 初筛六项：工时完整、年工时 ≥ 40、不涉敏、数据可得、标准流程、有交付物。
-- 候选优先级阈值为 120 h 与 60 h，仅用于初筛，不替代管理决策。
+- 预计年工时 = 月发生次数 × 单次分钟 ÷ 60 × 12，保留 1 位小数。
+- 月次数和单次耗时都必须大于 0；数字接口上限为 1,000,000，防止非有限值污染汇总。
+- 已纳入且已填预计工时的活动进入合计；未填工时单独计数，不冒充 0。
+- 分析工作簿固定输出 10 张 V3 表，不再包含候选场景、团队工时上界、数据准备和人工专业评估列。
 
 ### 场景与提交
 
-- 每个重点场景提交时必须填写痛点、资料、AI 动作和预期结果四段文本；试点评估不再采集，历史快照字段继续兼容。
+- 每个重点场景提交时必须填写痛点、资料、AI 动作、预期结果和是否有 SOP。
 - 活动新增或修改内容后，后台使用中文二元组相似度为职责自动匹配；独立需求新增或补充内容后，以同样方式自动关联已纳入活动。
 - 新调研只根据「日常工作与具体事项」调用 AI 提取 `workItems`，再由确认后的工作事项生成业务活动；活动保存 `workItemIds` 和 `aiGenerated`，不读取岗位模板或案例库。
 - 重复拆解工作事项时采用增量追加：后端按规范化标题和中文二元组相似度识别重复项，重复项合并说明与依据并保留原 ID。
 - 工作事项预览缓存绑定原文，业务活动预览缓存绑定工作事项 ID 和内容摘要；原文或事项变化后旧预览返回 409。
 - 浏览器进入第三阶段时自动串联业务活动预览与确认，不提供第 2 阶段人工确认界面；工作事项签名与已生成活动一致时跳过重复模型调用。
-- 在用 AI 场景只采集是否已有 SOP，不再要求 SOP 细则或主要产品形态；智能体与 Skill 分别作答，嵌入业务系统只判断是否嵌入，不采集系统名称或集成方式。
+- 在用 AI 场景只采集名称、使用状态、场景内容、是否有 SOP、是否智能体、是否 Skill、是否软硬件结合和是否嵌入业务系统。
 - 第 4 阶段重点活动保存 `sopStatus`，独立需求在 `requirements.has_sop` 保存“有 / 没有 / 不确定”；旧库启动时自动补充缺失列。
-- 历史数据若仍标记生产写入，必须提供系统名称及字段表或接口说明；新界面不再采集该字段。
-- 提交前同时检查传统字段和扩展场景字段，前后端使用同一规则模块。
+- 研究库按 V3 单一口径运行，不导入旧问卷、旧模板或旧分析结果；提交前由前后端共同使用 V3 规则模块校验。
 
 ### AI 评估与收益
 
@@ -143,5 +140,5 @@
 - 新增业务字段时同时更新 SQLite 列、行映射、`survey_details` 校验、前端表单和导出。
 - 新增计算规则时先改 `server/services/calc.js`，再同步浏览器镜像与测试。
 - 新增模型任务时使用输入摘要作为缓存键，保留任务状态、错误处理和明确的数据边界。
-- 修改模板 ID 或活动 ID 时必须兼容历史导入、岗位职责关联和快照。
+- 修改岗位 ID 或活动 ID 时必须保留工作事项关联、修订版本和分析结果追溯。
 - 修改 API 写方法时保持同源限制、版本冲突、提交冻结和事务语义。

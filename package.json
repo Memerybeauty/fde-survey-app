@@ -1,8 +1,8 @@
 {
   "name": "fde-survey-app",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "九典 AI 业务调研（FDE 版）— 前后端完整项目：岗位调研 5 阶段填写、工时初筛、本地案例匹配、汇总提交与导出",
+  "description": "九典 AI 业务调研（FDE 版）V3：六阶段岗位调研、预计工时、AI 需求、在用 AI 场景、V3 基础数据与分析导出",
   "type": "module",
   "main": "server/index.js",
   "scripts": {

@@ -136,26 +136,11 @@ export function direction(a) {
 const filled = (v) => typeof v === 'string' && !!v.trim();
 const list = (v) => Array.isArray(v) && v.length > 0 && v.every(filled);
 export function sceneError(a) {
-    if (a.production==='是' && (!filled(a.productionSystem) || !(filled(a.productionFields)||filled(a.productionApi))))
-      return (a.name+' · 请填写生产系统名称，并提供字段表或接口说明');
-    if (!list(a.pains) || a.pains.length > 3)
-      return (a.name + ' · 请选择主要痛点');
-    if (
-      ![a.inputs, a.actions, a.outputs].every(list) ||
-      a.actions.length > 3 ||
-      (a.access && !dataChoices.includes(a.access)) ||
-      (a.rule && !rules.includes(a.rule)) ||
-      (a.risk && !risks.includes(a.risk)) ||
-      (a.production && !['是', '否', '不确定'].includes(a.production)) ||
-      (a.risk === '涉及' && !list(a.sensitiveTypes)) ||
-      (a.benefit && !benefits.includes(a.benefit)) ||
-      (a.card && (!a.response || verified(a)) &&
-        !['title', 'problem', 'input', 'output', 'acceptance'].every((k) =>
-          filled(a.card[k])
-        ))
-    )
-      return (a.name + ' · 请补全场景问题');
-    return '';
+  if (!list(a.pains)) return (a.name + ' · 请填写痛点描述');
+  if (!list(a.inputs)) return (a.name + ' · 请填写用到哪些资料');
+  if (!list(a.actions)) return (a.name + ' · 请填写希望 AI 帮忙做什么');
+  if (!list(a.outputs)) return (a.name + ' · 请填写希望得到什么结果');
+  return '';
 }
 export function issues(s) {
   const errors = Array.from({ length: 6 }, () => []);
@@ -167,15 +152,9 @@ export function issues(s) {
   const items = active(s),
     selected = focus(s);
   const workItems = Array.isArray(s.workItems) ? s.workItems : [];
-  const newFlowReady = workItems.some((item) => filled(item?.title));
-  const legacyReady = !workItems.length && !!String(s.positioning || '').trim() && (s.duties || []).length > 0;
-  if (!newFlowReady && !legacyReady)
+  if (!workItems.some((item) => filled(item?.title)))
     errors[1].push(workItems.length ? '请至少保留 1 条有名称的工作事项' : '请填写日常工作与具体事项，并先用 AI 拆出工作事项');
   if (!items.length) errors[2].push('请至少纳入一项工作');
-  for (const a of items) {
-    if (a.checked && (a.source === '待核定' ? !filled(a.reason) : !workload(a, s.config)))
-      errors[2].push(a.name + ' · 请修改工时或补充待核定原因');
-  }
   for (const a of selected) {
     const error = sceneError(a);
     if (error) errors[3].push(error);
@@ -187,20 +166,9 @@ export function issues(s) {
 }
 export function warnings(s) {
   const out = [];
-  if (total(s) > s.config.days * s.config.hours) out.push('年工时超过配置容量，请核对是否重复');
   for (const a of active(s)) {
-    if (!confirmedHours(a, s.config)) out.push(a.name + ' · 工时待核定');
-    else if (a.minutes > 720 || workload(a, s.config) > s.config.days * s.config.hours)
+    if (a.hoursFilled && (a.minutes > 720 || (a.annualHours || 0) > s.config.days * s.config.hours))
       out.push(a.name + ' · 请复核耗时单位');
-    if (
-      a.focus &&
-      (a.access !== '直接获取' ||
-        a.risk !== '不涉及' ||
-        a.production !== '否' ||
-        a.response === '待沟通' ||
-        a.benefit === '无法判断')
-    )
-      out.push(a.name + ' · 需复核数据、风险或收益');
   }
   return out;
 }

@@ -389,7 +389,7 @@ body:has(main.quick) #toastHost:not(:empty) {
 .centre{gap:14px;container-type:inline-size}
 .quick .centre>.card,.quick .centre .stats{margin:0}
 .centre .op-nav,.centre .op-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-.centre .op-nav{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:5px;background:var(--panel);border:1px solid var(--line-2);border-radius:14px}
+.centre .op-nav{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:5px;background:var(--panel);border:1px solid var(--line-2);border-radius:14px}
 .op-nav button.btn{height:auto;min-height:42px;font-size:15px;white-space:normal;border-color:transparent}
 .op-nav button.btn--primary-soft{background:var(--blue-2);color:white}
 .centre [data-progress]:empty{display:none}

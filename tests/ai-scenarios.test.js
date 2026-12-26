@@ -14,9 +14,6 @@ const validScenario = () => ({
   status: '稳定使用',
   content: '法务上传合同后，AI 标记风险条款并给出修改建议。',
   hasSop: '有完整 SOP',
-  sopName: '',
-  sopSteps: '',
-  productForms: [],
   isAgent: '否',
   isSkill: '否',
   hardwareSoftware: '否',
@@ -28,20 +25,11 @@ test('在用 AI 场景字段校验覆盖 SOP、智能体、Skill、软硬件与�
   assert.match(scenarioError({ ...validScenario(), status: '' }), /使用状态/);
   assert.match(scenarioError({ ...validScenario(), content: '' }), /场景内容/);
   assert.equal(scenarioError(validScenario()), '', '选择有 SOP 也不再要求填写 SOP 细则');
-  assert.equal(scenarioError({ ...validScenario(), productForms: [] }), '', '不再要求产品形态');
   assert.match(scenarioError({ ...validScenario(), isAgent: '是', agentMode: '' }), /智能体工作方式/);
   assert.match(scenarioError({ ...validScenario(), isSkill: '' }), /是否为 Skill/);
   assert.match(scenarioError({ ...validScenario(), isSkill: '待确认' }), /是否为 Skill/);
-  assert.match(scenarioError({
-    ...validScenario(),
-    isAgent: undefined,
-    primaryForm: '智能体（Agent）',
-    productForms: ['智能体（Agent）'],
-    agentMode: ''
-  }), /智能体工作方式/, '旧记录仍可从产品形态识别智能体');
   assert.match(scenarioError({ ...validScenario(), hardwareSoftware: '是', hardwareDetails: '' }), /软硬件组成/);
-  assert.equal(scenarioError({ ...validScenario(), embeddedInSystem: '是', embeddedSystems: '', integrationMode: '' }), '', '嵌入业务系统不再要求系统名称或集成方式');
-  assert.equal(scenarioError({ ...validScenario(), embeddedInSystem: '是', embeddedSystems: 'OA', integrationMode: '' }), '');
+  assert.equal(scenarioError({ ...validScenario(), embeddedInSystem: '是' }), '');
   assert.equal(scenarioError({
     ...validScenario(),
     isAgent: '是',
@@ -78,8 +66,17 @@ test('API 保存在用 AI 场景，缺失时阻止提交，完整后可从 Markd
   try {
     const created = await call('POST', '/surveys', { integrated: true, role: '系统运维工程师' });
     const id = created.json.id;
-    await call('POST', `/surveys/${id}/apply-preset`, { roleId: 'sre' });
     let current = (await call('GET', `/surveys/${id}`)).json;
+    const { saveWorkItems } = await import('../server/services/breakdown.js');
+    saveWorkItems(ctx.service, id, [
+      { id: 'wi_monitor', title: '运行监控', description: '监控核心系统运行状态并记录异常' }
+    ]);
+    ctx.service.addActivity(id, {
+      name: '运行监控与异常记录',
+      description: '监控核心系统状态，记录告警并跟踪处理',
+      deliverable: '运行监控记录',
+      included: true
+    });
     await call('PATCH', `/surveys/${id}`, {
       profile: {
         employeeNo: 'AI-001', name: '场景填写人', department: '信息部', role: '系统运维工程师'
@@ -100,12 +97,7 @@ test('API 保存在用 AI 场景，缺失时阻止提交，完整后可从 Markd
       agentMode: '调用工具执行',
       hardwareSoftware: '是',
       hardwareDetails: '高拍仪 + 审查终端',
-      embeddedInSystem: '是',
-      embeddedSystems: 'OA、合同管理系统',
-      integrationMode: 'API 接口',
-      toolPlatform: '企业私有化模型 + DeepSeek',
-      effect: '单份初审从 20 分钟降到 5 分钟，法务负责最终确认。',
-      limitations: '扫描清晰度和条款版本会影响识别准确率。'
+      embeddedInSystem: '是'
     };
     form = { ...current.form, aiScenarioUse: '有', aiScenarios: [scenario] };
     const saved = await call('PATCH', `/surveys/${id}`, { form });
@@ -124,7 +116,7 @@ test('API 保存在用 AI 场景，缺失时阻止提交，完整后可从 Markd
     assert.ok(markdown.text.includes('调用工具执行'));
     assert.ok(markdown.text.includes('是否 Skill：是'));
     assert.ok(markdown.text.includes('高拍仪 + 审查终端'));
-    assert.ok(markdown.text.includes('合同管理系统'));
+    assert.doesNotMatch(markdown.text, /系统集成方式|嵌入的业务系统/);
 
     const csv = await call('GET', `/surveys/${id}/export?format=csv-ai-scenarios`);
     assert.equal(csv.status, 200);
@@ -138,14 +130,16 @@ test('API 保存在用 AI 场景，缺失时阻止提交，完整后可从 Markd
     assert.match(batch.text, /合同条款审查/);
 
     const json = await call('GET', `/surveys/${id}/export?format=json`);
-    assert.equal(json.json.form.aiScenarios[0].embeddedSystems, 'OA、合同管理系统');
+    assert.equal(json.json.form.aiScenarios[0].embeddedInSystem, '是');
+    assert.ok(!Object.hasOwn(json.json.form.aiScenarios[0], 'embeddedSystems'));
 
     const report = await call('GET', `/quick/report?id=${id}`);
     assert.equal(report.status, 200);
     assert.equal(report.json.在用AI场景.length, 2);
     assert.equal(report.json.在用AI场景[1][3], '合同条款审查');
-    assert.deepEqual(report.json.在用AI场景[1][12], []);
-    assert.equal(report.json.在用AI场景[1][15], '是');
+    assert.equal(report.json.在用AI场景[1][6], '有完整 SOP');
+    assert.equal(report.json.在用AI场景[1][9], '是');
+    assert.equal(report.json.在用AI场景[1][12], '是');
   } finally {
     await new Promise((resolve) => server.close(resolve));
     ctx.close();

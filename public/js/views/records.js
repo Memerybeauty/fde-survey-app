@@ -83,8 +83,8 @@ export function renderRecords(state) {
       <td>${it.paused?'<span class="badge badge--amber">待补充</span>':statusBadge(it.status)}</td>
       <td>${progressPips(it.progress)}</td>
       <td class="num">${it.metrics.includedCount} 条</td>
-      <td class="num c-green">${it.metrics.candidateCount} 条</td>
-      <td class="num">${fmt1(it.metrics.totalAnnualHours)} <small>h</small>${it.metrics.personalHours?'<span class="td-sub">个人 '+fmt1(it.metrics.personalHours)+' h</span>':''}</td>
+      <td class="num c-green">${it.metrics.focusCount || 0} 条</td>
+      <td class="num">${fmt1(it.metrics.totalAnnualHours)} <small>h</small></td>
       <td class="num">${it.metrics.requirementCount} 条</td>
       <td><span class="td-sub">${fmtDate(it.updatedAt)}</span></td>
       <td>${rowActions(it)}</td>
@@ -106,8 +106,8 @@ export function renderRecords(state) {
       <div class="record-card__metrics">
         <div><span>进度</span><b>${progressPips(it.progress)}</b></div>
         <div><span>已纳入</span><b>${it.metrics.includedCount} 条</b></div>
-        <div><span>候选场景</span><b class="c-green">${it.metrics.candidateCount} 条</b></div>
-        <div><span>年工时上界</span><b>${fmt1(it.metrics.totalAnnualHours)} h</b></div>
+        <div><span>希望改善</span><b class="c-green">${it.metrics.focusCount || 0} 条</b></div>
+        <div><span>预计年工时</span><b>${fmt1(it.metrics.totalAnnualHours)} h</b></div>
         <div><span>AI 需求</span><b>${it.metrics.requirementCount} 条</b></div>
       </div>
       <div class="record-card__foot">
@@ -136,13 +136,13 @@ export function renderRecords(state) {
         <div class="records-card__head">${toolbar}</div>
         ${items.length ? `
           <div class="analysis-export">
-            <div><b>导出筛选结果 · ${items.length} 份</b><div class="td-sub">工时按个人与团队分列，工作簿包含 13 张表。文件含个人信息，请妥善保管。</div></div>
+            <div><b>导出筛选结果 · ${items.length} 份</b><div class="td-sub">按 V3 调研口径导出，工作簿包含 10 张分析表。文件含个人信息，请妥善保管。</div></div>
             <div class="analysis-links">${exports}</div>
           </div>
           <div class="table-wrap records-table-wrap">
             <table class="data-table records-table">
               <thead><tr>
-                <th>填写人</th><th>部门 / 岗位</th><th>状态</th><th>进度</th><th class="num">已纳入</th><th class="num">候选场景</th><th class="num">年工时上界</th><th class="num">AI 需求</th><th>更新时间</th><th>操作</th>
+                <th>填写人</th><th>部门 / 岗位</th><th>状态</th><th>进度</th><th class="num">已纳入</th><th class="num">希望改善</th><th class="num">预计年工时</th><th class="num">AI 需求</th><th>更新时间</th><th>操作</th>
               </tr></thead>
               <tbody>${tableRows}</tbody>
             </table>

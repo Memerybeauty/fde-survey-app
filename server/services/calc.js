@@ -19,13 +19,13 @@ export function toNum(v) {
 }
 
 export function hasHours(a) {
-  return toNum(a.monthlyCount) > 0 && toNum(a.minutes) > 0 && toNum(a.people) > 0;
+  return toNum(a.monthlyCount) > 0 && toNum(a.minutes) > 0;
 }
 
-/** 年工时上界 = 月次数 × 单次耗时 × 人数 ÷ 60 × 12 */
+/** V3 预计年工时 = 月次数 × 单次耗时 ÷ 60 × 12 */
 export function annualHours(a) {
   if (!hasHours(a)) return 0;
-  const raw = (Number(a.monthlyCount) * Number(a.minutes) * Number(a.people) / 60) * 12;
+  const raw = (Number(a.monthlyCount) * Number(a.minutes) / 60) * 12;
   return Math.round(raw * 10) / 10;
 }
 
@@ -51,25 +51,10 @@ export function priorityOf(hours) {
 export function evaluateActivity(a) {
   const hours = annualHours(a);
   const hoursFilled = hasHours(a);
-  const checklist = {
-    hoursFilled,
-    minHours: hoursFilled && hours >= THRESHOLDS.minAnnualHours,
-    notSensitive: !a.sensitive,
-    dataAccessible: a.dataForm !== 'none' && !!a.dataForm,
-    standardProcess: !!a.standardProcess,
-    deliverable: !!(a.deliverable || '').trim()
-  };
-  const isCandidate = Object.values(checklist).every(Boolean);
-  const failed = Object.entries(checklist).filter(([, ok]) => !ok).map(([k]) => k);
   return {
     annualHours: hours,
     hoursFilled,
-    missingHours: !hoursFilled,
-    checklist,
-    failed,
-    isCandidate,
-    suggestedForm: isCandidate ? suggestForm(a, hours) : '—',
-    priority: isCandidate ? priorityOf(hours) : null
+    missingHours: !hoursFilled
   };
 }
 
@@ -83,13 +68,12 @@ export function isRequirementComplete(r) {
 
 export function computeMetrics(activities, requirements) {
   const included = activities.filter(a => a.included);
-  const candidates = included.filter(a => a.isCandidate);
   const totalAnnualHours = Math.round(included.reduce((s, a) => s + (a.annualHours || 0), 0) * 10) / 10;
   return {
     totalActivities: activities.length,
     includedCount: included.length,
     notIncludedCount: activities.length - included.length,
-    candidateCount: candidates.length,
+    candidateCount: 0,
     pendingCount: activities.filter(a => a.missingHours).length,
     totalAnnualHours,
     requirementCount: requirements.length,
@@ -98,7 +82,7 @@ export function computeMetrics(activities, requirements) {
       all: activities.length,
       included: included.length,
       excluded: activities.length - included.length,
-      candidates: candidates.length,
+      candidates: 0,
       pending: activities.filter(a => a.missingHours).length
     }
   };

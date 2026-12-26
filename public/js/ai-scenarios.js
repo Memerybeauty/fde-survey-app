@@ -1,47 +1,20 @@
 export const aiScenarioUseOptions = ['有', '无'];
 export const aiScenarioStatuses = ['稳定使用', '试点使用', '阶段性使用'];
-export const aiScenarioScopes = ['本人', '团队', '跨部门', '全公司'];
-export const aiScenarioFrequencies = ['每天', '每周', '每月', '不定期'];
 export const aiScenarioSopOptions = ['有完整 SOP', '有部分 SOP', '没有 SOP', '不清楚'];
-export const aiProductForms = [
-  '对话助手 / 问答',
-  '办公助手 / Copilot',
-  '工作流 / 自动化',
-  'RPA + AI',
-  '专用模型 / 算法',
-  '自研应用 / 平台',
-  '第三方 SaaS',
-  '其他'
-];
-export const aiPrimaryProductForms = [
-  '对话助手 / 问答',
-  '办公助手 / Copilot',
-  '智能体（Agent）',
-  '工作流 / 自动化',
-  'RPA + AI',
-  '专用模型 / 算法',
-  '自研应用 / 平台',
-  '第三方 SaaS',
-  '其他'
-];
 export const aiAgentModes = ['问答或建议辅助', '调用工具执行', '多步骤自主执行', '不确定'];
 export const aiTriStates = ['是', '否', '不确定'];
-export const aiIntegrationModes = [
-  '系统原生功能',
-  '插件 / 侧边栏 / 浮窗',
-  'API 接口',
-  '数据同步 / 批处理',
-  '独立客户端',
-  '硬件接口',
-  '其他',
-  '不确定'
-];
 
 export const scenarioTextFields = [
-  'name', 'status', 'content', 'scope', 'frequency', 'linkedActivityId',
-  'hasSop', 'sopName', 'sopSteps', 'primaryForm', 'productOther', 'isAgent', 'isSkill', 'agentMode',
-  'hardwareSoftware', 'hardwareDetails', 'embeddedInSystem', 'embeddedSystems',
-  'integrationMode', 'toolPlatform', 'effect', 'limitations'
+  'name',
+  'status',
+  'content',
+  'hasSop',
+  'isAgent',
+  'agentMode',
+  'isSkill',
+  'hardwareSoftware',
+  'hardwareDetails',
+  'embeddedInSystem'
 ];
 
 export function newAiScenario(id = 'sc_' + crypto.randomUUID()) {
@@ -50,27 +23,13 @@ export function newAiScenario(id = 'sc_' + crypto.randomUUID()) {
     name: '',
     status: '',
     content: '',
-    scope: '',
-    frequency: '',
-    linkedActivityId: '',
     hasSop: '不清楚',
-    sopName: '',
-    sopSteps: '',
-    primaryForm: '',
-    secondaryForms: [],
-    productForms: [],
-    productOther: '',
     isAgent: '不确定',
-    isSkill: '不确定',
     agentMode: '',
+    isSkill: '不确定',
     hardwareSoftware: '不确定',
     hardwareDetails: '',
-    embeddedInSystem: '不确定',
-    embeddedSystems: '',
-    integrationMode: '',
-    toolPlatform: '',
-    effect: '',
-    limitations: ''
+    embeddedInSystem: '不确定'
   };
 }
 
@@ -79,23 +38,18 @@ const oneOf = (value, options) => options.includes(value);
 
 export function scenarioError(scenario = {}) {
   scenario ||= {};
-  const legacyAgent = scenario.primaryForm === '智能体（Agent）' || scenario.productForms?.includes('智能体（Agent）');
-  const agent = scenario.isAgent === undefined || scenario.isAgent === '' ? (legacyAgent ? '是' : '不确定') : scenario.isAgent;
-  const isSkill = scenario.isSkill ?? '不确定';
   if (!filled(scenario.name)) return '场景名称不能为空';
   if (!oneOf(scenario.status, aiScenarioStatuses)) return `${scenario.name} · 请选择使用状态`;
   if (!filled(scenario.content)) return `${scenario.name} · 请说明场景内容`;
   if (!oneOf(scenario.hasSop, aiScenarioSopOptions)) return `${scenario.name} · 请选择是否有 SOP`;
-  if (!oneOf(agent, aiTriStates)) return `${scenario.name} · 请选择是否为智能体`;
-  if (!oneOf(isSkill, aiTriStates)) return `${scenario.name} · 请选择是否为 Skill`;
-  if (agent === '是' && !oneOf(scenario.agentMode, aiAgentModes))
+  if (!oneOf(scenario.isAgent, aiTriStates)) return `${scenario.name} · 请选择是否为智能体`;
+  if (scenario.isAgent === '是' && !oneOf(scenario.agentMode, aiAgentModes))
     return `${scenario.name} · 请选择智能体工作方式`;
-  if (!oneOf(scenario.hardwareSoftware, aiTriStates))
-    return `${scenario.name} · 请选择是否软硬件结合`;
+  if (!oneOf(scenario.isSkill, aiTriStates)) return `${scenario.name} · 请选择是否为 Skill`;
+  if (!oneOf(scenario.hardwareSoftware, aiTriStates)) return `${scenario.name} · 请选择是否软硬件结合`;
   if (scenario.hardwareSoftware === '是' && !filled(scenario.hardwareDetails))
     return `${scenario.name} · 请说明软硬件组成`;
-  if (!oneOf(scenario.embeddedInSystem, aiTriStates))
-    return `${scenario.name} · 请选择是否嵌入业务系统`;
+  if (!oneOf(scenario.embeddedInSystem, aiTriStates)) return `${scenario.name} · 请选择是否嵌入业务系统`;
   return '';
 }
 
@@ -116,10 +70,6 @@ export function isAiScenarioListShape(value) {
   return Array.isArray(value) && value.every((scenario) =>
     scenario && typeof scenario === 'object' && !Array.isArray(scenario) &&
     typeof scenario.id === 'string' &&
-    scenarioTextFields.every((key) => scenario[key] === undefined || typeof scenario[key] === 'string') &&
-    (scenario.productForms === undefined ||
-      (Array.isArray(scenario.productForms) && scenario.productForms.every((item) => typeof item === 'string'))) &&
-    (scenario.secondaryForms === undefined ||
-      (Array.isArray(scenario.secondaryForms) && scenario.secondaryForms.every((item) => typeof item === 'string')))
+    scenarioTextFields.every((key) => scenario[key] === undefined || typeof scenario[key] === 'string')
   );
 }

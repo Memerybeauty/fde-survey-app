@@ -5,15 +5,12 @@ const zones=['优先实施 · 双高','重点攻关 · 高价值','快速提效 
 const key=row=>JSON.stringify(row.slice(0,2));
 
 export function distribution(report) {
-  const scores=new Map(report.AI机会评估.slice(1).map(row=>[key(row),row]));
   return report.AI需求池.slice(1).map((row,i)=>{
-    // A standalone requirement linked to the same activity has no independent score.
-    const score=!row.detail&&['本人确认','修改确认','自动生成'].includes(row[2]) ? scores.get(key(row)) : null;
     const ai=Number.isFinite(row[12])&&Number.isFinite(row[13]);
-    const x=ai?row[13]:score?.[8], y=ai?row[12]:score?.[7];
+    const x=ai?row[13]:null, y=ai?row[12]:null;
     const empty=!row.slice(3,8).some(v=>String(v??'').trim());
     const zone=Number.isFinite(x)&&Number.isFinite(y)? (y>=60?0:2)+(x>=60?0:1):4;
-    return {i,row,score,x,y,zone,ai,empty};
+    return {i,row,score:null,x,y,zone,ai,empty};
   });
 }
 
@@ -108,20 +105,18 @@ export function detailChart(tab,rows,report) {
   const columns={
     调研概览:['调研状态',(report.人员画像 || []).slice(1),7,'份'],
     人员画像:['部门分布',data,2,'份'],
-    岗位职责:['职责分布',data,2],
-    业务活动明细:['已纳入活动 · 业务类别',data.filter(r=>r[4]==='是'),19],
-    业务痛点:['痛点影响程度',data,4],
+    工作事项:['工作事项分布',data,2,'项'],
+    业务痛点:['高频痛点',data,3,'条'],
     AI需求池:['需求状态分布',data,2],
-    在用AI场景:['在用 AI 场景 · 使用状态',data,4],
-    AI机会评估:['专业评估建议',data,10],
-    数据准备清单:['资料获取方式',data,4],
+    在用AI场景:['在用 AI 场景 · 使用状态',data,4,'项'],
     待补充事项:['待补充事项 · 按岗位',data,1]
   };
   if(columns[tab]) {
     const [title,source,index,unit]=columns[tab];
     return bars(title,source.map(r=>r[index]),unit);
   }
-  if(tab==='工作量分析') return bars('已确认个人年工时 · 按岗位',data.map(r=>[r[1],r[4]]),'小时',true);
+  if(tab==='业务活动明细') return bars('已纳入活动 · 预计年工时',data.filter(r=>r[5]==='是').map(r=>[r[2],Number(r[9])||0]),'小时',true);
+  if(tab==='工作量分析') return bars('预计年工时 · 按岗位',data.map(r=>[r[1],Number(r[6])||0]),'小时',true);
   if(tab==='共性需求') return bars('共性需求 · 需求数',data.map(r=>[r[0],r[1]]),'项',true);
   if(tab==='指标口径') return bars('各阶段平均填写时长',data.filter(r=>r[0].endsWith('平均秒数')).map(r=>[r[0].replace('平均秒数',''),r[1]]),'秒',true);
   return '';
@@ -163,9 +158,9 @@ function stages(report) {
   return panel('六阶段平均用时',`<div class="stage-track">${rows.map((r,i)=>`<i style="width:${100*r[1]/total}%;background:${colors[i%colors.length]}"></i>`).join('')}</div>
     ${rows.map(([label,n],i)=>`<div class="ring-legend"><i style="background:${colors[i]}"></i>${esc(label.replace('平均秒数',''))}<b>${Math.floor(n/60)} 分 ${n%60} 秒</b></div>`).join('')}`);
 }
-function flow(rows) {
+function flow(rows, demands) {
   const steps=['已纳入业务活动','希望改善','已形成需求'];
-  const totals=[rows.filter(r=>r[4]==='是').length,rows.filter(r=>r[20]==='是').length];
+  const totals=[rows.filter(r=>r[5]==='是').length,rows.filter(r=>r[6]==='是').length,demands.length];
   return {steps,totals};
 }
 
@@ -191,10 +186,10 @@ export function adoptedSummary(report = {}) {
     confirmedCount,
     scenarioSurveys,
     adoptionRate: confirmedCount ? Math.round(withUseCount * 100 / confirmedCount) : null,
-    agentCount: scenarios.filter((row) => row[14] === '是').length,
-    skillCount: scenarios.filter((row) => row[15] === '是').length,
-    hardwareCount: scenarios.filter((row) => row[17] === '是').length,
-    embeddedCount: scenarios.filter((row) => row[19] === '是').length
+    agentCount: scenarios.filter((row) => row[7] === '是').length,
+    skillCount: scenarios.filter((row) => row[9] === '是').length,
+    hardwareCount: scenarios.filter((row) => row[10] === '是').length,
+    embeddedCount: scenarios.filter((row) => row[12] === '是').length
   };
 }
 
@@ -226,24 +221,23 @@ export function adoptedAnalysis(report = {}) {
       <td>${esc([profile.department, profile.role].filter(Boolean).join(' · ') || row[0])}</td>
       <td><b>${esc(row[3] || '未命名场景')}</b></td>
       <td>${esc(row[4] || '—')}</td>
+      <td>${esc(row[6] || '—')}</td>
       <td>${esc(row[9] || '—')}</td>
-      <td>${esc(row[15] || '—')}</td>
-      <td>${esc(row[14] || '—')}${row[16] ? ' · ' + esc(row[16]) : ''}</td>
-      <td>${esc(row[17] || '—')}</td>
-      <td>${esc(row[19] || '—')}</td>
-      <td>${esc(row[22] || '—')}</td>
+      <td>${esc(row[7] || '—')}${row[8] ? ' · ' + esc(row[8]) : ''}</td>
+      <td>${esc(row[10] || '—')}${row[11] ? ' · ' + esc(row[11]) : ''}</td>
+      <td>${esc(row[12] || '—')}</td>
     </tr>`;
   }).join('');
   return kpis + `
     <div class="charts">
       ${ring('使用状态', scenarios.map((row) => row[4]))}
-      ${ring('SOP 覆盖情况', scenarios.map((row) => row[9]))}
-      ${ring('是否为 Skill', scenarios.map((row) => row[15]))}
+      ${ring('SOP 覆盖情况', scenarios.map((row) => row[6]))}
+      ${ring('是否为 Skill', scenarios.map((row) => row[9]))}
     </div>
     <div class="charts">
-      ${ring('是否智能体', scenarios.map((row) => row[14]))}
-      ${ring('是否软硬件结合', scenarios.map((row) => row[17]))}
-      ${ring('是否嵌入业务系统', scenarios.map((row) => row[19]))}
+      ${ring('是否智能体', scenarios.map((row) => row[7]))}
+      ${ring('是否软硬件结合', scenarios.map((row) => row[10]))}
+      ${ring('是否嵌入业务系统', scenarios.map((row) => row[12]))}
     </div>
     <div class="charts">
       ${bars('场景分布 · 按岗位', roles)}
@@ -251,7 +245,7 @@ export function adoptedAnalysis(report = {}) {
     <details class="card pad adopted-scenarios" data-keep="adopted-scenarios">
       <summary>查看在用 AI 场景明细 · ${scenarios.length} 项</summary>
       <div class="scroll"><table>
-        <thead><tr><th>部门 / 岗位</th><th>场景</th><th>使用状态</th><th>SOP</th><th>Skill</th><th>智能体</th><th>软硬件结合</th><th>系统嵌入</th><th>工具 / 模型</th></tr></thead>
+        <thead><tr><th>部门 / 岗位</th><th>场景</th><th>使用状态</th><th>SOP</th><th>Skill</th><th>智能体</th><th>软硬件结合</th><th>系统嵌入</th></tr></thead>
         <tbody>${details}</tbody>
       </table></div>
       <small>以上按当前已应用筛选条件统计；同一调研可记录多个场景。</small>
@@ -259,33 +253,24 @@ export function adoptedAnalysis(report = {}) {
 }
 
 export function dashboard(report) {
-  const rows=name=>report[name].slice(1);
-  const profiles=rows('人员画像'), opportunities=rows('AI机会评估'), readiness=rows('数据准备清单');
-  const {steps,totals}=flow(rows('业务活动明细'));
-  totals.push(opportunities.length);
+  const rows=name=>(report[name]||[[]]).slice(1);
+  const profiles=rows('人员画像'), demands=rows('AI需求池'), activities=rows('业务活动明细');
+  const {steps,totals}=flow(activities,demands);
   const funnel=panel('业务活动转化',steps.map((name,i)=>`<div class="funnel-step" style="width:${Math.max(42,100*totals[i]/(totals[0]||1))}%;background:${colors[[1,3,0][i]]}">${name}　${totals[i]}</div>`).join('')+'<small>按活动统计，不含单独填写的需求。</small>');
   const gaps=rows('待补充事项').map(r=>String(r[2]).split(' · ').at(-1));
-  const review=opportunities.map((r,i)=>`<div class="review-card"><b>${esc(r[2])}</b>
-    <small>${esc(r[10])} · 评估覆盖 ${r[9]}%</small>
-    <div class="stage-track"><i style="width:${r[9]}%;background:${colors[0]}"></i></div>
-    <button class="btn btn--sm btn--ghost" data-do="review:${i+1}">专业评估</button></div>`).join('');
   return `<h3 class="board-title">需求结构与改善机会</h3><div class="charts">
-    ${funnel}${ring('需求状态分布',rows('AI需求池').map(r=>r[2]))}
-    ${bars('改善方向',rows('AI需求池').flatMap(r=>r[8]||[]).filter(Boolean))}
-    </div><div class="board-pair">${painMap(rows('业务痛点'))}
-    ${bars('共性需求 · 覆盖人数',rows('共性需求').map(r=>[r[0],r[3]]),'人',true)}</div>
+    ${funnel}${ring('需求状态分布',demands.map(r=>r[2]))}
+    ${ring('需求来源',demands.map(r=>r[9]))}
+    </div><div class="board-pair">${bars('高频痛点',rows('业务痛点').map(r=>r[3]),'条')}
+    ${ring('是否有 SOP',demands.map(r=>r[8]))}</div>
     <h3 class="board-title">已有 AI 场景分析</h3>
     <section id="adoptedAnalysis">${adoptedAnalysis(report)}</section>
     <h3 class="board-title">岗位投入与工作负荷</h3>
     <div class="board-pair">${detailChart('工作量分析',report.工作量分析,report)}
-    ${bars('职责 · 已确认个人年工时',rows('岗位职责').map(r=>[r[2],r[6]]),'小时',true)}</div>
+    ${bars('工作事项 · 关联活动数',rows('工作事项').map(r=>[r[2],Array.isArray(r[5])?r[5].length:0]),'项',true)}</div>
     <div class="charts">${detailChart('业务活动明细',report.业务活动明细,report)}
-    ${ring('AI 使用频率',profiles.map(r=>r[10]))}
+    ${ring('AI 使用频率',profiles.map(r=>r[8]))}
     ${bars('部门调研分布',profiles.map(r=>r[2]),'份')}</div>
-    <h3 class="board-title">实施条件与数据风险</h3>
-    <div class="charts">${ring('数据可得性',readiness.map(r=>r[4]))}
-    ${ring('敏感数据',readiness.map(r=>r[6]))}${ring('生产系统写入',readiness.map(r=>r[8]))}</div>
-    <div class="board-pair">${bars('待补充事项 · 按原因',gaps)}${stages(report)}</div>
-    <h3 class="board-title">专业评估 · ${opportunities.length} 项</h3>
-    <div class="review-grid">${review||'<small>暂无已形成需求的改善场景</small>'}</div><div id="review"></div>`;
+    <h3 class="board-title">待补充事项与填写用时</h3>
+    <div class="board-pair">${bars('待补充事项 · 按原因',gaps)}${stages(report)}</div>`;
 }

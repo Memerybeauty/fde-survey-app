@@ -1,6 +1,5 @@
 import {hasDemand,demandFields} from '../../public/js/requirement-content.js';
 import {qualityActivities} from '../../public/js/activity-quality.js';
-import { detailsFor } from './templates.js';
 import { nearestActivityId, nearestDutyId } from './breakdown.js';
 import {atomic,enrich,saveFields} from './integrated.js';
 import {issues,focus} from '../../public/js/model.js';
@@ -69,15 +68,15 @@ export class SurveyService {
   }
 
   roleById(id) {
-    return this.roles.find(r => r.id === id) || this.settings?.().templates.find(t => t.id === id) || null;
+    return this.roles.find(r => r.id === id) || this.settings?.().roles?.find(t => t.id === id) || null;
   }
 
   roleForLabel(label) {
     const l = str(label).trim();
     if (!l) return null;
-    const config=this.settings?.();
-    const configured=config?.templates.find(t=>t.label===l)||config?.baseRoles.find(t=>t.label===l);
-    return this.roleById(configured?.id)||this.roles.find(r => r.label === l || (r.names || []).includes(l)) || null;
+    const configured = this.settings?.().roles?.find((role) =>
+      role.label === l || (role.names || []).includes(l));
+    return configured || this.roles.find(r => r.label === l || (r.names || []).includes(l)) || null;
   }
 
   findEmployee(employeeNo) {
@@ -208,7 +207,9 @@ export class SurveyService {
     );
     if(payload.integrated){
       const f=this.aggregate(id).form;
-      f.department=f.config.department;f.section=f.config.section;f.batch=f.config.batch;
+      f.department=f.department || f.config.department;
+      f.section=f.section || f.config.section;
+      f.batch=f.batch || f.config.batch;
       this.db.prepare('UPDATE surveys SET department=? WHERE id=?').run(f.department,id);
       saveFields(this,id,f);
     }
@@ -221,6 +222,7 @@ export class SurveyService {
     sample.step = 1;
     sample.positioning = '';
     sample.requirements = [];
+    const config = this.settings();
     const workItems = [
       { id: 'wi_demo_1', title: '核对开发任务进度', description: '对照计划核对当前阶段、完成状态和进度偏差', sourceQuote: '每天核对开发任务进度' },
       { id: 'wi_demo_2', title: '记录问题与延期原因', description: '针对延期情况收集原因并记录相关问题', sourceQuote: '收集延期原因并记录问题' },
@@ -257,9 +259,16 @@ export class SurveyService {
     const signature = JSON.stringify(workItems.map(({ id, title, description, sourceQuote }) => [id, title, description, sourceQuote]));
     sample.duties = duties;
     sample.activities = dbActivities;
-    sample.form ||= { integrated: true };
     sample.form = {
-      ...sample.form,
+      integrated: true,
+      config,
+      section: config.section,
+      batch: config.batch,
+      systems: [],
+      usage: '偶尔',
+      times: [0, 0, 0, 0, 0, 0],
+      seconds: 0,
+      revision: 0,
       activities: structuredClone(formActivities),
       duties: structuredClone(duties),
       workItems: structuredClone(workItems),
@@ -271,6 +280,11 @@ export class SurveyService {
     };
     sample.profile = {
       ...sample.profile,
+      supervisor: '',
+      tools: [],
+      aiTools: Array.isArray(sample.profile.aiTools) ? sample.profile.aiTools : [],
+      models: Array.isArray(sample.profile.models) ? sample.profile.models : [],
+      surveyDate: today(),
       summary: '每天核对开发任务进度，收集延期原因并记录问题；每周汇总进度偏差，形成跟踪清单交给项目负责人复核。'
     };
     return atomic(this.db, () => this.copySurvey(sample));
@@ -344,54 +358,6 @@ export class SurveyService {
     sets.push('updated_at = ?'); vals.push(now());
     vals.push(id);
     this.db.prepare(`UPDATE surveys SET ${sets.join(', ')} WHERE id = ?`).run(...vals);
-    return this.aggregate(id);
-  }
-
-  applyPreset(id, roleId, opts = {}) {
-    const row = this.requireEditable(id);
-    const original = this.roleById(roleId) || this.roleForLabel(roleId);
-    const t=this.settings?.().templates.find(t=>t.id===original?.id);
-    const builtIn = this.roles.find(r => r.id === original?.id);
-    const role = t ? {
-      ...original, label: t.label, positioning: t.positioning, duties: t.duties,
-      // Only copy work defaults. Each survey must allocate its own activity IDs.
-      activities: t.activities.map(a => {
-        const initial = builtIn?.activities.find((_, j) => a.id === t.id + '-a' + (j + 1));
-        return {
-          ...initial, ...detailsFor(a.details || {}), description: a.description, category: a.category,
-          involved: a.included, source: 'preset',
-          people: initial && !a.peopleEdited ? initial.people : a.people || null,
-          name: a.name, monthlyCount: a.count || null, minutes: a.minutes || null,
-          systems: a.systems, dataUsed: a.materials, deliverable: a.deliverable
-        };
-      })
-    } : original;
-    if (!role) throw notFound('未找到对应的岗位模板');
-    const force = !!opts.force;
-    const ts = now();
-    const duties = normalizeDuties(row.duties_json ? parseJson(row.duties_json, []) : []);
-    const updates = [];
-    const vals = [];
-    if (force || !String(row.positioning || '').trim()) {
-      updates.push('positioning = ?'); vals.push(role.positioning || '');
-    }
-    if (force || duties.length === 0) {
-      updates.push('duties_json = ?'); vals.push(JSON.stringify(normalizeDuties(role.duties)));
-    }
-    if (!String(row.role || '').trim()) {
-      updates.push('role = ?'); vals.push(role.label);
-    }
-    if (!String(row.department || '').trim() && role.deptHint) {
-      updates.push('department = ?'); vals.push(role.deptHint);
-    }
-    updates.push('updated_at = ?'); vals.push(ts);
-    vals.push(id);
-    this.db.prepare(`UPDATE surveys SET ${updates.join(', ')} WHERE id = ?`).run(...vals);
-
-    const count = this.db.prepare('SELECT COUNT(*) AS n FROM activities WHERE survey_id = ?').get(id).n;
-    if (count === 0) {
-      role.activities.forEach((a, i) => this.insertActivity(id, Object.assign({}, a, { included: !!a.involved }), i + 1, ts));
-    }
     return this.aggregate(id);
   }
 
@@ -642,6 +608,8 @@ export class SurveyService {
     for (const f of [...demandFields,'form']) {
       if (patch[f] !== undefined) revised[f] = str(patch[f], f === 'name' ? 300 : 20000);
     }
+    if (patch.name !== undefined && !revised.name.trim())
+      throw unprocessable('需求名称不能为空', [{ field: 'name', message: '请填写需求名称' }]);
     if (!hasDemand(revised)) throw unprocessable('不能清空整条需求。请填写内容，或使用删除按钮移除需求');
     for (const f of [...demandFields,'form']) {
       if (patch[f] !== undefined) { sets.push(`${f} = ?`); vals.push(revised[f]); }
@@ -750,9 +718,7 @@ export class SurveyService {
       errors.push({ field: 'profile', message: '第一阶段未完成：工号、姓名、部门、岗位为必填' });
     }
     const workItems = Array.isArray(agg.form?.workItems) ? agg.form.workItems : [];
-    const newFlowReady = workItems.some((item) => String(item?.title || '').trim());
-    const legacyReady = !workItems.length && !!agg.positioning.trim() && agg.duties.length >= 1;
-    if (!newFlowReady && !legacyReady)
+    if (!workItems.some((item) => String(item?.title || '').trim()))
       errors.push({ field: 'position', message: '第二阶段未完成：请填写日常工作与具体事项，拆出工作事项并生成业务活动' });
     if (agg.metrics.includedCount < 1) {
       errors.push({ field: 'activities', message: '第三阶段未完成：请至少纳入 1 条业务活动' });
@@ -806,7 +772,7 @@ export class SurveyService {
         submitted: out.filter(x => x.status === 'submitted').length,
         drafts: out.filter(x => x.status === 'draft').length,
         totalAnnualHours: Math.round(out.reduce((s, x) => s + (x.metrics.totalAnnualHours || 0), 0) * 10) / 10,
-        totalCandidates: out.reduce((s, x) => s + (x.metrics.candidateCount || 0), 0),
+        totalFocus: out.reduce((s, x) => s + (x.metrics.focusCount || 0), 0),
         totalRequirements: out.reduce((s, x) => s + (x.metrics.requirementCount || 0), 0)
       }
     };

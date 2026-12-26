@@ -1,5 +1,4 @@
 import {esc as e} from './ui.js';
-import {causeMap} from './cause-map.js';
 import {matrix} from './analysis-charts.js';
 const uniq=a=>[...new Set(a)];
 const line=(k,v)=>v?`<p><b>${k}</b>　${e(v)}</p>`:'';
@@ -127,7 +126,7 @@ function mining({ideas,analyzed,total,items,job,available,missing},state){
   <span class="op-desc"><b>交付物</b>　${e(v.output)}</span>
   <span class="op-desc"><b>${v.screen?'筛选依据':'机会依据'}</b>　${e(v.screen?.reason||v.reason)}</span>
   ${meters(v.screen,undefined,true)}
-  <span class="op-line"><small>${e(v.cap)}</small><span class="op-more"></span></span></summary>
+  <span class="op-line"><small>${e(v.theme || v.kind)}</small><span class="op-more"></span></span></summary>
 
   <b>${e(v.status)} · ${e(v.kind)} · 难度 ${e(v.difficulty)}</b>
   ${line('筛选理由',v.screen?.reason)}${line('建议合并至',v.mergedInto)}${line('机会依据',v.reason)}${line('所需资料',v.input)}${line('交付物',v.output)}${line('实施路径',v.plan)}${line('试点验收',v.checks)}${line('风险',v.riskText)}${line('可推广至',v.reuse)}${line('已有需求',v.related)}${line('已关联',v.linked)}
@@ -163,7 +162,7 @@ function evaluation(items,dimensions,report,job,state){
  const row=v=>`<details class="op-tile contender" data-keep="demand${v.id}"><summary>
  <span class="op-line">${status(phase(v))}<small>#${v.index} · ${e(v.role)}</small></span>
  <strong class="op-title">${e(v.title||'未命名需求')}</strong>
- ${meters(v.score,v.allocated??null)}
+${meters(v.score)}
  <span class="op-desc">${e(v.gate==='可直接试点'?v.score?.plan:v.gateReason||'等待评分')}</span>
  <span class="op-more"></span></summary>
  ${line('判断依据',v.score?.reason)}${evidence(v,dimensions)}${pilot(v)}</details>`;
@@ -185,21 +184,21 @@ export function reportText(info){
 function executive(info){
  return `<section class="card pad" id="executive"><div class="spread"><h3>AI 综合决策报告</h3>${info.summary?button('exportSummary','导出报告 · Markdown'):button('strategy',info.missing?'二次筛选并生成报告':'生成决策报告',true)}</div>
  <p>当前 ${info.samples} 份调研 · ${info.items.filter(v=>v.gate==='可直接试点').length} 项可直接试点 · ${info.known} 项可估算。净节省扣除复核、异常和维护，重叠活动按最大单项净值分摊。</p>
- ${info.summary?`<p>${e(info.summary[0])}</p><details data-keep="summary"><summary>查看试点、共建与实施建议</summary>${info.sections.slice(1).map((s,i)=>line(s,info.summary[i+1])).join('')}</details>`:'<small>按当前筛选范围生成。已缓存结果自动复用，未评分需求需先完成评分。</small>'}</section>`;
+ ${info.summary?`<p>${e(info.summary[0])}</p><details data-keep="summary"><summary>查看整体判断、优先推进与实施建议</summary>${info.sections.slice(1).map((s,i)=>line(s,info.summary[i+1])).join('')}</details>`:'<small>由「整体需求分析」Skill 按当前筛选范围生成。已缓存结果自动复用，未评分需求需先完成评分。</small>'}</section>`;
 }
 export function centre(info,report,state,stats,query){
- const {items,ideas,groups,job,available,dimensions}=info;
+ const {items,ideas,job,available,dimensions}=info;
  for(const v of items)report.AI需求池[v.index].detail={...v,html:evidence(v,dimensions)};
- const panel=state.panel;
- const capabilities=uniq(items.map(v=>v.score?.cap).filter(Boolean));
- const overview=panel===2?[['覆盖岗位',rolesOf(items).length],['能力类别',capabilities.length],['跨岗能力',capabilities.filter(c=>rolesOf(items.filter(v=>v.score?.cap===c)).length>1).length],['可共建组合',groups.filter(g=>g.members.length>1).length]]:
- panel===3?[['已分析活动',info.analyzed],['待评审',ideas.filter(v=>v.status==='待评审').length],['优先推荐',ideas.filter(v=>v.priority&&v.status==='待评审').length],['已采纳',ideas.filter(v=>v.status==='已采纳').length]]:null;
+ const panel=state.panel===2?2:1;
+ const overview=panel===2?[['已分析活动',info.analyzed],['待评审',ideas.filter(v=>v.status==='待评审').length],['优先推荐',ideas.filter(v=>v.priority&&v.status==='待评审').length],['已采纳',ideas.filter(v=>v.status==='已采纳').length]]:null;
  const download=(n,label)=>`<a class="btn btn--ghost btn--sm" download href="/api/quick/insights?${e(query)}&format=xlsx&panel=${n}">${label}</a>`;
- return `<div class="centre"><div class="op-nav">${['01　需求与试点','02　跨岗共性与根因','03　应用机会评审'].map((v,i)=>button('panel:'+(i+1),v,panel===i+1)).join('')}</div>${stats(overview||[['有效需求',items.length],['高价值 · 高可行',items.filter(v=>v.high).length],['可直接试点',items.filter(v=>v.gate==='可直接试点').length],['预计净节省 · h/年',info.net??'—']])}
+ const skillText=(info.skills||[]).map(s=>`${s.name} v${s.version}`).join('、');
+ return `<div class="centre"><div class="op-nav">${['01　整体需求分析','02　应用机会挖掘'].map((v,i)=>button('panel:'+(i+1),v,panel===i+1)).join('')}</div>${stats(overview||[['有效需求',items.length],['高价值 · 高可行',items.filter(v=>v.high).length],['可直接试点',items.filter(v=>v.gate==='可直接试点').length],['预计净节省 · h/年',info.net??'—']])}
  <p data-progress>${job.running?'DeepSeek 正在分析…':''}</p>
- <div class="spread op-toolbar"><div class="op-actions"><button class="btn btn--ghost btn--sm" data-do="jumpReport">综合报告 ↓</button>${download(panel,'导出本板块')+download('','全部分析 · 8 张表')}</div>
+ <div class="spread op-toolbar"><div class="op-actions"><button class="btn btn--ghost btn--sm" data-do="jumpReport">综合报告 ↓</button>${download(panel,'导出本板块')+download('','全部分析 · 4 张表')}</div>
  <details class="op-rules" data-keep="rules"><summary>分析口径与运行记录${job.failed?' · 有任务失败':''}</summary>
- <p>${e(info.model)} · ${info.version}　${!available?'未配置 DeepSeek，仅显示缓存':job.total?`最近任务 · ${job.mode==='mine'?'机会挖掘':'评分与聚类'} ${job.done}/${job.total} · ${job.tokens} tokens · ${job.running?'处理中':job.error||'失败 '+job.failed+' 项'}`:'暂无运行记录'} ${info.pending&&!job.running&&available?button('filter','重试未完成分析'):''}</p>
- <p>建议按活动分组。预评两轴均达到 60 分按总分排序，每项活动优先推荐一条，最多十条。相似建议折叠保留。仅采纳后进入需求池。</p><p>${info.samples<2?'样本不足两份，不能推断跨岗位共性。':''}AI 结论供初筛，风险与权限需人工复核。资料 A 完整、B 基本、C 有限，空白及重复项不纳入。</p></details></div>
- ${panel===1?evaluation(items,dimensions,report,job,state):panel===2?causes(info,state,report):mining(info,state)}${executive(info)}</div>`;
+ <p><b>已启用 Skill：</b>${e(skillText)}</p>
+ <p>${e(info.model)} · ${info.version}　${!available?'未配置 DeepSeek，仅显示缓存':job.total?`最近任务 · ${job.mode==='mine'?'应用机会挖掘':'整体需求分析'} ${job.done}/${job.total} · ${job.tokens} tokens · ${job.running?'处理中':job.error||'失败 '+job.failed+' 项'}`:'暂无运行记录'} ${info.pending&&!job.running&&available?button('filter','重试未完成分析'):''}</p>
+ <p>建议按活动分组。预评两轴均达到 60 分按总分排序，每项活动优先推荐一条，最多十条。相似建议折叠保留。仅采纳后进入需求池。</p><p>AI 结论供初筛，风险与权限需人工复核。资料 A 完整、B 基本、C 有限，空白及重复项不纳入。</p></details></div>
+ ${panel===1?evaluation(items,dimensions,report,job,state):mining(info,state)}${executive(info)}</div>`;
 }

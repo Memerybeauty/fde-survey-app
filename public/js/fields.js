@@ -250,19 +250,6 @@ export function mount() {
   if (!edit()) return;
   const page = root.querySelector('.page--survey');
   if (!page) return;
-  const main = document.querySelector('.modal__main');
-  if (main && state.ui.modal?.type === 'activity' && !state.ui.modal.readOnly && !main.querySelector('[data-time-options]')) {
-    current();
-    const i = s.activities.findIndex(x => x.id === state.ui.modal.id);
-    if (i >= 0) {
-      const a = s.activities[i];
-      const p = activityKey(a);
-      main.querySelector('.hint-line')?.insertAdjacentHTML('afterend', `<div class="quick" data-time-options>
-
-        ${a.source === '待核定' ? input(p+'reason','待核定原因') : btn('confirmTime:'+i, a.checked ? '✓ 已核对本人耗时' : '核对本人耗时（选填）','link')}
-      </div>`);
-    }
-  }
   if ($('survey-extra')) return;
   const box = document.createElement('div');
   box.id = 'survey-extra';

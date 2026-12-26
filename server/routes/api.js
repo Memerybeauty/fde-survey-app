@@ -1,9 +1,7 @@
 import {describeDemand} from '../services/describe-demand.js';
 import { initialize } from '../services/integrated.js';
 import {
-  breakdown,
   confirmActivities,
-  preview,
   previewActivities,
   previewWorkItems,
   saveWorkItems
@@ -35,20 +33,24 @@ export function createApiRouter(service, trial, draftModel, workflowModel) {
   });
 
   r.get('/meta', (req, res) => {
-    const m = {...service.meta,...service.settings()};
-    const configured = new Map(service.settings().templates.map(t=>[t.id,t]));
+    const config = service.settings();
     res.json({
-      roles: [...service.roles.map(r => ({...r, ...configured.get(r.id)})),
-        ...[...configured.values()].filter(t => !service.roles.some(r => r.id === t.id))].map(role => ({
-        id: role.id, label: m.baseRoles.find(r=>r.id===role.id)?.label||configured.get(role.id)?.label||role.label, tagline: role.tagline, names: role.names, keywords: role.keywords, systems:configured.get(role.id)?.systems||[],
-        deptHint: role.deptHint || '', positioning: role.positioning,
-        qualifications: role.qualifications, notice: role.notice,
-        duties: role.duties, activityCount: role.activities.length
+      roles: config.roles.map((role) => ({
+        id: role.id,
+        label: role.label,
+        names: role.names || [],
+        deptHint: role.deptHint || ''
       })),
-      officeTools:m.officeTools, aiTools:m.aiTools, models:m.models, departments:m.departments, roleDepartments:m.roleDepartments,
-      categories: m.categories, freqLabels: m.freqLabels, volatilityOptions: m.volatilityOptions,
-      dataForms: m.dataForms, sopTypes: m.sopTypes, forms: m.forms, thresholds: m.thresholds,
-      deepseek:!!process.env.DEEPSEEK_API_KEY, unified:true, casesTotal: service.matcher.total, casesLibUrl: service.matcher.libUrl
+      aiTools: config.aiTools,
+      models: config.models,
+      usage: config.usage,
+      departments: config.departments,
+      roleDepartments: config.roleDepartments,
+      thresholds: service.meta.thresholds,
+      deepseek: !!process.env.DEEPSEEK_API_KEY,
+      unified: true,
+      casesTotal: service.matcher.total,
+      casesLibUrl: service.matcher.libUrl
     });
   });
 
@@ -106,8 +108,7 @@ export function createApiRouter(service, trial, draftModel, workflowModel) {
     const surveys = service.matchingSurveys({ q, status: status === 'all' ? '' : status });
     if(format==='xlsx'){
       const rows=Array.from(surveys,agg=>({...agg.form,raw:agg,requirements:agg.requirements.filter(r=>!r.focusCard)}));
-      const reviews=Object.fromEntries(service.db.prepare('SELECT * FROM survey_reviews').all().map(v=>[v.survey+'/'+v.activity,JSON.parse(v.payload)]));
-      return res.set('Cache-Control','no-store').attachment('FDE-analysis.xlsx').send(Buffer.from(workbook(service.insights.build(rows,analyze(rows,reviews),reviews).tabs)));
+      return res.set('Cache-Control','no-store').attachment('FDE-analysis.xlsx').send(Buffer.from(workbook(service.insights.build(rows,analyze(rows)).tabs)));
     }
     const json = format === 'json';
     const data = json ? Array.from(surveys) : buildAnalysisCsv(surveys, format);
@@ -118,13 +119,6 @@ export function createApiRouter(service, trial, draftModel, workflowModel) {
     else res.type('text/csv').send(data);
   }));
 
-  r.post('/surveys/:id/breakdown', async (req,res,next) => {
-    try {
-      const {selected,previewId}=req.body || {};
-      res.json(selected==null ? await preview(req.store,req.params.id,req.store.isTrial ? null : undefined) :
-        breakdown(req.store,req.params.id,selected,previewId));
-    } catch(err) { next(err); }
-  });
   r.post('/surveys/:id/work-items/preview', async (req, res, next) => {
     try {
       res.set('Cache-Control', 'no-store').json(
@@ -155,10 +149,6 @@ export function createApiRouter(service, trial, draftModel, workflowModel) {
   r.patch('/surveys/:id', wrap((req, res) => res.json(req.store.updateSurvey(req.params.id, req.body || {}))));
   r.delete('/surveys/:id', wrap((req, res) => res.json(req.store.deleteSurvey(req.params.id))));
   r.post('/surveys/:id/duplicate', wrap((req, res) => res.status(201).json(req.store.duplicateSurvey(req.params.id))));
-  r.post('/surveys/:id/apply-preset', wrap((req, res) => {
-    const { roleId, force } = req.body || {};
-    res.json(req.store.applyPreset(req.params.id, roleId, { force: !!force }));
-  }));
 
   r.post('/surveys/:id/activities', wrap((req, res) => res.status(201).json(req.store.addActivity(req.params.id, req.body || {}))));
   r.post('/surveys/:id/activities/bulk', wrap((req, res) => res.json(req.store.bulkInclude(req.params.id, !!req.body?.included,req.body?.quality===true))));

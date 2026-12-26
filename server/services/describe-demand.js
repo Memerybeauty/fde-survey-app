@@ -19,10 +19,8 @@ export async function describeDemand(store,id,{text,activityId},options={}) {
     const a=survey.activities.find(v=>v.id===activityId && v.included && !v.outsideInventory);
     if (!a) throw badRequest('请选择当前调研已纳入的活动');
     const f=survey.form.activities.find(v=>v.id===a.id);
-    activity={名称:a.name,描述:a.description,系统:a.systems,资料:a.dataUsed,交付物:a.deliverable,
-      标准流程:a.standardProcess,操作步骤:a.sopSteps,数据获取:a.dataForm,对外或涉敏:a.sensitive,
-      ...(f?.focus ? {痛点:f.pains,输入:f.inputs,环节:f.steps,动作:f.actions,输出:f.outputs,
-        目标:f.goal,预期改善:f.benefit,资料获取:f.access,规则:f.rule,敏感性:f.risk,生产写入:f.production} : {})};
+    activity={名称:a.name,描述:a.description,交付物:a.deliverable,月发生次数:a.monthlyCount,单次耗时:a.minutes,
+      ...(f?.focus ? {是否有SOP:f.sopStatus,痛点:f.pains,输入:f.inputs,动作:f.actions,输出:f.outputs} : {})};
   }
   const {key=process.env.DEEPSEEK_API_KEY,request=fetch}=options;
   if (!key) throw new HttpError(503,'NO_MODEL','未配置 DeepSeek，无法生成草案');

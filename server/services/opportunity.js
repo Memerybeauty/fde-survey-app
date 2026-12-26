@@ -20,29 +20,25 @@ export function allocate(items){
   for(const v of list)v.allocated=sum?Math.floor(ceiling*v.net/sum*100)/100:0;
  }
 }
-export function decision(context,score,quality){
- const hard=context?.production==='是'||context?.risk==='涉及'||context?.sensitive===true;
- const isolated=score?.boundary==='脱敏离线'&&score?.confidence!=='低';
- const unknown=!context||context.production!=='否'||context.risk!=='不涉及';
+export function decision(score,quality){
  if(score?.boundary==='明确禁止')return ['暂不建议实施',score.boundaryReason];
- if(score?.boundary==='涉敏或写入'||(hard&&!isolated))return ['专项风险评估',score?.boundary==='涉敏或写入'?score.boundaryReason:'原活动涉及敏感数据或生产写入，需核对本应用的权限和数据范围'];
- if(hard&&isolated)return ['建议验证','原活动存在风险，仅限核实脱敏与隔离后验证。'+score.boundaryReason];
- if(unknown||quality==='C'||!score||score.boundary==='未知'||score.value==null||score.feasibility==null)
-  return ['信息待补充',unknown?'请核实敏感数据与生产写入情况':score?.gaps||'尚无有效评分'];
- if(score.value>=60&&score.feasibility>=60&&score.confidence!=='低'&&context.access==='直接获取'&&context.rule==='明确'&&['脱敏离线','普通只读'].includes(score.boundary))
+ if(score?.boundary==='涉敏或写入')return ['专项风险评估',score.boundaryReason];
+ if(quality==='C'||!score||score.boundary==='未知'||score.value==null||score.feasibility==null)
+  return ['信息待补充',score?.gaps||'尚无有效评分'];
+ if(score.value>=60&&score.feasibility>=60&&score.confidence!=='低'&&['脱敏离线','普通只读'].includes(score.boundary))
   return ['可直接试点',score.boundaryReason];
  return ['建议验证',score.gaps];
 }
-export const sections=['调研概况','优先试点','共性能力建设','潜在应用','收益依据','数据准备与风险','实施顺序与验证'];
-export function strategy(items,ideas,groups,task,clean,samples){
- const demands=items.map(v=>({id:v.index,title:clean(v.title,v.sid),cap:v.score?.cap,goal:v.score?.actions,value:v.score?.value,
+export const sections=['调研概况','整体判断','优先推进','风险与边界','共性主题','数据缺口','后续行动'];
+export function strategy(items,ideas,_groups,task,clean,samples){
+ const demands=items.map(v=>({id:v.index,title:clean(v.title,v.sid),goal:v.score?.actions,value:v.score?.value,
   feasibility:v.score?.feasibility,gate:v.gate,hours:v.allocated,gaps:v.score?.gaps}));
- const pending=[...ideas].sort((a,b)=>a.cap.localeCompare(b.cap)||a.id.localeCompare(b.id));
+ const pending=[...ideas].sort((a,b)=>(a.kind||'').localeCompare(b.kind||'')||(a.theme||'').localeCompare(b.theme||'')||a.id.localeCompare(b.id));
  let missing=0;
  const leaders=[];
  for(let i=0;i<pending.length;i+=20){
   const batch=pending.slice(i,i+20);
-  const candidates=batch.map((v,id)=>({id,title:clean(v.title,v.sid),cap:v.cap,activity:clean(v.activity,v.sid),input:clean(v.input,v.sid),output:clean(v.output,v.sid),risk:clean(v.riskText,v.sid),difficulty:v.difficulty}));
+  const candidates=batch.map((v,id)=>({id,title:clean(v.title,v.sid),kind:v.kind,theme:v.theme,activity:clean(v.activity,v.sid),input:clean(v.input,v.sid),output:clean(v.output,v.sid),risk:clean(v.riskText,v.sid),difficulty:v.difficulty}));
   const refs=[...demands.filter(d=>!items[d.id-1].adopted).map(d=>({title:d.title,output:d.goal})),...leaders];
   const result=task('screen',{candidates,refs});
   if(!result){missing=pending.length-i;break}
@@ -65,7 +61,7 @@ export function strategy(items,ideas,groups,task,clean,samples){
  const totals=items.filter(v=>v.allocated!=null);
  const net=totals.length?+totals.reduce((n,v)=>n+v.allocated,0).toFixed(2):null;
  const summary=!missing&&samples&&(items.length||ideas.length)&&items.every(v=>v.score)?task('summary',{samples,net,known:totals.length,demands,
-  groups:groups.filter(g=>g.members.length>1),opportunities:opportunities.slice(0,15).map(v=>({title:v.title,reason:v.screen.reason})),
+  themes:[...new Set(ideas.map(v=>v.theme).filter(Boolean))],opportunities:opportunities.slice(0,15).map(v=>({title:v.title,reason:v.screen.reason})),
   pilots:items.filter(v=>v.pilot).map(v=>({id:v.index,stage:v.pilot.stage,actual:v.pilot.actual}))}):null;
  if(summary){
   const risk=items.filter(v=>v.gate==='专项风险评估').length;

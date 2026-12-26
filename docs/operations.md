@@ -111,7 +111,7 @@ npm run test:browser
 npm run release:pack
 ```
 
-`release/fde-survey-app-1.0.0.tgz` 是本地源码发布包，`release/SHA256SUMS` 记录 SHA-256。`private: true` 表示不会也不应直接执行 `npm publish`。
+`release/fde-survey-app-2.0.0.tgz` 是本地源码发布包，`release/SHA256SUMS` 记录 SHA-256。`private: true` 表示不会也不应直接执行 `npm publish`。
 
 校验发布包：
 
@@ -120,7 +120,7 @@ cd release
 shasum -a 256 -c SHA256SUMS
 ```
 
-首次发布使用 Git 基线标签 `v1.0.0`。后续版本遵循“备份、停服、替换代码、安装锁定依赖、迁移/检查、启动、烟雾验证”的顺序。当前没有独立迁移框架；`init:data` 会执行幂等建表与兼容检查，涉及破坏性变更时必须单独编写迁移和回滚方案。
+Git 基线标签为 `v1.0.0` 和 `v2.0.0`。后续版本遵循“备份、停服、替换代码、安装锁定依赖、迁移/检查、启动、烟雾验证”的顺序。当前没有独立迁移框架；`init:data` 会执行幂等建表与兼容检查，涉及破坏性变更时必须单独编写迁移和回滚方案。
 
 ## 7. 健康、日志与退出
 
