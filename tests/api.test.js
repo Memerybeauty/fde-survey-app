@@ -315,9 +315,14 @@ test('记录页按 V3 指标渲染，V3 基础接口不存在旧模板入口', a
   globalThis.document = { documentElement: { dataset: { theme: 'light' } } };
   t.after(() => { delete globalThis.document; });
   const { renderRecords } = await import('../public/js/views/records.js');
-  const survey = ctx.service.aggregate(createSubmittable());
+  const surveyId = createSubmittable();
+  const editable = ctx.service.aggregate(surveyId);
+  editable.form.times = [70, 210, 270, 200, 165, 95];
+  ctx.service.updateSurvey(surveyId, { form: editable.form });
+  const survey = ctx.service.aggregate(surveyId);
   const list = await api('GET', '/surveys');
   const item = list.json.items.find((entry) => entry.id === survey.id);
+  assert.equal(item.fillSeconds, 1010);
   item.profile.department = '信息中心-AI研究室';
   item.profile.role = 'AI产品经理';
   item.section = '测试科室不应显示';
@@ -332,9 +337,9 @@ test('记录页按 V3 指标渲染，V3 基础接口不存在旧模板入口', a
   assert.ok(!tableHtml.includes(item.section));
   assert.ok(!tableHtml.includes(item.batch));
   assert.match(tableHtml, /<th class="num">填写时长<\/th>/);
+  assert.ok(tableHtml.includes('16 分 50 秒'));
   assert.doesNotMatch(tableHtml, /预计年工时/);
-  assert.match(html, /填写时长合计/);
-  assert.doesNotMatch(html, /预计年工时/);
+  assert.match(html, /预计年工时合计/);
   assert.equal((await api('POST', `/surveys/${survey.id}/apply-preset`, { roleId: 'sre' })).status, 404);
   assert.equal((await api('POST', `/surveys/${survey.id}/breakdown`, {})).status, 404);
 });

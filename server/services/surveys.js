@@ -761,6 +761,7 @@ export class SurveyService {
         id: a.id, status: a.status, step: a.step, section:a.form?.section, batch:a.form?.batch, paused:a.form?.status==='待补充',
         profile: { name: a.profile.name, department: a.profile.department, role: a.profile.role, employeeNo: a.profile.employeeNo, surveyDate: a.profile.surveyDate },
         createdAt: a.createdAt, updatedAt: a.updatedAt, submittedAt: a.submittedAt,
+        fillSeconds: Math.max(0, Math.round(Number(a.form?.seconds) || 0)),
         metrics: a.metrics, progress: a.progress
       });
     }

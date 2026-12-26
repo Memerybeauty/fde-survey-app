@@ -14,6 +14,19 @@ function progressPips(progress) {
   return `<span class="pips" title="已完成 ${count} / ${done.length} 个阶段">${done.map((d, i) => `<i class="${d ? 'is-on' : ''}"></i>`).join('')}</span><span class="pips__txt">${count}/${done.length}</span>`;
 }
 
+function fmtFillDuration(seconds) {
+  const total = Math.max(0, Math.round(Number(seconds) || 0));
+  if (!total) return '—';
+  const hours = Math.floor(total / 3600);
+  const mins = Math.floor((total % 3600) / 60);
+  const secs = total % 60;
+  const parts = [];
+  if (hours) parts.push(`${hours} 小时`);
+  if (mins) parts.push(`${mins} 分`);
+  if (secs || !parts.length) parts.push(`${secs} 秒`);
+  return parts.join(' ');
+}
+
 function rowActions(item) {
   const openLabel = item.status === 'submitted' ? '查看' : '继续填写';
   return `
@@ -84,7 +97,7 @@ export function renderRecords(state) {
       <td>${progressPips(it.progress)}</td>
       <td class="num">${it.metrics.includedCount} 条</td>
       <td class="num c-green">${it.metrics.focusCount || 0} 条</td>
-      <td class="num">${fmt1(it.metrics.totalAnnualHours)} <small>h</small></td>
+      <td class="num">${fmtFillDuration(it.fillSeconds)}</td>
       <td class="num">${it.metrics.requirementCount} 条</td>
       <td><span class="td-sub">${fmtDate(it.updatedAt)}</span></td>
       <td>${rowActions(it)}</td>
@@ -107,7 +120,7 @@ export function renderRecords(state) {
         <div><span>进度</span><b>${progressPips(it.progress)}</b></div>
         <div><span>已纳入</span><b>${it.metrics.includedCount} 条</b></div>
         <div><span>希望改善</span><b class="c-green">${it.metrics.focusCount || 0} 条</b></div>
-        <div><span>填写时长</span><b>${fmt1(it.metrics.totalAnnualHours)} h</b></div>
+        <div><span>填写时长</span><b>${fmtFillDuration(it.fillSeconds)}</b></div>
         <div><span>AI 需求</span><b>${it.metrics.requirementCount} 条</b></div>
       </div>
       <div class="record-card__foot">
@@ -130,7 +143,7 @@ export function renderRecords(state) {
         <div class="stat"><span class="stat__label">全部记录</span><div class="stat__val"><b>${overall.surveys}</b><small>份</small></div></div>
         <div class="stat"><span class="stat__label">已提交</span><div class="stat__val"><b class="c-green">${overall.submitted}</b><small>份</small></div></div>
         <div class="stat"><span class="stat__label">草稿</span><div class="stat__val"><b>${overall.drafts}</b><small>份</small></div></div>
-        <div class="stat"><span class="stat__label">填写时长合计</span><div class="stat__val"><b>${fmt1(overall.totalAnnualHours)}</b><small>h / 年</small></div></div>
+        <div class="stat"><span class="stat__label">预计年工时合计</span><div class="stat__val"><b>${fmt1(overall.totalAnnualHours)}</b><small>h / 年</small></div></div>
       </div>
       <div class="card records-card">
         <div class="records-card__head">${toolbar}</div>
