@@ -27,6 +27,8 @@ const allow = [
   'tests'
 ];
 const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'fde-release-'));
+// mkdtemp 默认是 0700，归档根目录必须可被服务账号进入。
+fs.chmodSync(stage, 0o755);
 try {
   for (const entry of allow) {
     const source = path.join(root, entry);
