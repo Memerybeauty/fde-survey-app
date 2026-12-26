@@ -329,6 +329,7 @@ test('记录页按 V3 指标渲染，V3 基础接口不存在旧模板入口', a
   item.batch = '测试批次不应显示';
   const html = renderRecords({ records: list.json, ui: {} });
   const tableHtml = html.slice(html.indexOf('<table'), html.indexOf('</table>'));
+  const headers = [...tableHtml.matchAll(/<th(?:\s[^>]*)?>([\s\S]*?)<\/th>/g)].map((match) => match[1]);
   assert.match(html, /希望改善/);
   assert.doesNotMatch(html, /候选场景/);
   assert.ok(html.includes(survey.id));
@@ -336,8 +337,8 @@ test('记录页按 V3 指标渲染，V3 基础接口不存在旧模板入口', a
   assert.ok(tableHtml.includes('AI产品经理'));
   assert.ok(!tableHtml.includes(item.section));
   assert.ok(!tableHtml.includes(item.batch));
-  assert.match(tableHtml, /<th class="num">填写时长<\/th>/);
-  assert.ok(tableHtml.includes('16 分 50 秒'));
+  assert.deepEqual(headers, ['填写人', '部门 / 岗位', '状态', '进度', '已纳入', '希望改善', 'AI 需求', '更新时间', '填写时长', '操作']);
+  assert.ok(tableHtml.includes("16'50s"));
   assert.doesNotMatch(tableHtml, /预计年工时/);
   assert.match(html, /预计年工时合计/);
   assert.equal((await api('POST', `/surveys/${survey.id}/apply-preset`, { roleId: 'sre' })).status, 404);

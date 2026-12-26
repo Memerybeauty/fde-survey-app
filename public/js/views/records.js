@@ -17,14 +17,9 @@ function progressPips(progress) {
 function fmtFillDuration(seconds) {
   const total = Math.max(0, Math.round(Number(seconds) || 0));
   if (!total) return '—';
-  const hours = Math.floor(total / 3600);
-  const mins = Math.floor((total % 3600) / 60);
-  const secs = total % 60;
-  const parts = [];
-  if (hours) parts.push(`${hours} 小时`);
-  if (mins) parts.push(`${mins} 分`);
-  if (secs || !parts.length) parts.push(`${secs} 秒`);
-  return parts.join(' ');
+  const mins = Math.floor(total / 60);
+  const secs = String(total % 60).padStart(2, '0');
+  return `${mins}'${secs}s`;
 }
 
 function rowActions(item) {
@@ -97,9 +92,9 @@ export function renderRecords(state) {
       <td>${progressPips(it.progress)}</td>
       <td class="num">${it.metrics.includedCount} 条</td>
       <td class="num c-green">${it.metrics.focusCount || 0} 条</td>
-      <td class="num">${fmtFillDuration(it.fillSeconds)}</td>
       <td class="num">${it.metrics.requirementCount} 条</td>
       <td><span class="td-sub">${fmtDate(it.updatedAt)}</span></td>
+      <td class="num">${fmtFillDuration(it.fillSeconds)}</td>
       <td>${rowActions(it)}</td>
     </tr>`).join('');
 
@@ -155,7 +150,7 @@ export function renderRecords(state) {
           <div class="table-wrap records-table-wrap">
             <table class="data-table records-table">
               <thead><tr>
-                <th>填写人</th><th>部门 / 岗位</th><th>状态</th><th>进度</th><th class="num">已纳入</th><th class="num">希望改善</th><th class="num">填写时长</th><th class="num">AI 需求</th><th>更新时间</th><th>操作</th>
+                <th>填写人</th><th>部门 / 岗位</th><th>状态</th><th>进度</th><th class="num">已纳入</th><th class="num">希望改善</th><th class="num">AI 需求</th><th>更新时间</th><th class="num">填写时长</th><th>操作</th>
               </tr></thead>
               <tbody>${tableRows}</tbody>
             </table>
