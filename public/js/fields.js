@@ -207,8 +207,7 @@ setInterval(() => {
 function profile() {
   return section(
     '使用 AI 的频率',
-    chips('s.usage', distinct([...(s.config.usage || M.usage), s.usage])),
-    '只填写当前总体频率。常用场景改由阶段 05 的在用 AI 场景统一汇总，业务系统由阶段 03 自动汇总。'
+    chips('s.usage', distinct([...(s.config.usage || M.usage), s.usage]))
   );
 }
 export function saved() {
