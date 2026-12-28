@@ -579,6 +579,16 @@ async function nextStep(from) {
   const s = state.survey;
   if (!s) return;
   await flushSaves().catch(() => {});
+  if (from === 's01') {
+    const labels = { employeeNo: '工号', name: '姓名', department: '部门', role: '岗位' };
+    const missing = ['employeeNo', 'name', 'department', 'role'].filter(k => !(s.profile[k] || '').trim());
+    if (missing.length) {
+      toast(`请先填写必填项：${missing.map(k => labels[k]).join('、')}`, 'warn', 2800);
+      const first = $(`[data-bind="profile.${missing[0]}"]`);
+      if (first) first.focus();
+      return;
+    }
+  }
   if (from === 's02') {
     const workItems = Array.isArray(s.form?.workItems) ? s.form.workItems : [];
     if (!workItems.some((item) => String(item?.title || '').trim())) {
