@@ -162,7 +162,7 @@ export function profileCardHtml(state) {
       <div><span>使用模型</span><b>${p.models.length} 项</b></div>
     </div>
     <div class="profile-card__progress">
-      <div class="profile-card__progress-row"><span>信息完整度</span><b>${done} / ${reqKeys.length}</b></div>
+      <div class="profile-card__progress-row"><span>必填项完成</span><b>${done} / ${reqKeys.length}</b></div>
       <div class="bar"><i style="width:${pct}%"></i></div>
     </div>
   </div>`;
@@ -208,18 +208,19 @@ function s01Html(state) {
           <section class="card pad">
             <div class="card-title-row">
               <h3 class="card-title">填写人</h3>
+              <span class="hint">带 <b class="req">*</b> 的为必填</span>
             </div>
             <div class="form-grid form-grid--2">
-              <label class="field"><span class="field__label">工号</span>
+              <label class="field"><span class="field__label">工号<i class="req">*</i></span>
                 <input class="input" type="text" data-bind="profile.employeeNo" value="${esc(p.employeeNo)}" placeholder="如 2026071601" autocomplete="off">
               </label>
-              <label class="field"><span class="field__label">姓名</span>
+              <label class="field"><span class="field__label">姓名<i class="req">*</i></span>
                 <input class="input" type="text" data-bind="profile.name" value="${esc(p.name)}" placeholder="填写人姓名" autocomplete="off">
               </label>
-              <label class="field"><span class="field__label">部门</span>
+              <label class="field"><span class="field__label">部门<i class="req">*</i></span>
                 <input class="input" type="text" data-bind="profile.department" value="${esc(p.department)}" placeholder="部门" autocomplete="off">
               </label>
-              <label class="field"><span class="field__label">岗位</span>
+              <label class="field"><span class="field__label">岗位<i class="req">*</i></span>
                 <input class="input" type="text" data-bind="profile.role" value="${esc(p.role)}" placeholder="岗位" autocomplete="off">
               </label>
             </div>

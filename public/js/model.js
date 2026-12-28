@@ -144,8 +144,11 @@ export function sceneError(a) {
 }
 export function issues(s) {
   const errors = Array.from({ length: 6 }, () => []);
-  if (!(s.config.usage || usage).includes(s.usage))
-    errors[0].push('请选择 AI 使用频率');
+  if (
+    ![s.name, s.employeeNo, s.department, s.role].every(filled) ||
+    !(s.config.usage || usage).includes(s.usage)
+  )
+    errors[0].push('请填写工号、姓名、部门、岗位和 AI 使用频率');
   const items = active(s),
     selected = focus(s);
   const workItems = Array.isArray(s.workItems) ? s.workItems : [];

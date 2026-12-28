@@ -133,6 +133,8 @@ try {
     assert.equal(await page.locator('[data-bind="profile.surveyDate"]').count(),0);
     assert.equal(await page.locator('.step.is-done').count(), 0);
     assert.equal(await page.locator('.survey-guide[data-guide-step="s01"]').isVisible(),i % 2 === 0);
+    assert.equal(await page.locator('.s01-main .card').first().locator('.field__label .req').count(),4);
+    assert.match(await page.locator('.s01-main .card').first().innerText(),/必填/);
     if (i % 2 === 0) assert.match(await page.locator('.survey-guide[data-guide-step="s01"]').innerText(),/调研名单预设/);
     assert.equal(await page.locator('[data-bind="profile.supervisor"],[data-group="tools"]').count(),0);
     assert.equal(await page.getByText('使用办公工具').count(),0);
@@ -153,7 +155,6 @@ try {
     assert.equal(await page.locator('[data-bind="profile.summary"]').count(),0);
     assert.equal(await page.locator('[data-key="s.section"]').count(),0);
     assert.equal(await page.locator('.dept-picker,#deptOptions,#roleOptions,[data-dept],[data-role]').count(),0);
-    assert.equal(await page.locator('.s01-main .card').first().locator('.req').count(),0);
     await dept.fill('系统运维部');
     assert.equal(await dept.inputValue(), '系统运维部');
     await page.locator('[data-bind="profile.name"]').fill('试填' + i);
