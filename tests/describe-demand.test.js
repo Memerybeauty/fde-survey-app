@@ -40,8 +40,8 @@ test('空描述、无权关联、缺密钥、接口失败及缺字段均不生�
   for(const result of [{ok:false},response({...draft,acceptance:' '}),response(null)])
     await assert.rejects(ask(body,{key:'mock',request:async()=>result}),{status:502});
 });
-test('V3 重点场景只校验四段描述与状态',()=>{
-  const a={name:'更新状态',pains:['重复录入'],inputs:['工单记录'],actions:['生成更新建议'],outputs:['人工复核清单'],response:'自动生成'};
+test('V3 重点场景只校验三段描述与状态',()=>{
+  const a={name:'更新状态',pains:['重复录入'],inputs:['工单记录'],actions:['生成更新建议'],response:'自动生成'};
   assert.ok(verified(a));
   assert.equal(sceneError(a),'');
   assert.match(sceneError({...a,pains:[]}),/痛点描述/);

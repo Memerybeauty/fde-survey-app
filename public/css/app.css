@@ -1026,6 +1026,13 @@ details.optional.card.pad[open] > summary { margin-bottom: 10px; }
 .kv-grid span { font-size: 11px; color: var(--c-neu-ink-07); }
 .kv-grid b { font-size: 12.5px; font-weight: 500; color: var(--c-neu-ink-28); line-height: 1.5; overflow-wrap: anywhere; }
 .summary-summary { margin: 13px 0 0; font-size: 11.5px; line-height: 1.65; color: var(--c-neu-ink-09); }
+.work-summary-list { display: flex; flex-direction: column; max-height: 220px; overflow: auto; padding-right: 4px; }
+.work-summary-item { display: flex; flex-direction: column; gap: 3px; padding: 8px 0; border-bottom: 1px solid var(--c-neu-line-01); }
+.work-summary-item:first-child { padding-top: 0; }
+.work-summary-item:last-child { border-bottom: none; padding-bottom: 0; }
+.work-summary-item b { font-size: 12px; font-weight: 500; color: var(--c-neu-ink-28); line-height: 1.55; overflow-wrap: anywhere; }
+.work-summary-item b em { margin-right: 7px; font-family: var(--font-mono); font-size: 10.5px; font-style: normal; color: var(--c-neu-ink-07); }
+.work-summary-item span { font-size: 11px; line-height: 1.55; color: var(--c-neu-ink-09); overflow-wrap: anywhere; }
 .summary-pos { margin: 0 0 12px; font-size: 12.5px; line-height: 1.8; color: var(--text-2); overflow-wrap: anywhere; }
 .duty-chips { display: flex; gap: 7px; flex-wrap: wrap; }
 .duty-chip { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--c-neu-line-26); background: var(--c-neu-surf-18); font-size: 11px; color: var(--c-neu-ink-19); line-height: 1.4; max-width: 100%; overflow-wrap: anywhere; }

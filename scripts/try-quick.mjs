@@ -129,6 +129,7 @@ try {
     await check();
     await page.locator('#startSurveyBtn').click();
     await page.locator('.s01-grid').waitFor();
+    assert.equal(await page.locator('[data-bind="profile.surveyDate"]').count(),0);
     assert.equal(await page.locator('.step.is-done').count(), 0);
     assert.equal(await page.locator('.survey-guide[data-guide-step="s01"]').isVisible(),i % 2 === 0);
     if (i % 2 === 0) assert.match(await page.locator('.survey-guide[data-guide-step="s01"]').innerText(),/调研名单预设/);
@@ -288,7 +289,7 @@ try {
         await page.locator('[data-key$=".pains"][data-scene-text="1"]').fill('重复劳动，人工整理耗时且容易遗漏');
         await page.locator('[data-key$=".inputs"][data-scene-text="1"]').fill('业务表单、历史记录');
         await page.locator('[data-key$=".actions"][data-scene-text="1"]').fill('提取信息并生成初稿');
-        await page.locator('[data-key$=".outputs"][data-scene-text="1"]').fill('需求清单，由负责人复核');
+        assert.equal(await page.locator('[data-key$=".outputs"][data-scene-text="1"]').count(),0);
       }
     }
     if (i === 0) await snap('s04');
@@ -358,6 +359,8 @@ try {
       await detailModal.waitFor();
       assert.match(await detailModal.innerText(),/当前填写详情/);
       assert.doesNotMatch(await detailModal.innerText(),/AI 形态/);
+      assert.doesNotMatch(await detailModal.innerText(),/希望得到什么结果/);
+      assert.equal(await detailModal.locator('[data-action="edit-activity-detail"]').count(),1);
       if (i === 0) {
         assert.match(await detailModal.innerText(),/重复劳动，人工整理耗时且容易遗漏/);
         assert.match(await detailModal.innerText(),/是否有 SOP\s+有/);
@@ -375,6 +378,7 @@ try {
       await page.locator('.cand-table [data-action="view-activity-detail"]').first().click();
       await page.locator('.modal[aria-label="活动填写详情"]').waitFor();
       assert.equal(await page.locator('.modal [data-act-field]:enabled').count(),0);
+      assert.equal(await page.locator('.modal [data-action="edit-activity-detail"]').count(),0);
       await page.locator('.modal__foot [data-action="close-modal"]').click();
     }
     await check();
@@ -512,6 +516,9 @@ try {
   await page.locator('[data-action="preview-work-items"]').click();
   await page.locator('.work-item-title').first().waitFor();
   assert.equal(await page.locator('.work-item-title').first().inputValue(),'核对文件归档完整性');
+  await page.locator('[data-action="add-work-item"]').click();
+  await page.locator('.work-item-title').last().fill('输出归档差异清单');
+  await page.locator('.work-item-desc').last().fill('汇总缺失文件并形成差异清单');
   assert.equal(await page.locator('.activity-drafts-card,[data-action="preview-activities"]').count(),0);
   await page.locator('[data-from="s02"]').click();
   await page.locator('[data-step="s03"].is-active').waitFor();
@@ -548,6 +555,27 @@ try {
   await page.locator('.cand-table').waitFor();
   assert.equal(await page.locator('.cand-table tbody tr').count(),1);
   assert.doesNotMatch(await page.locator('.cand-table').innerText(),/未纳入/);
+  assert.equal(await page.locator('.work-summary-item').count(),2);
+  const workSummary=await page.locator('.work-summary-list').innerText();
+  assert.match(workSummary,/核对文件归档完整性/);
+  assert.match(workSummary,/汇总缺失文件并形成差异清单/);
+  assert.match(workSummary,/输出归档差异清单/);
+  assert.doesNotMatch(workSummary,/每周输出归档清单，每月核对文件归档完整性/);
+  await page.locator('.cand-table [data-action="view-activity-detail"]').click();
+  const editDetailModal=page.locator('.modal[aria-label="活动填写详情"]');
+  await editDetailModal.waitFor();
+  assert.match(await editDetailModal.innerText(),/未标记希望改善/);
+  await editDetailModal.locator('[data-action="edit-activity-detail"]').click();
+  await page.locator('[data-dialog-ok]').click();
+  await page.locator('[data-step="s04"].is-active').waitFor();
+  assert.match(await page.locator('.sceneTabs').innerText(),/归档完整性核查/);
+  assert.equal(await page.locator('[data-key$=".outputs"][data-scene-text="1"]').count(),0);
+  await page.locator('[data-key$=".pains"][data-scene-text="1"]').fill('人工核对归档文件耗时，容易遗漏');
+  await page.locator('[data-key$=".inputs"][data-scene-text="1"]').fill('归档目录、历史归档记录');
+  await page.locator('[data-key$=".actions"][data-scene-text="1"]').fill('核对缺失文件并生成差异清单');
+  await page.locator('.step[data-step="s06"]').click();
+  await page.locator('[data-step="s06"].is-active').waitFor();
+  assert.match(await page.locator('.cand-table tbody tr').innerText(),/希望改善/);
   await page.locator('#submitBtn').click();
   await page.locator('.submit-banner').waitFor();
   await check();

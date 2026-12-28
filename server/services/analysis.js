@@ -19,9 +19,9 @@ export function analyze(surveys) {
       ['指标', '说明'],
       ['预计年工时', '月发生次数 × 单次耗时（分钟） ÷ 60 × 12。V3 不再采集参与人数，统一按本人投入计算。'],
       ['纳入活动', '填写人确认纳入本人实际工作盘点的业务活动；未纳入活动不进入工作量合计和 AI 需求池。'],
-      ['AI 需求', '包含重点活动形成的需求和独立新增需求；重点活动必须有痛点、资料、AI 动作和预期结果。'],
+      ['AI 需求', '包含重点活动形成的需求和独立新增需求；重点活动必须有痛点、资料和 AI 动作，交付物作为输出。'],
       ['在用 AI 场景', '只统计已经投入实际使用的场景；同一调研可记录多个场景。'],
-      ['AI 机会评估', '由 DeepSeek 基于 V3 活动内容、四段需求描述和工时独立评分；模型结果仅用于初筛，需人工复核。'],
+      ['AI 机会评估', '由 DeepSeek 基于 V3 活动内容、需求描述和工时独立评分；模型结果仅用于初筛，需人工复核。'],
       ['填写时间', '前台可见且近期有操作的累计时间，隐藏页面及连续无操作超过 90 秒后的时段不计。']
     ]
   };
@@ -155,9 +155,9 @@ export function analyze(surveys) {
       const problem = (activity.pains || []).map(text).filter(Boolean).join('；');
       const input = (activity.inputs || []).map(text).filter(Boolean).join('；');
       const action = (activity.actions || []).map(text).filter(Boolean).join('；');
-      const output = (activity.outputs || []).map(text).filter(Boolean).join('；');
+      const output = (activity.outputs || []).map(text).filter(Boolean).join('；') || text(activity.deliverable) || action;
       const card = focusCards.get(activity.id);
-      const complete = !!(text(activity.name) && problem && input && action && output);
+      const complete = !!(text(activity.name) && problem && input && action);
       if (complete) requirementComplete++;
       tabs.AI需求池.push([
         id,

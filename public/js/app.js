@@ -684,6 +684,46 @@ async function deleteActivity(id) {
   toast('已删除业务活动', 'info', 1800);
 }
 
+async function editActivityDetail(id) {
+  if (!isEditable() || !state.survey?.form) return;
+  await flushSaves();
+  if (hasPending() || !isEditable()) return;
+  const s = state.survey;
+  const detail = (s.form.activities || []).find((item) => item.id === id);
+  if (!detail) {
+    toast('活动不存在或已被更新', 'warn');
+    return;
+  }
+  if (!detail.focus) {
+    const name = s.activities.find((item) => item.id === id)?.name || detail.name || '该活动';
+    const ok = await confirmDialog({
+      title: '修改活动 AI 需求',
+      message: `「<b>${esc(name)}</b>」尚未标记「希望改善」。是否加入 AI 需求并前往第四阶段填写？`,
+      confirmText: '去修改'
+    });
+    if (!ok) return;
+    detail.focus = true;
+    detail.response = '';
+    detail.pains ||= [];
+    detail.inputs ||= [];
+    detail.actions ||= [];
+    detail.outputs ||= [];
+    if (!detail.inputs.length && detail.materials) detail.inputs = [detail.materials];
+    if (!detail.outputs.length && detail.deliverable) detail.outputs = [detail.deliverable];
+    detail.sopStatus ||= '不确定';
+    detail.goal ||= '节省时间';
+    state.ui.modal = null;
+    queueSurveySave({ form: s.form });
+    await flushSaves();
+    if (hasPending()) return;
+  } else {
+    state.ui.modal = null;
+  }
+  fields.selectScene(id);
+  await goStep('s04');
+  document.getElementById('survey-extra')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+
 async function addRequirement() {
   if (!isEditable()) return;
   await flushSaves();
@@ -1227,6 +1267,7 @@ const actionHandlers = {
     openActivityModal(el.dataset.id, ro, el.dataset.focusTime === '1');
   },
   'delete-activity': (el) => guard(() => deleteActivity(el.dataset.id), '删除业务活动'),
+  'edit-activity-detail': (el) => guard(() => editActivityDetail(el.dataset.id), '修改 AI 需求'),
   'add-req': () => guard(addRequirement, '新增 AI 需求'),
   'generate-draft': async el => {
     if (el.disabled) return;
