@@ -123,7 +123,7 @@ test('V3 示例使用工作事项和精简场景字段，不写正式库', async
   assert.equal(ctx.db.prepare('SELECT count(*) n FROM surveys').get().n, before);
 });
 
-test('V3 报告使用工作事项、预计工时、四段需求与精简 AI 场景', async () => {
+test('V3 报告使用工作事项、预计工时、三段需求与精简 AI 场景', async () => {
   const survey = submittedSurvey();
   const tabs = await call('report?id=' + survey.id);
   assert.deepEqual(Object.keys(tabs), ['调研概览', '人员画像', '工作事项', '业务活动明细', '工作量分析', '业务痛点', 'AI需求池', '在用AI场景', '待补充事项', '指标口径']);

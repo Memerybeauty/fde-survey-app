@@ -19,6 +19,14 @@ export function connect(owner, save, exit) {
   queue = save;
   leave = exit;
 }
+export function selectScene(activityId) {
+  if (!state?.survey?.form) return false;
+  current();
+  const index = M.focus(s).findIndex((item) => item.id === activityId);
+  if (index < 0) return false;
+  selected = index;
+  return true;
+}
 function current() {
   const a = state.survey;
   s = a.form;
@@ -312,8 +320,7 @@ function scene() {
       `<div class="scene-sop-field"><span class="field__label">是否有 SOP<i class="req">*</i></span>${chips(p + 'sopStatus', ['有', '没有', '不确定'])}</div>` +
       textList('痛点描述', 'pains', '请用自己的话描述：哪里最耗时、最容易出错或最依赖人工？') +
       textList('用到哪些资料', 'inputs', '请描述资料来源、文件或关键字段') +
-      textList('希望 AI 帮忙做什么', 'actions', '请描述希望 AI 接手的动作，例如提取信息、检查遗漏或生成初稿') +
-      textList('希望得到什么结果', 'outputs', '请描述交付物、使用人和异常处理方式'),
+      textList('希望 AI 帮忙做什么', 'actions', '请描述希望 AI 接手的动作，例如提取信息、检查遗漏或生成初稿'),
       e(a.systems || s.systems.join('、'))
     ) +
     (a.card ? section('已编辑的需求内容',

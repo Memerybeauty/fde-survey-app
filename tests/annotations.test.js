@@ -120,14 +120,13 @@ test('质量筛选排除无动作碎片，同名优先保留更完整的活动',
   );
 });
 
-test('V3 重点场景只要求四段有效描述，不再校验已删除的旧字段', () => {
+test('V3 重点场景只要求痛点、资料和 AI 动作，不再校验旧字段', () => {
   const activity = {
     included: true,
     focus: true,
     pains: ['人工整理耗时且容易遗漏异常'],
     inputs: ['项目周报、任务记录'],
     actions: ['提取进展、问题和待办并生成初稿'],
-    outputs: ['进度跟踪清单，由负责人复核'],
     response: '自动生成'
   };
   assert.equal(sceneError(activity), '');
@@ -145,6 +144,7 @@ test('V3 重点场景只要求四段有效描述，不再校验已删除的旧�
     aiScenarios: []
   })[3], []);
   assert.match(sceneError({ ...activity, inputs: [] }), /用到哪些资料/);
+  assert.match(sceneError({ ...activity, actions: [] }), /希望 AI 帮忙做什么/);
 });
 
 test('未纳入或缺少交付内容的活动不进入质量盘点', () => {

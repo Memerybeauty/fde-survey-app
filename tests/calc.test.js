@@ -93,4 +93,13 @@ test('旧预设文本继续作为填写引导，不计作已填内容', () => {
   const natural = { ...activity, inputs: ['业务系统导出的合同明细，需包含签署日期和金额字段。'] };
   assert.equal(sceneInputValue(natural, 'inputs'), '业务系统导出的合同明细，需包含签署日期和金额字段。');
   assert.equal(proposal(activity).title, 'AI智能体评测');
+  const compact = {
+    name: '进度跟踪',
+    pains: ['人工整理耗时'],
+    inputs: ['项目周报'],
+    actions: ['提取进展并生成跟踪清单'],
+    outputs: [],
+    deliverable: ''
+  };
+  assert.equal(proposal(compact).output, '提取进展并生成跟踪清单');
 });
