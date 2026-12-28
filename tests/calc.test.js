@@ -69,7 +69,7 @@ test('汇总指标和 V3 阶段进度', () => {
     status: 'draft',
     workItems: [{ id: 'wi1', title: '核对进度', description: '核对项目计划与进展' }],
     profile: { employeeNo: '1', name: 'a', department: 'b', role: 'c' },
-    form: { aiScenarioUse: '无', workItems: [{ id: 'wi1', title: '核对进度' }] }
+    form: { usage: '偶尔', aiScenarioUse: '无', workItems: [{ id: 'wi1', title: '核对进度' }] }
   };
   const progress = progressOf(survey, activities, requirements);
   assert.deepEqual(progress.completed, [true, true, true, false, true, false]);

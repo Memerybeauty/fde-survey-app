@@ -89,8 +89,7 @@ export function computeMetrics(activities, requirements) {
 }
 
 export function progressOf(survey, activities, requirements) {
-  const p = survey.profile || {};
-  const step1 = !!(p.employeeNo && p.name && p.department && p.role);
+  const step1 = !!(String(survey.form?.usage || survey.usage || '').trim());
   const workItems = Array.isArray(survey.form?.workItems) ? survey.form.workItems : [];
   const newFlowReady = workItems.some((item) => String(item?.title || '').trim());
   const legacyReady = !workItems.length && !!(String(survey.positioning || '').trim() && (survey.duties || []).length >= 1);

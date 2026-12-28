@@ -152,14 +152,12 @@ try {
     const dept = page.locator('[data-bind="profile.department"]');
     assert.equal(await page.locator('[data-bind="profile.summary"]').count(),0);
     assert.equal(await page.locator('[data-key="s.section"]').count(),0);
-    await dept.click();
-    assert.equal(await page.locator('#deptOptions button').filter({hasText:'顾问运维室'}).count(), 0);
-    await page.locator('[data-dept="系统运维部"]').click();
+    assert.equal(await page.locator('.dept-picker,#deptOptions,#roleOptions,[data-dept],[data-role]').count(),0);
+    assert.equal(await page.locator('.s01-main .card').first().locator('.req').count(),0);
+    await dept.fill('系统运维部');
     assert.equal(await dept.inputValue(), '系统运维部');
     await page.locator('[data-bind="profile.name"]').fill('试填' + i);
-    await page.locator('[data-bind="profile.role"]').click();
-    assert.equal(await page.locator('[data-role-id="content"]:visible').count(),0);
-    await page.locator('#roleOptions').getByText(roles[i].label, {exact:true}).first().click();
+    await page.locator('[data-bind="profile.role"]').fill(roles[i].label);
     await chip('usage', '从未使用');
     await check();
     if (i === 1) await snap('mobile');

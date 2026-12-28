@@ -727,10 +727,6 @@ export class SurveyService {
     if (row.status === 'submitted') throw conflict('该调研已经提交过了', 'ALREADY_SUBMITTED');
     const agg = this.aggregate(id);
     const errors = [];
-    const p = agg.profile;
-    if (!p.employeeNo.trim() || !p.name.trim() || !p.department.trim() || !p.role.trim()) {
-      errors.push({ field: 'profile', message: '第一阶段未完成：工号、姓名、部门、岗位为必填' });
-    }
     const workItems = Array.isArray(agg.form?.workItems) ? agg.form.workItems : [];
     if (!workItems.some((item) => String(item?.title || '').trim()))
       errors.push({ field: 'position', message: '第二阶段未完成：请填写日常工作与具体事项，拆出工作事项并生成业务活动' });

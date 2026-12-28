@@ -130,6 +130,21 @@ test('创建调研、按工号带出档案、更新校验与删除', async () =>
   assert.equal((await api('GET', `/surveys/${created.json.id}`)).status, 404);
 });
 
+test('填写人字段可自由修改或留空，保存与提交不做校验', async () => {
+  const id = createSubmittable();
+  const patched = await api('PATCH', `/surveys/${id}`, {
+    profile: { employeeNo: '', name: '手工修改姓名', department: '', role: '' }
+  });
+  assert.equal(patched.status, 200);
+  assert.equal(patched.json.profile.name, '手工修改姓名');
+  assert.equal(patched.json.profile.employeeNo, '');
+  assert.equal(patched.json.profile.department, '');
+  assert.equal(patched.json.profile.role, '');
+  const submitted = await api('POST', `/surveys/${id}/submit`);
+  assert.equal(submitted.status, 200);
+  assert.equal(submitted.json.profile.name, '手工修改姓名');
+});
+
 test('V3 业务活动：预计工时计算、修改、纳入与删除', async () => {
   const id = createDraft();
   const added = await api('POST', `/surveys/${id}/activities`, {
