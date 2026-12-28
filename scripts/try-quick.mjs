@@ -84,6 +84,7 @@ try {
   await page.goto(origin);
   await page.locator('#startSurveyBtn').waitFor();
   await page.locator('.pipeline').waitFor();
+  assert.equal(await page.locator('.home__kicker,.home__desc,.home__meta,.home__foot').count(),0);
   await snap('home');
   const help = page.locator('[data-action="open-logic"]');
   assert.equal((await help.innerText()).trim(), '填写说明');
@@ -386,7 +387,7 @@ try {
     await page.locator('.pipeline').waitFor();
     console.log('完成模板', i + 1);
   }
-  await page.locator('a[href="/analysis.html#analysis"]').click();
+  await page.goto(origin + '/analysis.html#analysis');
   await page.locator('.pool-dot').first().waitFor({timeout:15000});
   await click('sort:1');
   await click('sort:0');
