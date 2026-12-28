@@ -9,7 +9,7 @@ import * as calc from './calc.js';
 import { renderHome } from './views/home.js';
 import { renderRecords } from './views/records.js';
 import {
-  renderSurvey, renderOverlays, profileCardHtml, roleHintHtml
+  renderSurvey, renderOverlays, profileCardHtml
 } from './views/survey.js';
 import { STEPS, stepIndex, topbar } from './views/partials.js';
 
@@ -684,6 +684,46 @@ async function deleteActivity(id) {
   toast('已删除业务活动', 'info', 1800);
 }
 
+async function editActivityDetail(id) {
+  if (!isEditable() || !state.survey?.form) return;
+  await flushSaves();
+  if (hasPending() || !isEditable()) return;
+  const s = state.survey;
+  const detail = (s.form.activities || []).find((item) => item.id === id);
+  if (!detail) {
+    toast('活动不存在或已被更新', 'warn');
+    return;
+  }
+  if (!detail.focus) {
+    const name = s.activities.find((item) => item.id === id)?.name || detail.name || '该活动';
+    const ok = await confirmDialog({
+      title: '修改活动 AI 需求',
+      message: `「<b>${esc(name)}</b>」尚未标记「希望改善」。是否加入 AI 需求并前往第四阶段填写？`,
+      confirmText: '去修改'
+    });
+    if (!ok) return;
+    detail.focus = true;
+    detail.response = '';
+    detail.pains ||= [];
+    detail.inputs ||= [];
+    detail.actions ||= [];
+    detail.outputs ||= [];
+    if (!detail.inputs.length && detail.materials) detail.inputs = [detail.materials];
+    if (!detail.outputs.length && detail.deliverable) detail.outputs = [detail.deliverable];
+    detail.sopStatus ||= '不确定';
+    detail.goal ||= '节省时间';
+    state.ui.modal = null;
+    queueSurveySave({ form: s.form });
+    await flushSaves();
+    if (hasPending()) return;
+  } else {
+    state.ui.modal = null;
+  }
+  fields.selectScene(id);
+  await goStep('s04');
+  document.getElementById('survey-extra')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+
 async function addRequirement() {
   if (!isEditable()) return;
   await flushSaves();
@@ -1042,19 +1082,18 @@ function lookupEmployeeByNo(value) {
           state.survey?.id !== sid || state.survey.profile.employeeNo.trim() !== employeeNo) return;
       let changed = false;
       for (const key of ['name', 'department', 'role']) {
-        if (!employee[key] || state.survey.profile[key] === employee[key]) continue;
-        state.survey.profile[key] = employee[key];
+        const next = employee[key] || '';
+        if (state.survey.profile[key] === next) continue;
+        state.survey.profile[key] = next;
         changed = true;
         const input = document.querySelector(`[data-bind="profile.${key}"]`);
-        if (input) input.value = employee[key];
+        if (input) input.value = next;
       }
       if (!changed) return;
       localRefresh();
       queueSurveySave({ profile: { ...state.survey.profile } });
       const pc = $('#profileCard');
       if (pc) pc.innerHTML = profileCardHtml(state);
-      const rh = $('#roleHint');
-      if (rh) rh.innerHTML = roleHintHtml(state);
       if (employee.role) fields.suggestSystems(employee.role);
       toast('已按工号带出姓名、部门和岗位', 'success', 2200);
     } catch { /* 未匹配时保持手工填写 */ }
@@ -1073,24 +1112,12 @@ function handleBoundInput(t) {
       state.ui.workStale = workItemDraft().length > 0;
       state.ui.autoGenerationUnavailable = false;
     }
-    if (field==='department' && val.trim() && val!==s.profile.department) {
-      const role=state.meta.roles.find(r=>r.label===s.profile.role);
-      const allowed=state.meta.roleDepartments?.[role?.id];
-      if (allowed?.length && !allowed.some(d=>d.startsWith(val.trim()))) {
-        s.profile.role='';
-        document.querySelector('[data-bind="profile.role"]').value='';
-      }
-    }
     s.profile[field] = val;
     if(field==='role')fields.suggestSystems(val);
     localRefresh();
     queueSurveySave({ profile: { ...s.profile } });
     const pc = $('#profileCard');
     if (pc) pc.innerHTML = profileCardHtml(state);
-    if (field === 'role' || field === 'department' || field === 'summary') {
-      const rh = $('#roleHint');
-      if (rh) rh.innerHTML = roleHintHtml(state);
-    }
     if (field === 'employeeNo') lookupEmployeeByNo(val);
   } else if (bind === 'noAiScenarioNote') {
     s.form.noAiScenarioNote = val;
@@ -1226,6 +1253,7 @@ const actionHandlers = {
     openActivityModal(el.dataset.id, ro, el.dataset.focusTime === '1');
   },
   'delete-activity': (el) => guard(() => deleteActivity(el.dataset.id), '删除业务活动'),
+  'edit-activity-detail': (el) => guard(() => editActivityDetail(el.dataset.id), '修改 AI 需求'),
   'add-req': () => guard(addRequirement, '新增 AI 需求'),
   'generate-draft': async el => {
     if (el.disabled) return;
@@ -1343,45 +1371,3 @@ async function boot() {
 
 fields.connect(state,queueSurveySave,goRecords);
 boot();
-
-// Both profile fields support the same keyboard, search and free-entry behavior.
-function picker(input, query = '') {
-  for (const list of document.querySelectorAll('.dept-picker > span')) {
-    const active = list.previousElementSibling === input;
-    if (active) for (const option of list.children) {
-      const departments=state.meta.roleDepartments?.[option.dataset.roleId];
-      const dept=state.survey.profile.department.trim();
-      option.hidden = !!(dept && departments?.length && !departments.includes(dept)) ||
-        !option.textContent.toLowerCase().includes(query.trim().toLowerCase());
-    }
-    list.hidden = !active || !list.querySelector('button:not([hidden])');
-    list.previousElementSibling.setAttribute('aria-expanded', String(!list.hidden));
-  }
-}
-document.addEventListener('click', ({target}) => {
-  if (target.matches('[data-dept],[data-role]')) {
-    const input = target.parentNode.previousElementSibling;
-    input.value = target.textContent;
-    input.focus();
-    input.dispatchEvent(new Event('input', { bubbles:true }));
-  }
-  picker(target.matches('.dept-picker input') ? target : null);
-});
-document.addEventListener('input', ({target}) => {
-  if (target.matches('.dept-picker input')) picker(target, target.value);
-});
-document.addEventListener('focusin', ({target}) => {
-  if (!target.closest('.dept-picker')) picker(null);
-});
-document.addEventListener('keydown', ev => {
-  const parent = ev.target.closest('.dept-picker');
-  if (!parent) return;
-  const input = parent.querySelector('input');
-  if (ev.key === 'Escape') { picker(null); input.focus(); }
-  if (['ArrowDown','ArrowUp'].includes(ev.key)) {
-    ev.preventDefault();
-    if (input.nextElementSibling.hidden) picker(input);
-    const options = [input, ...parent.querySelectorAll('button:not([hidden])')];
-    options[(options.indexOf(ev.target) + (ev.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length].focus();
-  }
-});

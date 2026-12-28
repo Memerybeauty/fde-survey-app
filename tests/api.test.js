@@ -130,6 +130,34 @@ test('创建调研、按工号带出档案、更新校验与删除', async () =>
   assert.equal((await api('GET', `/surveys/${created.json.id}`)).status, 404);
 });
 
+test('填写人字段仍为必填，但允许改成与预设不一致的内容', async () => {
+  const id = createSubmittable();
+  const patched = await api('PATCH', `/surveys/${id}`, {
+    profile: {
+      employeeNo: 'CUSTOM-001',
+      name: '手工修改姓名',
+      department: '自定义部门',
+      role: '自定义岗位'
+    }
+  });
+  assert.equal(patched.status, 200);
+  assert.equal(patched.json.profile.name, '手工修改姓名');
+  assert.equal(patched.json.profile.employeeNo, 'CUSTOM-001');
+  assert.equal(patched.json.profile.department, '自定义部门');
+  assert.equal(patched.json.profile.role, '自定义岗位');
+  const submitted = await api('POST', `/surveys/${id}/submit`);
+  assert.equal(submitted.status, 200);
+  assert.equal(submitted.json.profile.name, '手工修改姓名');
+
+  const blank = createSubmittable();
+  await api('PATCH', `/surveys/${blank}`, {
+    profile: { employeeNo: '', name: '', department: '', role: '' }
+  });
+  const rejected = await api('POST', `/surveys/${blank}/submit`);
+  assert.equal(rejected.status, 422);
+  assert.ok(rejected.json.error.details.some((item) => item.field === 'profile'));
+});
+
 test('V3 业务活动：预计工时计算、修改、纳入与删除', async () => {
   const id = createDraft();
   const added = await api('POST', `/surveys/${id}/activities`, {

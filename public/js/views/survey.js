@@ -18,7 +18,7 @@ const surveyGuides = {
     title: '先确认填写人，再记录 AI 使用情况',
     intro: '这一页只建立岗位画像，不评价 AI 使用水平。',
     items: [
-      ['工号', '已有调研档案时，会自动带出姓名、部门和岗位；未匹配可手工填写。'],
+      ['工号', '填写工号后，系统优先按调研名单预设带出姓名、部门和岗位，未匹配时再查已有调研档案；仍可手工修改。'],
       ['姓名、部门、岗位', '自动带出后按实际情况核对。岗位仅用于分类，不会带入职责或业务活动。'],
       ['AI 使用频率', '选择最接近日常实际情况的一项；没有用过就选「从未使用」。'],
       ['AI 工具与模型', '选填，直接勾选当前实际使用的工具和模型，不清楚可以留空。']
@@ -51,13 +51,12 @@ const surveyGuides = {
   },
   s04: {
     step: '04',
-    title: '用四句话说明希望 AI 解决什么',
-    intro: '每个重点活动填写四段文字。写具体动作、资料和结果，不要只写「重复劳动」「提效」这类结论。',
+    title: '用三句话说明希望 AI 解决什么',
+    intro: '每个重点活动填写三段文字。写清痛点、资料和希望 AI 接手的动作，不要只写「重复劳动」「提效」这类结论。',
     items: [
       ['痛点描述', '写清谁在什么场景做什么、目前的人工做法，哪一步耗时、易错或依赖经验，造成什么影响，以及希望改善到什么程度。'],
       ['用到哪些资料', '写资料或系统、文件和记录名称、关键字段、来源与提供频率；如涉及权限申请、脱敏或无法获取，也要说明。'],
-      ['希望 AI 做什么', '写 AI 接手的具体动作和边界，例如提取、比对、归类、生成初稿或提醒；说明哪些判断必须由人工完成。'],
-      ['希望得到什么结果', '写输出形式、必须包含的内容、交给谁、缺失或异常如何标记，以及人工复核、授权或写入系统的边界。']
+      ['希望 AI 做什么', '写 AI 接手的具体动作和边界，例如提取、比对、归类、生成初稿或提醒；说明哪些判断必须由人工完成。']
     ],
     output: '重点场景描述 + 自动生成的 AI 需求'
   },
@@ -169,20 +168,6 @@ export function profileCardHtml(state) {
   </div>`;
 }
 
-export function roleHintHtml(state) {
-  const s = state.survey;
-  // 输入岗位时即时按「label 或别名」匹配，无需等待保存返回 rolePresetId
-  const local = (s.profile.role || '').trim();
-  const role = (local && (state.meta.roles || []).find(r => r.label === local || (r.names || []).includes(local))) || null;
-  if (role) {
-    return `<div class="role-hint is-on">${icons.check(13)} 已匹配岗位：<b>${esc(role.label)}</b> · 仅用于岗位分类，不会自动带入职责、定位或业务活动</div>`;
-  }
-  if ((s.profile.role || '').trim()) {
-    return `<div class="role-hint">当前岗位未命中标准岗位名称，不影响继续填写；第二阶段直接描述日常工作即可。</div>`;
-  }
-  return `<div class="role-hint">选择或输入岗位后，系统仅用于分类，不会自动带入职责或业务活动。</div>`;
-}
-
 function s01Html(state) {
   const s = state.survey;
   const p = s.profile;
@@ -202,7 +187,7 @@ function s01Html(state) {
       ${pageHeader({
         eyebrow: '第一阶段 · 基础信息',
         title: '先认识一下填写人和岗位',
-        desc: '先完成必填信息和 AI 使用频率；AI 工具与模型可按需补充。'
+        desc: '先确认填写人信息和 AI 使用频率；AI 工具与模型可按需补充。'
       })}
       <div class="s01-grid">
         <div class="s01-main">
@@ -211,7 +196,7 @@ function s01Html(state) {
               <h3 class="card-title">填写人</h3>
               <span class="hint">带 <b class="req">*</b> 的为必填</span>
             </div>
-            <div class="form-grid form-grid--3">
+            <div class="form-grid form-grid--2">
               <label class="field"><span class="field__label">工号<i class="req">*</i></span>
                 <input class="input" type="text" data-bind="profile.employeeNo" value="${esc(p.employeeNo)}" placeholder="如 2026071601" autocomplete="off">
               </label>
@@ -219,20 +204,12 @@ function s01Html(state) {
                 <input class="input" type="text" data-bind="profile.name" value="${esc(p.name)}" placeholder="填写人姓名" autocomplete="off">
               </label>
               <label class="field"><span class="field__label">部门<i class="req">*</i></span>
-                <span class="dept-picker"><input class="input" type="text" data-bind="profile.department" value="${esc(p.department)}" placeholder="选择或输入部门" aria-controls="deptOptions" aria-expanded="false" autocomplete="off">
-                  <span id="deptOptions" hidden>${(meta.departments || []).map(d => `<button type="button" data-dept="${esc(d)}">${esc(d)}</button>`).join('')}</span>
-                </span>
+                <input class="input" type="text" data-bind="profile.department" value="${esc(p.department)}" placeholder="部门" autocomplete="off">
               </label>
               <label class="field"><span class="field__label">岗位<i class="req">*</i></span>
-                <span class="dept-picker"><input class="input" type="text" data-bind="profile.role" value="${esc(p.role)}" placeholder="选择或输入岗位" aria-controls="roleOptions" aria-expanded="false" autocomplete="off">
-                  <span id="roleOptions" hidden>${meta.roles.map(r => `<button type="button" data-role-id="${esc(r.id)}" data-role="${esc(r.label)}">${esc(r.label)}</button>`).join('')}</span>
-                </span>
-              </label>
-              <label class="field"><span class="field__label">填写日期</span>
-                <input class="input" type="date" data-bind="profile.surveyDate" value="${esc(p.surveyDate)}">
+                <input class="input" type="text" data-bind="profile.role" value="${esc(p.role)}" placeholder="岗位" autocomplete="off">
               </label>
             </div>
-            <div id="roleHint">${roleHintHtml(state)}</div>
           </section>
 
           <div id="usageFrequencySlot"></div>
@@ -291,7 +268,6 @@ function s02Html(state) {
         <div class="row-actions duty-suggest work-actions">
           <button type="button" class="btn btn--primary-soft" data-action="preview-work-items">${icons.spark(14)} AI 拆解工作事项</button>
           <button type="button" class="btn btn--ghost" data-action="add-work-item">${icons.plus(14)} 补充工作事项</button>
-          <span class="hint">${state.meta.deepseek ? '只根据本页填写内容拆解，不套用岗位模板，也不匹配案例。点击后会发送至 DeepSeek，请勿填写敏感信息。' : '当前未配置 DeepSeek。仍可手动补充工作事项，进入业务矩阵后手动添加业务活动。'}</span>
         </div>
         ${state.ui.workStale ? '<div class="tip-strip warning">日常工作内容已修改，请重新点击「AI 拆解工作事项」更新工作事项。</div>' : ''}
       </section>
@@ -756,11 +732,13 @@ function s06Html(state) {
           </div>
           <div class="summary-divider" aria-hidden="true"></div>
           <div class="summary-col">
-            <div class="summary-col__head"><h3>工作事项</h3><span>第二阶段 · AI 拆解并确认</span></div>
-            <p class="summary-summary">${esc(p.summary || '未填写日常工作与具体事项')}</p>
-            <div class="duty-chips">
-              ${workItems.length ? workItems.map(item => `<span class="duty-chip">${esc(item.title || '未命名工作事项')}</span>`).join('') : '<span class="muted">尚未拆解工作事项</span>'}
-            </div>
+            <div class="summary-col__head"><h3>工作事项</h3><span>第二阶段 · 聚合 ${workItems.length} 项已确认事项</span></div>
+            ${workItems.length ? `<div class="work-summary-list">
+              ${workItems.map((item, i) => `<div class="work-summary-item">
+                <b><em>${String(i + 1).padStart(2, '0')}</em>${esc(item.title || '未命名工作事项')}</b>
+                ${item.description ? `<span>${esc(item.description)}</span>` : ''}
+              </div>`).join('')}
+            </div>` : '<p class="summary-summary muted">尚未拆解工作事项</p>'}
           </div>
         </div>
       </section>
@@ -951,13 +929,13 @@ function renderActivityDetailModal(state, id) {
           ? block('痛点描述', sceneInputValue(detail, 'pains', s.form?.config)) +
             block('用到哪些资料', sceneInputValue(detail, 'inputs', s.form?.config)) +
             block('希望 AI 帮忙做什么', sceneInputValue(detail, 'actions', s.form?.config)) +
-            block('希望得到什么结果', sceneInputValue(detail, 'outputs', s.form?.config)) +
             block('是否有 SOP', detail.sopStatus || '不确定')
           : '<div class="req-detail__block"><span>AI 需求详细填写</span><p>该活动未标记「希望改善」，因此只记录了预计耗时。</p></div>'}
       </div>
       <footer class="modal__foot">
-        <div class="modal__foot-hint">${s.status === 'submitted' ? '已提交 · 只读' : '当前填写内容与第 3、4 阶段保持一致'}</div>
+        <div class="modal__foot-hint">${s.status === 'submitted' ? '已提交 · 只读' : focused ? '可修改该活动的 AI 需求' : '尚未标记希望改善 · 修改后可补充 AI 需求'}</div>
         <div class="modal__foot-actions">
+          ${s.status !== 'submitted' ? `<button type="button" class="btn btn--ghost" data-action="edit-activity-detail" data-id="${esc(activity.id)}">${icons.edit(14)} 修改</button>` : ''}
           <button type="button" class="btn btn--primary" data-action="close-modal">关闭</button>
         </div>
       </footer>

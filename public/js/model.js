@@ -110,12 +110,13 @@ export function sceneTextValue(a, key, config = {}) {
 export function proposal(a) {
   const painText = sceneTextValue(a, 'pains');
   const inputText = sceneTextValue(a, 'inputs');
+  const actionText = sceneTextValue(a, 'actions');
   const outputText = sceneTextValue(a, 'outputs');
   return {
     title: a.name,
     problem: painText || `${a.name}中存在${a.pains.join('、')}，希望改善${a.goal || '当前工作效率'}。`,
     input: inputText || a.inputs.join('、'),
-    output: outputText || a.outputs.join('、'),
+    output: outputText || a.deliverable || actionText,
     acceptance: '对照原始资料抽查输出，由本人复核并记录' + (a.goal || '改善效果')
   };
 }
@@ -139,7 +140,6 @@ export function sceneError(a) {
   if (!list(a.pains)) return (a.name + ' · 请填写痛点描述');
   if (!list(a.inputs)) return (a.name + ' · 请填写用到哪些资料');
   if (!list(a.actions)) return (a.name + ' · 请填写希望 AI 帮忙做什么');
-  if (!list(a.outputs)) return (a.name + ' · 请填写希望得到什么结果');
   return '';
 }
 export function issues(s) {

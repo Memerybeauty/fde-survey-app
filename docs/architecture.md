@@ -70,7 +70,7 @@
 | GET | `/api/health` | 存活检查、版本和时间 |
 | GET | `/api/ready` | 执行数据库查询后的就绪检查 |
 | GET | `/api/meta` | 岗位、字典、阈值、案例数和模型配置状态 |
-| GET | `/api/employees/:employeeNo` | 按工号查询既有调研档案中的姓名、部门和岗位；未匹配返回 `{ found: false }` |
+| GET | `/api/employees/:employeeNo` | 按工号查询调研名单预设中的姓名、部门和岗位，未命中再查既有调研档案；未匹配返回 `{ found: false }` |
 
 ### 调研
 
