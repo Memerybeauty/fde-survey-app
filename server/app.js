@@ -49,11 +49,12 @@ export function createApp(options = {}) {
   const rolesData = readJson(path.join(dataDir, 'roles.json'));
   const sampleData = readJson(path.join(dataDir, 'sample.json'));
   const casesData = readJson(path.join(dataDir, 'cases.json'));
+  const rosterData = readJson(path.join(dataDir, 'survey-roster.json'));
 
   const db = openDatabase(dbPath);
   db.exec('CREATE TABLE IF NOT EXISTS case_edits(sid INTEGER PRIMARY KEY, payload TEXT NOT NULL)');
   const edits = new Map(db.prepare('SELECT * FROM case_edits').all().map(r => [r.sid, JSON.parse(r.payload)]));
-  const service = new SurveyService(db, { rolesData, sampleData, matcher: createCaseMatcher(casesData, edits) });
+  const service = new SurveyService(db, { rolesData, sampleData, rosterData, matcher: createCaseMatcher(casesData, edits) });
   service.version = APP_VERSION;
   service.editCase = (sid, fields) => {
     const next = createCaseMatcher(casesData, new Map(edits).set(sid, fields));

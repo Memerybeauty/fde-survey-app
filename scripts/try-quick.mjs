@@ -131,7 +131,7 @@ try {
     await page.locator('.s01-grid').waitFor();
     assert.equal(await page.locator('.step.is-done').count(), 0);
     assert.equal(await page.locator('.survey-guide[data-guide-step="s01"]').isVisible(),i % 2 === 0);
-    if (i % 2 === 0) assert.match(await page.locator('.survey-guide[data-guide-step="s01"]').innerText(),/已有调研档案时/);
+    if (i % 2 === 0) assert.match(await page.locator('.survey-guide[data-guide-step="s01"]').innerText(),/调研名单预设/);
     assert.equal(await page.locator('[data-bind="profile.supervisor"],[data-group="tools"]').count(),0);
     assert.equal(await page.getByText('使用办公工具').count(),0);
     assert.ok(await page.locator('[data-group="aiTools"]').first().isVisible());
@@ -141,6 +141,10 @@ try {
       await page.waitForFunction(() => document.querySelector('[data-bind="profile.name"]')?.value === '试填0');
       assert.equal(await page.locator('[data-bind="profile.department"]').inputValue(),'系统运维部');
       assert.equal(await page.locator('[data-bind="profile.role"]').inputValue(),roles[0].label);
+      await page.locator('[data-bind="profile.employeeNo"]').fill('2026072401');
+      await page.waitForFunction(() => document.querySelector('[data-bind="profile.name"]')?.value === '郭赜睿');
+      assert.equal(await page.locator('[data-bind="profile.department"]').inputValue(),'AI研究室');
+      assert.equal(await page.locator('[data-bind="profile.role"]').inputValue(),'AI 应用开发工程师');
     }
     await page.locator('[data-bind="profile.employeeNo"]').fill('00' + i);
     const dept = page.locator('[data-bind="profile.department"]');

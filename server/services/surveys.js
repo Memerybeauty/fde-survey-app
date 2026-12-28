@@ -59,12 +59,24 @@ function cleanRefCase(rc) {
 }
 
 export class SurveyService {
-  constructor(db, { rolesData, sampleData, matcher }) {
+  constructor(db, { rolesData, sampleData, rosterData, matcher }) {
     this.db = db;
     this.meta = rolesData;
     this.sample = sampleData;
     this.matcher = matcher;
     this.roles = rolesData.roles || [];
+    this.roster = new Map();
+    for (const employee of rosterData?.employees || []) {
+      const employeeNo = str(employee?.employeeNo, 100).trim();
+      if (!employeeNo) throw new Error('调研名单预设存在空工号');
+      if (this.roster.has(employeeNo)) throw new Error(`调研名单预设存在重复工号：${employeeNo}`);
+      this.roster.set(employeeNo, {
+        employeeNo,
+        name: str(employee?.name, 200).trim(),
+        department: str(employee?.department, 500).trim(),
+        role: str(employee?.role, 200).trim()
+      });
+    }
   }
 
   roleById(id) {
@@ -82,6 +94,8 @@ export class SurveyService {
   findEmployee(employeeNo) {
     const no = str(employeeNo, 100).trim();
     if (!no) return null;
+    const preset = this.roster.get(no);
+    if (preset) return { ...preset };
     const row = this.db.prepare(`
       SELECT employee_no, name, department, role
       FROM surveys

@@ -1042,11 +1042,12 @@ function lookupEmployeeByNo(value) {
           state.survey?.id !== sid || state.survey.profile.employeeNo.trim() !== employeeNo) return;
       let changed = false;
       for (const key of ['name', 'department', 'role']) {
-        if (!employee[key] || state.survey.profile[key] === employee[key]) continue;
-        state.survey.profile[key] = employee[key];
+        const next = employee[key] || '';
+        if (state.survey.profile[key] === next) continue;
+        state.survey.profile[key] = next;
         changed = true;
         const input = document.querySelector(`[data-bind="profile.${key}"]`);
-        if (input) input.value = employee[key];
+        if (input) input.value = next;
       }
       if (!changed) return;
       localRefresh();
@@ -1076,7 +1077,7 @@ function handleBoundInput(t) {
     if (field==='department' && val.trim() && val!==s.profile.department) {
       const role=state.meta.roles.find(r=>r.label===s.profile.role);
       const allowed=state.meta.roleDepartments?.[role?.id];
-      if (allowed?.length && !allowed.some(d=>d.startsWith(val.trim()))) {
+      if (allowed?.length && !departmentMatches(allowed, val)) {
         s.profile.role='';
         document.querySelector('[data-bind="profile.role"]').value='';
       }
@@ -1344,6 +1345,15 @@ async function boot() {
 fields.connect(state,queueSurveySave,goRecords);
 boot();
 
+function departmentMatches(allowed, value) {
+  const current = String(value || '').trim();
+  const leaf = (item) => String(item || '').trim().split(/[>·-]/).at(-1).trim();
+  return !current || allowed.some((item) => {
+    const configured = String(item || '').trim();
+    return configured === current || configured.startsWith(current + '-') || leaf(configured) === leaf(current);
+  });
+}
+
 // Both profile fields support the same keyboard, search and free-entry behavior.
 function picker(input, query = '') {
   for (const list of document.querySelectorAll('.dept-picker > span')) {
@@ -1351,7 +1361,7 @@ function picker(input, query = '') {
     if (active) for (const option of list.children) {
       const departments=state.meta.roleDepartments?.[option.dataset.roleId];
       const dept=state.survey.profile.department.trim();
-      option.hidden = !!(dept && departments?.length && !departments.includes(dept)) ||
+      option.hidden = !!(dept && departments?.length && !departmentMatches(departments, dept)) ||
         !option.textContent.toLowerCase().includes(query.trim().toLowerCase());
     }
     list.hidden = !active || !list.querySelector('button:not([hidden])');

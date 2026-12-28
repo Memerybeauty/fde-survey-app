@@ -1,0 +1,163 @@
+{
+  "version": "2026-12-26",
+  "source": "信息中心人员_20261226.csv",
+  "departmentRule": "取部门层级路径的最后一级",
+  "employees": [
+    {
+      "employeeNo": "2026072401",
+      "name": "郭赜睿",
+      "department": "AI研究室",
+      "role": "AI 应用开发工程师"
+    },
+    {
+      "employeeNo": "2026071601",
+      "name": "李昌富",
+      "department": "AI研究室",
+      "role": "AI产品经理"
+    },
+    {
+      "employeeNo": "2026060303",
+      "name": "刘宇轩",
+      "department": "网络硬件保障部",
+      "role": "网管"
+    },
+    {
+      "employeeNo": "2026032602",
+      "name": "刘振宇",
+      "department": "AI研究室",
+      "role": ""
+    },
+    {
+      "employeeNo": "2026030503",
+      "name": "吴亮",
+      "department": "开发部",
+      "role": ""
+    },
+    {
+      "employeeNo": "2025061606",
+      "name": "叶嘉聪",
+      "department": "开发部",
+      "role": "中级JAVA工程师"
+    },
+    {
+      "employeeNo": "2025050604",
+      "name": "黄强",
+      "department": "开发部",
+      "role": "JAVA工程师"
+    },
+    {
+      "employeeNo": "2025021004",
+      "name": "郭君",
+      "department": "网络硬件保障部",
+      "role": "网管"
+    },
+    {
+      "employeeNo": "2024102814",
+      "name": "曹伯纯",
+      "department": "开发部",
+      "role": "中级后端程序员"
+    },
+    {
+      "employeeNo": "2024102813",
+      "name": "廖智丹",
+      "department": "信息中心",
+      "role": "系统运维总监"
+    },
+    {
+      "employeeNo": "2024102811",
+      "name": "吴轩",
+      "department": "开发部",
+      "role": "中级前端程序员"
+    },
+    {
+      "employeeNo": "2024102810",
+      "name": "晏华",
+      "department": "顾问部",
+      "role": "顾问部副部长"
+    },
+    {
+      "employeeNo": "2023073101",
+      "name": "周启元",
+      "department": "网络硬件保障部",
+      "role": "机房管理员"
+    },
+    {
+      "employeeNo": "2023060802",
+      "name": "高孝铭",
+      "department": "顾问部",
+      "role": "中级顾问"
+    },
+    {
+      "employeeNo": "2023022704",
+      "name": "刘权",
+      "department": "顾问部",
+      "role": "初级顾问"
+    },
+    {
+      "employeeNo": "2002080201",
+      "name": "朱志纯",
+      "department": "信息中心",
+      "role": "信息总监"
+    },
+    {
+      "employeeNo": "2014033101",
+      "name": "谭师玄",
+      "department": "网络硬件保障部",
+      "role": "网络硬件保障部副部长"
+    },
+    {
+      "employeeNo": "2021010103",
+      "name": "曾春漫",
+      "department": "顾问部",
+      "role": "中级顾问"
+    },
+    {
+      "employeeNo": "2022120501",
+      "name": "吴妹",
+      "department": "顾问部",
+      "role": "中级顾问"
+    },
+    {
+      "employeeNo": "2021010122",
+      "name": "易志祥",
+      "department": "系统规划室",
+      "role": "系统规划室主任"
+    },
+    {
+      "employeeNo": "2022070102",
+      "name": "付亮华",
+      "department": "开发部",
+      "role": "高级前端程序员"
+    },
+    {
+      "employeeNo": "2021090603",
+      "name": "刘程",
+      "department": "开发部",
+      "role": "高级后端程序员"
+    },
+    {
+      "employeeNo": "2021010102",
+      "name": "祁金海",
+      "department": "信息中心",
+      "role": "首席信息官"
+    },
+    {
+      "employeeNo": "2010030802",
+      "name": "颜特兰",
+      "department": "顾问部",
+      "role": "顾问部运维副主任"
+    },
+    {
+      "employeeNo": "2026110906",
+      "name": "蒋泽华",
+      "department": "AI研究室",
+      "role": ""
+    },
+    {
+      "employeeNo": "2026110903",
+      "name": "江谷强",
+      "department": "系统规划室",
+      "role": "系统规划总监"
+    }
+  ]
+}
