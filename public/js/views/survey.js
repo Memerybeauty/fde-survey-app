@@ -168,20 +168,6 @@ export function profileCardHtml(state) {
   </div>`;
 }
 
-export function roleHintHtml(state) {
-  const s = state.survey;
-  // 输入岗位时即时按「label 或别名」匹配，无需等待保存返回 rolePresetId
-  const local = (s.profile.role || '').trim();
-  const role = (local && (state.meta.roles || []).find(r => r.label === local || (r.names || []).includes(local))) || null;
-  if (role) {
-    return `<div class="role-hint is-on">${icons.check(13)} 已匹配岗位：<b>${esc(role.label)}</b> · 仅用于岗位分类，不会自动带入职责、定位或业务活动</div>`;
-  }
-  if ((s.profile.role || '').trim()) {
-    return `<div class="role-hint">当前岗位未命中标准岗位名称，不影响继续填写；第二阶段直接描述日常工作即可。</div>`;
-  }
-  return `<div class="role-hint">填写岗位后，系统仅用于分类，不会自动带入职责或业务活动。</div>`;
-}
-
 function s01Html(state) {
   const s = state.survey;
   const p = s.profile;
@@ -224,7 +210,6 @@ function s01Html(state) {
                 <input class="input" type="text" data-bind="profile.role" value="${esc(p.role)}" placeholder="岗位" autocomplete="off">
               </label>
             </div>
-            <div id="roleHint">${roleHintHtml(state)}</div>
           </section>
 
           <div id="usageFrequencySlot"></div>
@@ -283,7 +268,6 @@ function s02Html(state) {
         <div class="row-actions duty-suggest work-actions">
           <button type="button" class="btn btn--primary-soft" data-action="preview-work-items">${icons.spark(14)} AI 拆解工作事项</button>
           <button type="button" class="btn btn--ghost" data-action="add-work-item">${icons.plus(14)} 补充工作事项</button>
-          <span class="hint">${state.meta.deepseek ? '只根据本页填写内容拆解，不套用岗位模板，也不匹配案例。点击后会发送至 DeepSeek，请勿填写敏感信息。' : '当前未配置 DeepSeek。仍可手动补充工作事项，进入业务矩阵后手动添加业务活动。'}</span>
         </div>
         ${state.ui.workStale ? '<div class="tip-strip warning">日常工作内容已修改，请重新点击「AI 拆解工作事项」更新工作事项。</div>' : ''}
       </section>

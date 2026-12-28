@@ -9,7 +9,7 @@ import * as calc from './calc.js';
 import { renderHome } from './views/home.js';
 import { renderRecords } from './views/records.js';
 import {
-  renderSurvey, renderOverlays, profileCardHtml, roleHintHtml
+  renderSurvey, renderOverlays, profileCardHtml
 } from './views/survey.js';
 import { STEPS, stepIndex, topbar } from './views/partials.js';
 
@@ -1094,8 +1094,6 @@ function lookupEmployeeByNo(value) {
       queueSurveySave({ profile: { ...state.survey.profile } });
       const pc = $('#profileCard');
       if (pc) pc.innerHTML = profileCardHtml(state);
-      const rh = $('#roleHint');
-      if (rh) rh.innerHTML = roleHintHtml(state);
       if (employee.role) fields.suggestSystems(employee.role);
       toast('已按工号带出姓名、部门和岗位', 'success', 2200);
     } catch { /* 未匹配时保持手工填写 */ }
@@ -1120,10 +1118,6 @@ function handleBoundInput(t) {
     queueSurveySave({ profile: { ...s.profile } });
     const pc = $('#profileCard');
     if (pc) pc.innerHTML = profileCardHtml(state);
-    if (field === 'role' || field === 'department' || field === 'summary') {
-      const rh = $('#roleHint');
-      if (rh) rh.innerHTML = roleHintHtml(state);
-    }
     if (field === 'employeeNo') lookupEmployeeByNo(val);
   } else if (bind === 'noAiScenarioNote') {
     s.form.noAiScenarioNote = val;

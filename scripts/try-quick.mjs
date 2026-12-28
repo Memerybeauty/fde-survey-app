@@ -131,6 +131,8 @@ try {
     await page.locator('#startSurveyBtn').click();
     await page.locator('.s01-grid').waitFor();
     assert.equal(await page.locator('[data-bind="profile.surveyDate"]').count(),0);
+    assert.equal(await page.locator('.role-hint').count(),0);
+    assert.equal(await page.getByText('只填写当前总体频率').count(),0);
     assert.equal(await page.locator('.step.is-done').count(), 0);
     assert.equal(await page.locator('.survey-guide[data-guide-step="s01"]').isVisible(),i % 2 === 0);
     assert.equal(await page.locator('.s01-main .card').first().locator('.field__label .req').count(),4);
@@ -165,6 +167,7 @@ try {
     await page.locator('[data-from="s01"]').click();
     await page.locator('[data-step="s02"].is-active').waitFor();
     assert.equal(await page.locator('.survey-guide[data-guide-step="s02"]').isVisible(),i % 2 === 0);
+    assert.equal(await page.locator('.work-actions > span.hint').count(),0);
     assert.equal(await page.locator('#positioningInput,.duty-table,.duty-fields').count(),0);
     assert.equal(await page.locator('[data-action="apply-preset-again"]').count(),0);
     await page.locator('#workSummary').fill('每周输出访谈纪要，整理访谈记录并形成纪要，交给项目负责人复核。');
