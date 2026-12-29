@@ -112,13 +112,16 @@ export function emptyState({ icon = 'doc', title, desc = '', action = '' }) {
 
 export function logicModalBody(guide, step) {
   const [intro, ...sections] = guide.trim().split(/^## /m);
+  // Keep the current step visible above the fold on small screens.
+  const active = step ? sections.findIndex(section => section.startsWith(step.slice(1))) : 0;
+  if (active > 0) sections.unshift(...sections.splice(active, 1));
   return `<div class="logic">
     <div class="logic__core"><span class="logic__tag">六阶段 · 目标 20 分钟</span>
       <p>${esc(intro.split('\n').slice(1).join('').trim())}</p>
     </div>
-    ${sections.map(section => {
+    ${sections.map((section, index) => {
       const [title, ...lines] = section.trim().split('\n');
-      const open = step ? title.startsWith(step.slice(1)) : title.startsWith('开始前');
+      const open = index === 0;
       return `<details class="logic__sec" ${open ? 'open' : ''}>
         <summary>${esc(title)}</summary>
         ${lines.filter(Boolean).map(line => '<p>'+esc(line).replace(/^\*\*(.+?)\*\*/, '<b>$1</b>')+'</p>').join('')}

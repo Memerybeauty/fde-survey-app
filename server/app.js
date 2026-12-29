@@ -91,7 +91,8 @@ export function createApp(options = {}) {
   const trial = new SurveyService(trialDb, { rolesData, sampleData, matcher: service.matcher });
   trial.isTrial = true;
   service.insightOptions = options.insightOptions;
-  app.use('/api', createApiRouter(service, trial, options.draftModel, options.workflowModel));
+  const sampleSurveyId = options.sampleSurveyId ?? process.env.FDE_SAMPLE_SURVEY_ID;
+  app.use('/api', createApiRouter(service, trial, options.draftModel, options.workflowModel, sampleSurveyId));
   app.use(express.static(publicDir, { index: 'index.html', etag: true, maxAge: 0, dotfiles: 'deny' }));
 
   // SPA fallback for any non-API GET (hash routing is used client-side)

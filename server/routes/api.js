@@ -17,7 +17,7 @@ const wrap = fn => (req, res, next) => {
   try { fn(req, res, next); } catch (err) { next(err); }
 };
 
-export function createApiRouter(service, trial, draftModel, workflowModel) {
+export function createApiRouter(service, trial, draftModel, workflowModel, sampleSurveyId) {
   const r = express.Router();
   r.use('/quick', quickRouter(service));
 
@@ -78,7 +78,9 @@ export function createApiRouter(service, trial, draftModel, workflowModel) {
     if (sessions.size >= 100) expire(sessions.keys().next().value);
     initialize(trial, service.settings);
     trial.matcher = service.matcher;
-    const sample = trial.createSample();
+    const snapshot = service.sampleSnapshot(sampleSurveyId);
+    const sample = trial.createSample(snapshot);
+    sample.sampleSource = snapshot ? 'submission' : 'builtin';
     sessions.set(sample.id, Date.now());
     res.status(201).json(sample);
   }));

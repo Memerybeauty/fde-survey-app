@@ -35,6 +35,7 @@ curl -fsS http://127.0.0.1:8787/api/ready
 | `PORT` | `8787` | 监听端口 |
 | `HOST` | `127.0.0.1` | 仅本机访问保持默认；共享前配置认证和网络边界 |
 | `FDE_DB_PATH` | `data/fde-survey.sqlite` | 正式数据库路径，需纳入备份 |
+| `FDE_SAMPLE_SURVEY_ID` | 留空 | 使用指定调研最近一次提交的快照作为示例。未指定或没有快照时使用内置示例。仅在受控环境设置，填写人身份会替换，业务描述、部门和岗位仍可见，每次重新提交前请复核内容。 |
 | `FDE_BACKUP_DIR` | `backups` | SQLite 在线备份输出目录 |
 | `DEEPSEEK_API_KEY` | 空 | 敏感凭据，只在服务端 `.env` 或进程环境设置 |
 

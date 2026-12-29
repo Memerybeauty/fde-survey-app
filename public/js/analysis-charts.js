@@ -205,7 +205,6 @@ export function adoptedAnalysis(report = {}) {
     row[0], { department: row[2] || '', role: row[4] || '', name: row[6] || '' }
   ]));
   const roles = scenarios.map((row) => profiles.get(row[0])?.role).filter(Boolean);
-  const departments = scenarios.map((row) => profiles.get(row[0])?.department).filter(Boolean);
   const kpis = `<div class="stats adopted-kpis">
     <div><small>已记录在用 AI 场景</small><strong>${scenarios.length}<small> 项</small></strong><p>覆盖 ${summary.scenarioSurveys} 份调研 · ${new Set(roles).size} 个岗位</p></div>
     <div><small>已有在用场景占比</small><strong>${adoptionRate == null ? '—' : adoptionRate + '%'}</strong><p>已确认 ${confirmedCount} 份：有 ${withUseCount} · 暂无 ${noUseCount}${unknownCount ? ' · 未采集 ' + unknownCount : ''}</p></div>
@@ -213,7 +212,10 @@ export function adoptedAnalysis(report = {}) {
     <div><small>嵌入业务系统</small><strong>${summary.embeddedCount}<small> 项</small></strong><p>软硬件结合 ${summary.hardwareCount} 项 · 占场景 ${percent(summary.embeddedCount, scenarios.length)}</p></div>
   </div>`;
   if (!scenarios.length) {
-    return kpis + '<p class="adopted-empty">当前筛选范围已确认暂无在用 AI 场景，因此没有场景结构分布。</p>';
+    const message = withUseCount
+      ? '已选择有在用 AI 场景，尚未填写场景明细。'
+      : '已确认的调研均选择无在用 AI 场景。';
+    return kpis + `<p class="adopted-empty">${message}</p>`;
   }
   const details = scenarios.map((row) => {
     const profile = profiles.get(row[0]) || {};

@@ -5,7 +5,7 @@ import { createApp } from '../server/app.js';
 import { saveWorkItems } from '../server/services/breakdown.js';
 import { newAiScenario } from '../public/js/ai-scenarios.js';
 
-const ctx = createApp({ dbPath: ':memory:' });
+const ctx = createApp({ dbPath: ':memory:', sampleSurveyId: 'sv_demo_fixture' });
 let server;
 before(async () => {
   server = await new Promise((resolve) => {
@@ -114,6 +114,7 @@ test('V3 基础数据只保留当前调研和分析所需配置', async () => {
 test('V3 示例使用工作事项和精简场景字段，不写正式库', async () => {
   const before = ctx.db.prepare('SELECT count(*) n FROM surveys').get().n;
   const sample = await call('surveys/sample', 'POST', {}, 201);
+  assert.equal(sample.sampleSource, 'builtin');
   assert.equal(sample.form.workItems.length, 4);
   assert.equal(sample.activities.length, 2);
   assert.equal(sample.metrics.includedCount, 2);
@@ -186,4 +187,44 @@ test('V3 修改调研沿用编号并保留旧版本', async () => {
   assert.equal(submitted.profile.name, '修改后的姓名');
   const versions = ctx.db.prepare('SELECT count(*) n FROM survey_versions WHERE survey_id=?').get(survey.id).n;
   assert.equal(versions, 1);
+});
+
+test('载入指定调研的提交快照，保留业务关联并隔离试填修改', async (t) => {
+  const source = submittedSurvey();
+  const id = 'sv_demo_fixture';
+  source.id = id;
+  source.profile.summary = '报告测试每周收集进度';
+  source.form.times = [1, 2, 3, 4, 5, 6];
+  source.form.aiScenarios[0].linkedActivityId = source.activities[0].id;
+  source.requirements.find((item) => !item.focusCard).activityId = source.activities[0].id;
+  const snapshot = JSON.stringify(source);
+  ctx.db.prepare(`INSERT INTO surveys(id, status, name, created_at, updated_at, snapshot_json)
+    VALUES (?, 'draft', '修订中不应展示', '2026-01-01', '2026-01-01', ?)`).run(id, snapshot);
+  t.after(() => ctx.service.deleteSurvey(id));
+
+  const load = () => call('surveys/sample', 'POST', {}, 201);
+  const sample = await load();
+  assert.equal(sample.sampleSource, 'submission');
+  assert.match(sample.id, /^demo_/);
+  assert.equal(sample.demo, true);
+  assert.equal(sample.step, 1);
+  assert.equal(sample.status, 'draft');
+  assert.equal(sample.form.seconds, 0);
+  assert.equal(sample.profile.role, source.profile.role);
+  assert.equal(sample.profile.summary, '示例填写人每周收集进度');
+  assert.doesNotMatch(JSON.stringify(sample), /报告测试|EMP-REPORT-01|修订中不应展示|sv_demo_fixture/);
+  assert.deepEqual(sample.form.workItems, source.form.workItems);
+  assert.equal(sample.metrics.totalAnnualHours, 60);
+  assert.equal(sample.metrics.focusCount, 1);
+  assert.equal(sample.requirements.length, source.requirements.length);
+  assert.notEqual(sample.activities[0].id, source.activities[0].id);
+  assert.ok(sample.requirements.every((item) => item.activityId === sample.activities[0].id));
+  assert.equal(sample.form.aiScenarios[0].linkedActivityId, sample.activities[0].id);
+  assert.equal(sample.form.aiScenarios[0].content, scenario().content);
+  await call('surveys/' + sample.id, 'PATCH', { profile: { summary: '仅供试填' } });
+  await call('surveys/' + sample.id + '/submit', 'POST', {}, 403);
+  const another = await load();
+  assert.notEqual(another.id, sample.id);
+  assert.equal(another.profile.summary, sample.profile.summary);
+  assert.equal(ctx.db.prepare('SELECT snapshot_json FROM surveys WHERE id=?').get(id).snapshot_json, snapshot);
 });

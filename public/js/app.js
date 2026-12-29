@@ -515,7 +515,8 @@ async function loadSample(btn) {
     const s = await api.post('/api/surveys/sample', {});
     setSurvey(s);
     navigate(`survey/${s.id}/s01`);
-    toast('示例体验 · 可自由试填，不生成正式记录，不参与统计或评分', 'success', 3200);
+    const label = s.sampleSource === 'submission' ? '调研示例' : '内置示例';
+    toast(`${label} · 可自由试填，不生成正式记录，不参与统计或评分`, 'success', 3200);
   } catch (e) {
     toast(`载入示例失败：${e.message}`, 'error', 3200);
     if (btn) { btn.disabled = false; btn.innerHTML = original; }

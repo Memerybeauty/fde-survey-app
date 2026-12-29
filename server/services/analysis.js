@@ -1,3 +1,4 @@
+import { scenarioHeaders, scenarioTable } from './export.js';
 import { hasDemand } from '../../public/js/requirement-content.js';
 import { verified } from '../../public/js/model.js';
 
@@ -13,7 +14,7 @@ export function analyze(surveys) {
     工作量分析: [['调研编号', '岗位', '姓名', '纳入项', '已填工时项', '未填工时项', '预计年工时合计', '年度容量(h)', '工时占比%', '重点改善项']],
     业务痛点: [['调研编号', '活动编号', '活动', '痛点描述']],
     AI需求池: [['调研编号', '活动编号', '需求状态', '名称', '问题', '输入', '输出', '验收', '是否有 SOP', '需求来源', '来源工作事项', '关联活动']],
-    在用AI场景: [['调研编号', '是否有在用场景', '场景序号', '场景名称', '使用状态', '场景内容', '是否有 SOP', '是否智能体', '是否 Skill', '是否软硬件结合', '是否嵌入业务系统']],
+    在用AI场景: [['调研编号', ...scenarioHeaders]],
     待补充事项: [['调研编号', '岗位', '待补充或核对内容']],
     指标口径: [
       ['指标', '说明'],
@@ -177,27 +178,9 @@ export function analyze(surveys) {
     }
     if (survey.status === '已提交') submittedCompleteRequirements += requirementComplete;
 
-    const scenarios = survey.aiScenarioUse === '有' && Array.isArray(survey.aiScenarios) ? survey.aiScenarios : [];
-    if (survey.aiScenarioUse === '有' && scenarios.length) {
-      scenarios.forEach((scenario, index) => {
-        tabs.在用AI场景.push([
-          id,
-          '有',
-          index + 1,
-          scenario.name || '',
-          scenario.status || '',
-          scenario.content || '',
-          scenario.hasSop || '',
-          scenario.isAgent || '',
-          scenario.isSkill || '',
-          scenario.hardwareSoftware || '',
-          scenario.embeddedInSystem || ''
-        ]);
-      });
-      if (survey.status === '已提交') submittedAdoptedScenarios += scenarios.length;
-    } else {
-      tabs.在用AI场景.push([id, survey.aiScenarioUse || '', ...Array(9).fill('')]);
-    }
+    const scenarios = scenarioTable(survey);
+    for (const row of scenarios.rows) tabs.在用AI场景.push([id, ...row]);
+    if (survey.status === '已提交') submittedAdoptedScenarios += scenarios.count;
 
     for (const activity of included) {
       if (!activity.hoursFilled) {

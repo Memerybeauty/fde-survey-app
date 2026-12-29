@@ -34,6 +34,13 @@ export function initialize(service, config) {
   service.settings = config;
   db.exec(`CREATE TABLE IF NOT EXISTS survey_details(survey TEXT PRIMARY KEY REFERENCES surveys(id) ON DELETE CASCADE, payload TEXT NOT NULL);`);
 }
+function currentScenarios(items) {
+  if (!Array.isArray(items)) return [];
+  return items
+    .filter((item) => item && typeof item === 'object' && !Array.isArray(item))
+    .map(({ agentMode, hardwareDetails, ...scenario }) => scenario);
+}
+
 export function enrich(service, s) {
   const row = service.db.prepare('SELECT payload FROM survey_details WHERE survey=?').get(s.id);
   const f = row ? JSON.parse(row.payload) : {};
@@ -111,12 +118,7 @@ export function enrich(service, s) {
     activities,
     config
   };
-  for (const scenario of Array.isArray(form.aiScenarios) ? form.aiScenarios : []) {
-    if (scenario && typeof scenario === 'object') {
-      delete scenario.agentMode;
-      delete scenario.hardwareDetails;
-    }
-  }
+  form.aiScenarios = currentScenarios(form.aiScenarios);
   for (const key of ['uses', 'blocks', 'noAiScenarioNote', 'positioning', 'officeTools', 'tools', 'years', 'scope', 'signed'])
     delete form[key];
   form.times = Array.from({ length: 6 }, (_, i) => Number.isFinite(Number(form.times?.[i])) ? Number(form.times[i]) : 0);
@@ -257,7 +259,6 @@ export function saveFields(service, id, f) {
     'usage',
     'times',
     'aiScenarioUse',
-    'aiScenarios',
     'workItems',
     'generatedActivitySignature',
     'status',
@@ -266,7 +267,7 @@ export function saveFields(service, id, f) {
     data[key] = f[key];
   data.times = times;
   data.aiScenarioUse ||= '';
-  data.aiScenarios ||= [];
+  data.aiScenarios = currentScenarios(f.aiScenarios);
   db.prepare(
     'INSERT INTO survey_details VALUES(?,?) ON CONFLICT(survey) DO UPDATE SET payload=excluded.payload'
   ).run(id, JSON.stringify(data));
