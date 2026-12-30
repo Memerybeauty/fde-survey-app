@@ -288,7 +288,6 @@ body:has(main.quick) #toastHost:not(:empty) {
 .quick .pool {margin-top:16px}
 .pool .spread {margin-top:0;color:var(--text-2);font-size:13px}
 .pool .spread .card-title {margin:0;color:var(--text)}
-.pool-layout {display:grid;grid-template-columns:minmax(0,1.65fr) minmax(270px,1fr);gap:28px}
 .pool-plot {position:relative;display:grid;grid-template-columns:60% 40%;grid-template-rows:40% 60%;height:280px;margin:12px 16px 26px 34px;isolation:isolate}
 .pool-zone,.pool-dot {cursor:pointer;font:inherit;appearance:none}
 .pool-zone {background:color-mix(in srgb,var(--tone) 9%,transparent);color:var(--text-2);border:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;font-size:12px}
@@ -303,21 +302,12 @@ body:has(main.quick) #toastHost:not(:empty) {
 .pool-plot .axis-x {top:calc(100% + 10px);transform:translateX(-50%)}
 .pool-plot .axis-y {right:calc(100% + 12px);transform:translateY(-50%)}
 .pool-caption {text-align:center}
-.pool-side {min-width:0;border-left:1px solid var(--line-2);padding-left:22px}
-.pool-side .row {margin-top:0}
-.pool-list {max-height:330px;overflow:auto;padding-right:6px}
-.pool-list .pool-item {border-bottom:1px solid var(--line-2);padding:6px 0 12px}
-.pool-item summary {cursor:pointer;list-style:none;border-left:3px solid var(--tone);padding-left:10px;font-weight:600;overflow-wrap:anywhere}
-.pool-item summary small {font-weight:400;margin-top:4px}
-.pool-item p {font-size:13px;padding-left:12px}
 .quick .report-visual {min-width:0;padding:18px;border:1px solid var(--line-2);border-radius:14px;background:var(--panel)}
 .quick .report-bar {display:grid;grid-template-columns:minmax(0,38%) 1fr auto;gap:10px;align-items:center;font-size:12px;color:var(--text-2);margin-top:12px}
 .report-bar span {white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .report-bar div,.report-bar i {height:8px;display:block;border-radius:8px;background:var(--line-2)}
 .report-bar b {font-variant-numeric:tabular-nums}
 @media(max-width:800px){
-  .pool-layout {grid-template-columns:minmax(0,1fr);gap:14px}
-  .pool-side {padding:12px 0 0;border-left:0;border-top:1px solid var(--line-2)}
   .pool-plot {height:230px;margin-left:26px}
   .pool-zone {font-size:11px}
   .pool-plot .axis-y {right:calc(100% + 6px)}
@@ -355,15 +345,12 @@ body:has(main.quick) #toastHost:not(:empty) {
 .empty-dot {background:transparent;color:var(--text-2);border:1px dashed var(--muted);border-radius:50%;width:24px;height:24px;cursor:pointer;padding:0}
 .empty-dot[aria-pressed=true],.empty-dot:hover {border-color:var(--blue);background:var(--blue-bg)}
 .pool .pool-dot {min-width:21px;height:21px;line-height:16px;padding:0 2px;font-size:10px}
-.pool .pool-plot {height:335px}
-.pool .pool-list {max-height:400px}
 .pool .pool-zone {justify-content:flex-start;padding-top:9px}
 .pool .pool-zone strong {font-size:16px}
 .quick .report-source {margin-top:22px}
 @media(max-width:800px){
   .adopted-kpis {grid-template-columns:repeat(2,minmax(0,1fr))}
   .board-pair {grid-template-columns:minmax(0,1fr)}
-  .pool .pool-plot {height:290px}
   .pain-map small {font-size:10px}
 }
 .centre{display:grid;gap:16px;min-width:0;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
@@ -436,9 +423,6 @@ details[open]>summary .op-more:after{content:'收起 ↑'}
 .centre #related,.centre #executive{scroll-margin-top:80px}
 .centre .op-grid:has(>.op-tile:only-child){grid-template-columns:1fr}
 @container (max-width:920px){
- .centre .pool-layout{grid-template-columns:minmax(0,1fr);gap:12px}
- .centre .pool-side{border:0;padding-left:0}
- .centre .pool-list{max-height:245px}
  .centre .stats{grid-template-columns:repeat(4,minmax(0,1fr))!important}
  .centre .stats>div{padding:12px}
  .centre .stats strong{font-size:21px}
@@ -547,9 +531,6 @@ body:has(.kg-expanded){overflow:hidden}
 /* Demand map and shared assessment editor */
 .centre .pool-tools { margin-top: 20px; flex-wrap: wrap }
 .pool-tools .input { width: auto; min-width: 130px }
-.centre .pool-layout {grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr);margin-top:18px}
-.centre .pool .pool-plot {height:420px; border-radius:14px; background:var(--panel-2)}
-.centre .pool .pool-zone {color:var(--tone);font-weight:650;gap:8px;padding:12px;background:linear-gradient(150deg,color-mix(in srgb,var(--tone) 16%,transparent),color-mix(in srgb,var(--tone) 5%,transparent))}
 .centre .pool-zone:is(:hover,[aria-pressed=true]) {box-shadow:inset 0 0 0 2px var(--tone)}
 .centre .pool .pool-dot {box-shadow:0 2px 7px #12234830; font-weight:700;outline:2px solid var(--panel)}
 .centre .pool .pool-dot:is(:hover,:focus-visible,[aria-pressed=true]) {outline:3px solid var(--tone);outline-offset:3px}
@@ -558,10 +539,6 @@ body:has(.kg-expanded){overflow:hidden}
 .pool-dot[data-origin="聚合需求"] {border-radius:0;clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)}
 .demand-tip {position:fixed;z-index:9000;max-width:min(330px,94vw);max-height:35vh;overflow:hidden;white-space:pre-line;overflow-wrap:anywhere;background:#11233b;color:#f2f7ff;font:13px/1.65 var(--font-cn);border-radius:12px;padding:14px 18px;box-shadow:0 10px 34px #10233b35;pointer-events:none}
 .demand-tip::first-line {font-weight:bold;color:#9fe6d8}
-.centre .pool .pool-list {max-height:500px}
-.centre .pool-list .pool-item {padding:14px 12px;border:1px solid var(--line-2);border-radius:12px;margin:10px 0;background:var(--panel-2);overflow-wrap:anywhere}
-.pool-item>summary .pool-meta {color:var(--tone);margin:0 0 6px;font-size:12px}
-.pool-item p {white-space:pre-line}
 .demand-editor {margin:auto;width:min(760px,94vw);max-height:90dvh;overflow:auto;background:var(--panel);color:var(--text);border:1px solid var(--line-2);border-radius:16px;padding:22px;line-height:1.6}
 .demand-editor::backdrop {background:#07162a88;backdrop-filter:blur(4px)}
 .demand-editor :is(header,footer) {display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--panel);padding:12px 0}
@@ -572,4 +549,57 @@ body:has(.kg-expanded){overflow:hidden}
 .merge-list {max-height:190px;overflow:auto;margin:16px 0}
 .merge-list label {display:block;background:var(--panel-2);padding:10px;margin:4px 0;cursor:pointer}
 .merge-list small {display:block;color:var(--muted)}
-@media(max-width:950px){.centre .pool-layout,.editor-grid:not([hidden]){grid-template-columns:1fr}.centre .pool .pool-plot{height:310px}.centre .pool .pool-zone{padding:6px;gap:4px}}
+@media(max-width:950px){.editor-grid:not([hidden]){grid-template-columns:1fr}}
+
+/* Full-width demand map, then the complete set of cards. */
+.centre .pool {min-width:0;margin:0}
+.pool .map-card {margin:0}
+.pool .map-key {display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;color:var(--text-3);font-size:12px}
+.pool .map-key b {color:var(--text-2)}
+.centre .pool .pool-plot {margin:20px 18px 38px 36px;height:clamp(320px,34vw,460px);background:var(--panel)}
+.pool-plot::after {content:'';position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(to right,var(--line-3) 1px,transparent 1px),linear-gradient(to bottom,var(--line-3) 1px,transparent 1px);background-size:20% 20%;opacity:.35;z-index:-1}
+.centre .pool .pool-zone {font-weight:650;color:var(--tone);flex-direction:row;align-items:flex-start;justify-content:flex-start;padding:10px 15px;border-radius:0;background:color-mix(in srgb,var(--tone) 7%,transparent)}
+.centre .pool .pool-zone:nth-child(even){justify-content:flex-end}
+.centre .pool .pool-zone:nth-child(n+3){align-items:flex-end}
+.centre .pool .pool-zone span {display:inline-flex;align-items:center;gap:7px;font-size:13px}
+.centre .pool .pool-zone strong {font:600 12px var(--font-mono);padding:3px 6px;border-radius:7px;background:color-mix(in srgb,var(--tone) 12%,transparent)}
+.centre .pool .pool-dot {width:26px;height:26px;line-height:1;font-size:11px;border:0}
+.centre .pool .pool-dot[data-origin="AI 挖掘"] {width:30px;height:30px}
+.pool-heading {scroll-margin-top:96px;margin:26px 0 14px;flex-wrap:wrap;gap:10px}
+.pool-heading h3 {color:var(--text);font-size:18px}
+.centre .pool .pool-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:16px;max-height:none;overflow:visible;padding:0}
+.pool-list:empty::before {content:'当前筛选范围暂无需求';padding:24px;color:var(--muted)}
+.centre .pool-list .pool-item {border:1px solid var(--line-2);border-radius:12px;overflow-wrap:anywhere;display:flex;flex-direction:column;gap:10px;margin:0;text-align:left;padding:18px;min-width:0;cursor:pointer;background:var(--panel);font:inherit;color:var(--text);transition:border-color .16s,box-shadow .16s}
+.centre .pool-list .pool-item:is(:hover,:focus-visible) {border-color:var(--tone);box-shadow:0 6px 20px #12234812}
+.pool-top,.pool-metrics {display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;width:100%;font-size:12px;color:var(--muted)}
+.pool-meta {color:var(--tone);font-weight:600}
+.pool-owner {color:var(--muted);font-size:12px}
+.pool-item>strong {font-size:16px;line-height:1.5}
+.pool-excerpt {font-size:13px;line-height:1.7;color:var(--text-2);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:8px}
+.pool-metrics {border-top:1px solid var(--line-2);padding-top:12px;margin-top:auto}
+.pool-metrics b {font:600 17px var(--font-mono);color:var(--text)}
+.pool-metrics em,.risk-tag {font-style:normal;border-radius:6px;padding:4px 8px}
+.pool-metrics em {color:var(--tone);background:color-mix(in srgb,var(--tone) 10%,transparent)}
+.risk-tag {background:var(--panel-2)}
+.risk-tag[data-risk="高"] {color:var(--red);background:var(--red-bg)}
+.pool-detail {margin:auto;width:min(800px,94vw);max-height:88dvh;overflow:auto;overscroll-behavior:contain;padding:0;border:1px solid var(--line-2);border-radius:18px;color:var(--text);background:var(--panel);box-shadow:0 24px 80px #04142744}
+.pool-detail::backdrop {background:#07172d88;backdrop-filter:blur(4px)}
+body:has(dialog[open]) {overflow:hidden}
+.pool-detail>header {position:sticky;top:0;z-index:2;background:var(--panel);padding:18px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line-2)}
+.pool-detail h2 {font-size:19px;line-height:1.45;overflow-wrap:anywhere}
+.pool-detail small {color:var(--muted)}
+.demand-body {padding:20px 24px;line-height:1.75;overflow-wrap:anywhere;font-size:14px}
+.demand-body .pool-metrics {background:var(--panel-2);border:0;padding:14px;border-radius:10px}
+.demand-body h3 {margin:20px 0 12px;font-size:16px}
+.demand-body dl {display:grid;grid-template-columns:130px 1fr;gap:14px}
+.demand-body dt {font-weight:600;color:var(--text-2)}
+.demand-body dd,.demand-body p {white-space:pre-line;margin:0}
+.demand-body p,.demand-body .row {margin:12px 0}
+@media(max-width:650px){
+ .centre .pool .pool-zone {padding:8px 5px}
+ .centre .pool .pool-zone span {font-size:11px;gap:3px}
+ .pool-heading .row {flex-wrap:wrap}
+ .demand-body dl {grid-template-columns:1fr;gap:6px}
+ .pool-detail>header,.demand-body {padding:14px}
+}
+.centre .pool-dot,.pool-heading,.centre .pool-item {scroll-margin-top:130px}

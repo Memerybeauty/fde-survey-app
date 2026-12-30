@@ -408,7 +408,7 @@ try {
   await passwordInput.press('Enter');
   await page.locator('.pool-dot').first().waitFor({timeout:15000});
   assert.equal(await page.getByText(/先推进哪些需求|岗位对比/).count(),0);
-  await page.locator('.pool-dot').first().scrollIntoViewIfNeeded();
+  await page.locator('.pool-dot').first().evaluate(el=>el.scrollIntoView({block:'center'}));
   await page.locator('.pool-dot').first().hover();
   await page.locator('.demand-tip').waitFor();
   assert.match(await page.locator('.demand-tip').innerText(),/价值.*可行性/);
@@ -443,12 +443,15 @@ try {
   assert.equal(await (await exported).failure(),null);
   await click('panel:1');
   assert.equal(await page.locator('.pool-zone').count(),4);
-  const tracked=page.locator('details[data-keep^="demand"]').first();
-  await tracked.locator(':scope > summary').click();
+  assert.ok(await page.locator('.pool-list').evaluate(list=>list.compareDocumentPosition(document.querySelector('#executive')) & Node.DOCUMENT_POSITION_FOLLOWING));
+  await page.locator('.pool-item').first().click();
+  const tracked=page.locator('.pool-detail[open]');
+  await tracked.getByText('需求描述',{exact:true}).waitFor();
   await tracked.locator('details[data-entry] > summary').click();
   await tracked.locator('input[type="number"]').fill('0');
   await tracked.locator('[data-do^="pilot:"]').click();
   await page.getByText('实际 0 h/年',{exact:false}).first().waitFor();
+  await tracked.locator('[data-pool=close]').click();
   const size=await page.locator('.pool-item').count();
   assert.ok(size>0);
   await page.locator('.pool-zone').first().click();
@@ -458,7 +461,9 @@ try {
   assert.equal(await page.locator('.pool-item').count(),size);
   assert.equal(await page.locator('.pool-dot,.empty-dot').count(),size);
   await page.locator('.pool-dot,.empty-dot').first().click();
-  assert.equal(await page.locator('.pool-item[open]').count(),1);
+  assert.equal(await tracked.count(),1);
+  await page.keyboard.press('Escape');
+  await tracked.waitFor({state:'hidden'});
   assert.equal(await page.locator('.report-source table:visible').count(),0);
   await page.locator('.report-source > summary').click();
   const adopted=page.locator('#adoptedAnalysis');
@@ -486,6 +491,7 @@ try {
   assert.equal(tabs.在用AI场景.length, 7);
   assert.equal(tabs.AI机会评估, undefined);
   const editor=page.locator('.demand-editor');
+  await page.locator('.pool-item').first().click();
   await page.locator('[data-do="edit:1"]').click();
   await editor.locator('[name=riskLevel]').selectOption('高');
   await editor.locator('[data-review]').check();
@@ -509,7 +515,7 @@ try {
   for(const [k,value] of Object.entries({title:'自动核验与归档',problem:'统一处理核验和归档',input:'两类输入材料',output:'核验记录与归档清单',acceptance:'手工比对'}))
     await editor.locator('[name='+k+']').fill(value);
   await editor.getByText('确认聚合并入池').click();
-  await page.locator('.pool-item>summary').filter({hasText:'自动核验与归档'}).waitFor();
+  await page.locator('.pool-item>strong').filter({hasText:'自动核验与归档'}).waitFor();
   assert.equal(await page.locator('.pool-item').count(),4);
   await check();
   const file = join(tmpdir(), 'fde-quick-test.xlsx');

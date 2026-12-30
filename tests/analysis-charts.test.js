@@ -65,3 +65,17 @@ test('V3 在用 AI 场景汇总使用精简字段并区分有、无、未采集'
   assert.match(html, /是否为 Skill/);
   assert.doesNotMatch(adoptedAnalysis({ 在用AI场景: [rows[0]] }), /合同审查/);
 });
+
+test('需求池保留单轴评分，未定位的卡片也能打开完整详情',()=>{
+  const row=demand(1,70,null);
+  row.detail={score:{value:70,feasibility:null},html:'待补资料'};
+  const data={AI需求池:[[],row]};
+  const [point]=distribution(data);
+  assert.equal(point.zone,4);
+  assert.equal(point.y,70);
+  const html=matrix(data);
+  assert.match(html,/资料待补 1 项/);
+  assert.match(html,/class="pool-item contender" data-pool="item0"/);
+  assert.match(html,/<dialog class="pool-detail" data-detail="item0"/);
+  assert.doesNotMatch(html,/class="pool-dot"/);
+});

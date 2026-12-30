@@ -1,7 +1,7 @@
 import { editDemand } from './demand-editor.js';
 import { verifyAdmin, sessionUrl } from './admin.js';
 import {centre,reportText} from './centre.js';
-import { selectPool, dashboard } from './analysis-charts.js';
+import { placeDots, selectPool, dashboard } from './analysis-charts.js';
 import { brand, themeToggleHtml, pageHeader } from './views/partials.js';
 import { api } from './api.js';
 import { icons as I } from './icons.js';
@@ -98,7 +98,11 @@ root.addEventListener('input',ev=>{
  draft(entry.dataset.entry,fieldsOf(entry).map(t=>t.value));
  entry.querySelector('[data-local]').textContent='本标签页已暂存，尚未保存';
 });
+const chartObserver=new ResizeObserver(entries=>entries.forEach(entry=>placeDots(entry.target)));
 function render() {
+  chartObserver.disconnect();
+  const previous=root.querySelector('.pool-detail[open]');
+  const scroll=previous?.scrollTop;
   const expanded = new Set([...root.querySelectorAll("details[open]")].map(el => el.dataset.keep));
   hideTip();
   root.innerHTML = `<header class="topbar topbar--records">${brand()}<div class="topbar__spacer"></div>
@@ -115,6 +119,12 @@ function render() {
    entry.querySelector('[data-local]').textContent='已恢复暂存内容，请核对后保存';
   });
   if(page==='analysis')root.querySelectorAll('[data-batch]').forEach(el=>el.checked=state.checked.has(info.ideas[el.dataset.batch].id));
+  const plot=root.querySelector('.pool-plot');
+  if(plot){placeDots(plot);chartObserver.observe(plot)}
+  if(previous){
+    const dialog=root.querySelector('.pool-detail[data-id="'+CSS.escape(previous.dataset.id)+'"]');
+    if(dialog){dialog.showModal();dialog.scrollTop=scroll}
+  }
   if (page === 'library') caseEditor();
   root.querySelectorAll('textarea,input:not([type=checkbox]),select').forEach((el) => el.classList.add('input'));
 }
@@ -495,7 +505,7 @@ async function action(el) {
 root.addEventListener('click', async (ev) => {
   hideTip();
   const pool=ev.target.closest('[data-pool]');
-  if(pool) return selectPool(pool,report);
+  if(pool) return selectPool(pool);
   const control = ev.target.closest('[data-action]');
   if (control?.dataset.action === 'toggle-theme') {
     const theme = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
@@ -563,6 +573,7 @@ let expiry;
 async function unlock() {
   hideTip();
   document.querySelector('.demand-editor')?.close();
+  root.querySelector('.pool-detail[open]')?.close();
   root.hidden = true;
   const session = await verifyAdmin();
   if (!session) {
