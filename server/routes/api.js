@@ -178,6 +178,11 @@ export function createApiRouter(service, trial, draftModel, workflowModel, sampl
   r.get('/surveys/:id/export', wrap((req, res) => {
     const format = String(req.query.format || 'json');
     const agg = req.store.aggregate(req.params.id);
+    // Single-record downloads contain survey answers only, without management scores.
+    if (format === 'xlsx') {
+      const row = { ...agg.form, raw: agg, requirements: agg.requirements.filter(r => !r.focusCard) };
+      return res.attachment('FDE-survey.xlsx').send(Buffer.from(workbook(analyze([row]))));
+    }
     const base = exportFilename(agg, format === 'json' ? 'json' : format === 'md' ? 'md' : 'csv');
     res.setHeader('Content-Disposition', `attachment; filename="fde-survey.${format === 'json' ? 'json' : format === 'md' ? 'md' : 'csv'}"; filename*=UTF-8''${encodeURIComponent(base)}`);
     if (format === 'json') {
@@ -191,7 +196,7 @@ export function createApiRouter(service, trial, draftModel, workflowModel, sampl
     } else if (format === 'csv-ai-scenarios') {
       res.type('text/csv; charset=utf-8').send(buildAiScenariosCsv(agg));
     } else {
-      throw new HttpError(400, 'BAD_REQUEST', '不支持的导出格式，可选：json / md / csv-activities / csv-requirements / csv-ai-scenarios');
+      throw new HttpError(400, 'BAD_REQUEST', '不支持的导出格式，可选：xlsx / json / md / csv-activities / csv-requirements / csv-ai-scenarios');
     }
   }));
 

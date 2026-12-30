@@ -1,3 +1,4 @@
+import { adminPassword, login } from '../tests/admin-helper.js';
 import { chromium } from 'playwright-core';
 import { createApp } from '../server/app.js';
 import assert from 'node:assert/strict';
@@ -6,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 let firstIdea=true;
-const ctx = createApp({ dbPath: ':memory:', insightOptions:{key:'mock',request:async(_,options)=>{
+const ctx = createApp({ adminPassword, dbPath: ':memory:', insightOptions:{key:'mock',request:async(_,options)=>{
     const input=JSON.parse(JSON.parse(options.body).messages[1].content);
     const response=input.candidates?{rows:input.candidates.map(v=>({id:v.id,value:75,feasibility:80,reason:'具备材料'}))}:input.demands?{paragraphs:Array(7).fill('整体研判')}:
       input.demand?{boundary:'未知',boundaryReason:'材料不足',reach:null,overhead:null,scores:Array(13).fill(72),evidence:Array(13).fill('测试'),
@@ -51,7 +52,8 @@ try {
     executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
     headless: true
   });
-  const page = await browser.newPage({ reducedMotion: 'reduce' });
+  const context = await browser.newContext({ reducedMotion: 'reduce' });
+  const page = await context.newPage();
   page.setDefaultTimeout(5000);
   page.on('dialog', (dialog) => dialog.accept());
   const errors = [];
@@ -113,7 +115,9 @@ try {
   assert.deepEqual(await disabledRecordActions.allTextContents(), ['分析筛选结果', '基础数据']);
   await page.locator('.brand').click();
   await page.locator('.pipeline').waitFor();
-  const baseSettings = await (await fetch(origin + '/api/quick/settings')).json();
+  const cookie = await login(origin);
+  const adminGet = path => fetch(origin + path, { headers: { cookie } });
+  const baseSettings = await (await adminGet('/api/quick/settings')).json();
   assert.equal(baseSettings.schemaVersion, 3);
   assert.equal(baseSettings.templates, undefined);
   const roles = baseSettings.roles
@@ -389,7 +393,19 @@ try {
     await page.locator('.pipeline').waitFor();
     console.log('完成模板', i + 1);
   }
+  await page.goto(origin + '/analysis.html#settings');
+  await page.getByRole('button', { name: '取消' }).click();
+  await page.locator('.records-card').waitFor();
   await page.goto(origin + '/analysis.html#analysis');
+  const passwordInput = page.locator('.admin-dialog input');
+  await passwordInput.fill('incorrect');
+  await passwordInput.press('Enter');
+  await page.getByText('管理密码错误，请重新输入').waitFor();
+  assert.equal(await page.locator('.op-nav').count(), 0);
+  // Two locked page visits and one incorrect password must each return 401.
+  assert.deepEqual(errors.splice(0), Array(3).fill('401 ' + origin + '/api/admin/session'));
+  await passwordInput.fill(adminPassword);
+  await passwordInput.press('Enter');
   await page.locator('.pool-dot').first().waitFor({timeout:15000});
   await click('sort:1');
   await click('sort:0');
@@ -456,7 +472,7 @@ try {
   await check();
   await page.setViewportSize({ width: 1366, height: 860 });
   await snap('analysis');
-  const tabs = await (await fetch(origin + '/api/quick/report')).json();
+  const tabs = await (await adminGet('/api/quick/report')).json();
   assert.equal(tabs.人员画像.length, 7);
   assert.equal(tabs.业务活动明细.length, 7);
   assert.equal(tabs.工作事项.length, 7);
@@ -466,7 +482,7 @@ try {
   const file = join(tmpdir(), 'fde-quick-test.xlsx');
   await writeFile(
     file,
-    Buffer.from(await (await fetch(origin + '/api/quick/report?format=xlsx')).arrayBuffer())
+    Buffer.from(await (await adminGet('/api/quick/report?format=xlsx')).arrayBuffer())
   );
   console.log('Excel', file);
   await click('settings');
@@ -482,14 +498,14 @@ try {
   assert.equal(meta.categories,undefined);
   assert.equal(meta.dataForms,undefined);
   assert.deepEqual(meta.roleDepartments.content,['市场部']);
-  const beforeRole = await (await fetch(origin + '/api/quick/settings')).json();
+  const beforeRole = await (await adminGet('/api/quick/settings')).json();
   const roleIndex = beforeRole.roles.length;
   await click('addRole');
   await page.locator(`[data-key="c.roles.${roleIndex}.label"]`).fill('案例研究员');
   const savedRole = page.waitForResponse(r => r.url().endsWith('/settings') && r.request().method() === 'PUT');
   await click('config');
   assert.equal((await savedRole).status(), 200);
-  const created = await (await fetch(origin + '/api/quick/settings')).json();
+  const created = await (await adminGet('/api/quick/settings')).json();
   assert.equal(created.roles.at(-1).label, '案例研究员');
   assert.ok((await (await fetch(origin + '/api/meta')).json()).roles.some((role) => role.label === '案例研究员'));
   assert.equal(await page.locator('[data-do="library"]').count(),0);
@@ -499,7 +515,22 @@ try {
   await page.locator('.op-nav').waitFor();
   await page.waitForURL(/#analysis$/);
   assert.equal(await page.locator('#caseEditor,#caseSearch').count(),0);
-  await page.locator('a[href="/#/records"]').click();
+  const secondTab = await page.context().newPage();
+  await secondTab.goto(origin + '/analysis.html#settings');
+  await secondTab.locator('[data-do="logout"]').waitFor({ timeout: 5000 });
+  await click('logout');
+  await secondTab.locator('.admin-dialog input').waitFor({ timeout: 5000 });
+  assert.equal(await secondTab.locator('#app').isVisible(), false);
+  await secondTab.close();
+  await page.locator('.records-card').waitFor();
+  assert.equal((await page.request.get(origin + '/api/quick/settings')).status(), 401);
+  await page.locator('a[href*="export?format=xlsx"]').first().click();
+  await passwordInput.waitFor();
+  assert.deepEqual(errors.splice(0), ['401 ' + origin + '/api/admin/session']);
+  await passwordInput.fill(adminPassword);
+  const batchExcel = page.waitForEvent('download');
+  await passwordInput.press('Enter');
+  assert.equal(await (await batchExcel).failure(), null);
   await page.locator('.records-card').waitFor();
   assert.equal(await page.locator('.screen--records .stat-grid .stat').count(),3);
   assert.equal(await page.locator('.screen--records .stat-grid').getByText('预计年工时合计').count(),0);

@@ -1,3 +1,4 @@
+import { adminPassword, login } from './admin-helper.js';
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { unzipSync, strFromU8 } from 'fflate';
@@ -5,12 +6,13 @@ import { createApp } from '../server/app.js';
 import { saveWorkItems } from '../server/services/breakdown.js';
 import { newAiScenario } from '../public/js/ai-scenarios.js';
 
-const ctx = createApp({ dbPath: ':memory:', sampleSurveyId: 'sv_demo_fixture' });
-let server;
+const ctx = createApp({ adminPassword, dbPath: ':memory:', sampleSurveyId: 'sv_demo_fixture' });
+let server, cookie;
 before(async () => {
   server = await new Promise((resolve) => {
     const instance = ctx.app.listen(0, '127.0.0.1', () => resolve(instance));
   });
+  cookie = await login('http://127.0.0.1:' + server.address().port);
 });
 after(() => {
   server.close();
@@ -22,7 +24,7 @@ async function call(path, method = 'GET', data, status = 200) {
     'http://127.0.0.1:' + server.address().port + '/api/' + (path.startsWith('surveys') ? path : 'quick/' + path),
     {
       method,
-      headers: { 'Content-Type': 'application/json' },
+      headers: { cookie, 'Content-Type': 'application/json' },
       body: data === undefined ? undefined : JSON.stringify(data)
     }
   );

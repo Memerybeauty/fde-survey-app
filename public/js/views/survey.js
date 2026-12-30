@@ -806,7 +806,7 @@ function s06Html(state) {
         ${s.demo ? `<span>仅供体验 · 退出后清除</span>
           <div class="step-bar__actions"><button class="btn btn--ghost" data-action="goto-step" data-step="s05">上一步</button>
           <button class="btn btn--primary" data-action="home">结束体验</button></div>` : `
-        <a class="btn btn--ghost btn--sm" href="/api/quick/report?format=xlsx&status=&id=${esc(s.id)}" download>导出 Excel</a>
+        <a class="btn btn--ghost btn--sm" href="/api/surveys/${esc(s.id)}/export?format=xlsx" download>导出 Excel</a>
         <div class="step-bar__actions">
           ${submitted ? `
             <button type="button" class="btn btn--primary-soft" data-action="reopen-survey" data-id="${s.id}">修改调研</button>

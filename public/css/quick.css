@@ -527,3 +527,19 @@ body:has(.kg-expanded){overflow:hidden}
 .centre .kg-evidence p{color:var(--text-2);margin:8px 0;font-size:13px}
 .kg-evidence b{color:var(--text)}
 @container(max-width:650px){.kg-evidence{grid-template-columns:1fr}}
+
+.admin-dialog {
+  margin: auto;
+  width: min(400px, 92vw);
+  padding: 28px;
+  border: 1px solid var(--line-2);
+  border-radius: 18px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 20px 60px #0003;
+}
+.admin-dialog::backdrop { background: #07162a88; backdrop-filter: blur(4px); }
+.admin-dialog h2 { font-size: 20px; }
+.admin-dialog p { margin: 10px 0 20px; color: var(--muted); line-height: 1.65; }
+.admin-dialog [role=alert] { min-height: 36px; padding-top: 6px; color: var(--red); }
+.admin-dialog footer { display: flex; justify-content: flex-end; gap: 10px; }

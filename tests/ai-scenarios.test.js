@@ -1,3 +1,4 @@
+import { adminPassword, login } from './admin-helper.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { analyze } from '../server/services/analysis.js';
@@ -47,15 +48,16 @@ test('阶段五必须明确选择有或无在用场景，并有完整场景才�
 });
 
 test('API 保存在用 AI 场景，缺失时阻止提交，完整后可从 Markdown / CSV / JSON 导出', async () => {
-  const ctx = createApp({ dbPath: ':memory:' });
+  const ctx = createApp({ adminPassword, dbPath: ':memory:' });
   const server = await new Promise((resolve) => {
     const instance = ctx.app.listen(0, '127.0.0.1', () => resolve(instance));
   });
   const base = `http://127.0.0.1:${server.address().port}/api`;
+  const cookie = await login(new URL(base).origin);
   const call = async (method, path, body) => {
     const res = await fetch(base + path, {
       method,
-      headers: body === undefined ? {} : { 'content-type': 'application/json' },
+      headers: body === undefined ? { cookie } : { 'content-type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body)
     });
     const text = await res.text();

@@ -37,19 +37,24 @@ curl -fsS http://127.0.0.1:8787/api/ready
 | `FDE_DB_PATH` | `data/fde-survey.sqlite` | 正式数据库路径，需纳入备份 |
 | `FDE_SAMPLE_SURVEY_ID` | 留空 | 使用指定调研最近一次提交的快照作为示例。未指定或没有快照时使用内置示例。仅在受控环境设置，填写人身份会替换，业务描述、部门和岗位仍可见，每次重新提交前请复核内容。 |
 | `FDE_BACKUP_DIR` | `backups` | SQLite 在线备份输出目录 |
+| `FDE_ADMIN_PASSWORD` | 空 | 调研分析与基础数据共用一个固定密码。留空锁定管理功能，修改后重启服务。 |
 | `DEEPSEEK_API_KEY` | 空 | 敏感凭据，只在服务端 `.env` 或进程环境设置 |
 
 `.env` 应限制为当前服务用户可读，例如权限 `600`。不要将密钥写入脚本、日志、数据库或发布包。
 
 ## 4. 网络与访问控制
 
-默认 `HOST=127.0.0.1` 只允许本机访问。系统没有登录、角色权限或租户隔离，同一服务地址的可访问者都能填写、查看、导出、修改配置和删除记录。
+默认 `HOST=127.0.0.1` 只允许本机访问。管理密码保护调研分析、基础数据、`/api/quick` 下的接口和记录页含分析评分的批量 Excel。调研填写、查看、修改、删除、普通 CSV 和 JSON 导出仍免登录。单份 Excel 仅导出填报内容，不附加管理评分。共享密码不区分人员和租户。
+
+在服务端环境配置独立的 `FDE_ADMIN_PASSWORD`，不要复用主机密码。验证成功后浏览器通过 HttpOnly Cookie 访问管理接口。会话保存在单进程内存中，2 小时后失效。点击「退出管理」或重启服务会使对应会话失效。每个连接来源 1 分钟内输错 5 次将暂时限制验证。反向代理后的用户可能共用该限制。
+
+升级前配置密码。未配置时管理接口返回 503，填写功能照常运行。本次更新不改表结构，回退到旧版会失去密码保护。
 
 需要局域网或远程访问时：
 
 1. 在应用前放置反向代理，启用 HTTPS、身份认证和最小化访问名单。
 2. 限制请求体不超过 2 MB，并关闭不需要的代理超时。
-3. 保留应用收到的 `Host` 头，赋值 `proxy_set_header Host $host`，否则同源写入校验可能拒绝请求。
+3. 保留应用收到的 `Host` 头，赋值 `proxy_set_header Host $http_host`，否则同源写入校验可能拒绝请求。
 4. 使用独立低权限系统账号运行 Node，限制数据库、备份和 `.env` 的文件权限。
 5. 不直接把 `8787` 端口暴露到公网。
 
@@ -60,7 +65,7 @@ location / {
   auth_basic "FDE Survey";
   auth_basic_user_file /etc/nginx/fde-survey.htpasswd;
   proxy_pass http://127.0.0.1:8787;
-  proxy_set_header Host $host;
+  proxy_set_header Host $http_host;
   proxy_set_header X-Forwarded-Proto $scheme;
   client_max_body_size 2m;
 }

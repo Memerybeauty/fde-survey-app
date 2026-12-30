@@ -3,6 +3,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
+import { adminAccess } from './routes/admin.js';
 import { openDatabase } from './db.js';
 import { createCaseMatcher } from './services/cases.js';
 import { SurveyService } from './services/surveys.js';
@@ -92,6 +93,13 @@ export function createApp(options = {}) {
   trial.isTrial = true;
   service.insightOptions = options.insightOptions;
   const sampleSurveyId = options.sampleSurveyId ?? process.env.FDE_SAMPLE_SURVEY_ID;
+  const admin = adminAccess(options.adminPassword ?? process.env.FDE_ADMIN_PASSWORD);
+  app.use('/api/admin/session', admin.router);
+  app.use('/api/quick', admin.check);
+  app.use('/api/surveys/export', (req, res, next) => {
+    if (req.query.format === 'xlsx') return admin.check(req, res, next);
+    next();
+  });
   app.use('/api', createApiRouter(service, trial, options.draftModel, options.workflowModel, sampleSurveyId));
   app.use(express.static(publicDir, { index: 'index.html', etag: true, maxAge: 0, dotfiles: 'deny' }));
 

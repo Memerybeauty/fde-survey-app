@@ -1,3 +1,4 @@
+import { verifyAdmin, sessionUrl } from './admin.js';
 import {centre,reportText} from './centre.js';
 import { selectPool, dashboard } from './analysis-charts.js';
 import { brand, themeToggleHtml, pageHeader } from './views/partials.js';
@@ -16,6 +17,7 @@ async function put(path, data) {
     body: JSON.stringify(data)
   });
   const body = await r.json();
+  if (r.status === 401) await unlock();
   if (!r.ok) throw Error(body.error?.message || '保存失败');
   return body;
 }
@@ -99,7 +101,7 @@ function render() {
     <div class="topbar__actions"><a href="/#/records" class="btn btn--pill btn--ghost">调研记录</a>
     ${Object.entries(names)
       .map(([k, v]) => btn(k, v, k === page ? 'soft' : ''))
-      .join('')}${themeToggleHtml()}</div></header>
+      .join('')}${btn('logout', '退出管理', 'link')}${themeToggleHtml()}</div></header>
     <main class="page page--wide quick">${page === 'analysis' ? analysis() : page === 'library' ? library() : settings()}</main>`;
   root.querySelectorAll('details[data-keep]').forEach(el => el.open = el.open||expanded.has(el.dataset.keep));
   root.querySelectorAll('[data-entry]').forEach(entry=>{
@@ -343,6 +345,14 @@ root.addEventListener('input', (ev) => {
 async function action(el) {
   const [name, arg] = el.dataset.do.split(':'),
     i = Number(arg);
+  if (name === 'logout') {
+    if (!leaveEditor()) return;
+    await api.del(sessionUrl);
+    adminEvents?.postMessage('logout');
+    dirty = false;
+    location.replace('/#/records');
+    return;
+  }
   if(name==='moreIdeas'){
     const last=root.querySelector('.op-groups');
     state.moreIdeas=true;render();
@@ -491,6 +501,7 @@ root.addEventListener('click', async (ev) => {
   try {
     await action(el);
   } catch (err) {
+    if (err.code === 'ADMIN_REQUIRED') await unlock();
     notify(err.message);
   } finally {
     busy = false;
@@ -503,4 +514,31 @@ root.addEventListener('keydown', (ev) => {
 const initialPage = location.hash.slice(1);
 const activePage = Object.hasOwn(names, initialPage) ? initialPage : 'analysis';
 if (activePage !== initialPage) history.replaceState(null, '', '#' + activePage);
-load(activePage).catch((err) => notify(err.message));
+const adminEvents = typeof BroadcastChannel === 'function' ? new BroadcastChannel('fde-admin') : null;
+if (adminEvents) adminEvents.onmessage = event => {
+  if (event.data === 'logout') unlock().catch(err => notify(err.message));
+};
+let expiry;
+async function unlock() {
+  root.hidden = true;
+  const session = await verifyAdmin();
+  if (!session) {
+    if (!leaveEditor()) return unlock();
+    dirty = false;
+    location.replace('/#/records');
+    return false;
+  }
+  root.hidden = false;
+  clearTimeout(expiry);
+  expiry = setTimeout(() => unlock().catch(err => notify(err.message)), session.remaining);
+  return true;
+}
+
+window.addEventListener('pageshow', event => {
+  if (event.persisted) location.reload();
+});
+async function start() {
+  root.replaceChildren();
+  if (await unlock()) await load(activePage);
+}
+start().catch(err => notify(err.message));

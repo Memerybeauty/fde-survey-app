@@ -1,3 +1,4 @@
+import { adminPassword, login } from './admin-helper.js';
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createApp } from '../server/app.js';
@@ -8,7 +9,7 @@ let server;
 let base;
 
 before(async () => {
-  ctx = createApp({ dbPath: ':memory:' });
+  ctx = createApp({ adminPassword, dbPath: ':memory:' });
   server = await new Promise((resolve) => {
     const instance = ctx.app.listen(0, '127.0.0.1', () => resolve(instance));
   });
@@ -311,7 +312,7 @@ test('日期为空的需求行不进入分析池，批量保存失败整体回�
   const path = `/surveys/${id}`;
   ctx.db.prepare("INSERT INTO requirements(id,survey_id,seq,created_at,updated_at) VALUES('empty_req',?,1,'1','1')").run(id);
   const current = (await api('GET', path)).json;
-  const report = await call('GET', `/api/quick/report?status=&id=${id}`);
+  const report = await call('GET', `/api/quick/report?status=&id=${id}`, undefined, { cookie: await login(base) });
   assert.equal(report.json.AI需求池.slice(1).filter((row) => row[0] === id).length, 0);
   const batch = { revision: current.form.revision, survey: { profile: { name: '保存测试' } }, acts: {}, reqs: { missing: { name: '不存在' } } };
   assert.equal((await api('PATCH', path + '/draft', batch)).status, 404);

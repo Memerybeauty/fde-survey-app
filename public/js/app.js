@@ -1372,3 +1372,12 @@ async function boot() {
 
 fields.connect(state,queueSurveySave,goRecords);
 boot();
+
+// The records workbook includes management scores, unlike the raw CSV downloads.
+document.addEventListener('click', async event => {
+  const link = event.target.closest('a[download][href^="/api/surveys/export?format=xlsx"]');
+  if (!link) return;
+  event.preventDefault();
+  const { verifyAdmin } = await import('./admin.js');
+  if (await verifyAdmin()) location.assign(link.href);
+});
