@@ -1,3 +1,4 @@
+import { editDemand } from './demand-editor.js';
 import { verifyAdmin, sessionUrl } from './admin.js';
 import {centre,reportText} from './centre.js';
 import { selectPool, dashboard } from './analysis-charts.js';
@@ -83,6 +84,8 @@ function draft(id,value){
 }
 const fieldsOf=entry=>[...entry.querySelectorAll('input[id],select[id]')];
 root.addEventListener('change',ev=>{
+ const pick=ev.target.dataset.pick;
+ if(pick){state[pick]=ev.target.value;render();return}
  const i=ev.target.dataset.batch;
  if(i!=null){
   const id=info.ideas[i].id;
@@ -97,6 +100,7 @@ root.addEventListener('input',ev=>{
 });
 function render() {
   const expanded = new Set([...root.querySelectorAll("details[open]")].map(el => el.dataset.keep));
+  hideTip();
   root.innerHTML = `<header class="topbar topbar--records">${brand()}<div class="topbar__spacer"></div>
     <div class="topbar__actions"><a href="/#/records" class="btn btn--pill btn--ghost">调研记录</a>
     ${Object.entries(names)
@@ -345,6 +349,16 @@ root.addEventListener('input', (ev) => {
 async function action(el) {
   const [name, arg] = el.dataset.do.split(':'),
     i = Number(arg);
+  if (['edit','merge','ideaEdit','ideaMerge'].includes(name)) {
+    if(info.job.running || scope!==params().toString())return notify('请等待分析完成并应用筛选');
+    const item=name.startsWith('idea')?info.ideas[i]:info.items[i-1];
+    editDemand(item,info,scope,name.toLowerCase().includes('merge'),async()=>{
+      state.origin=state.risk='';
+      if(name.toLowerCase().includes('merge'))state.panel=1;
+      try{await load('analysis');notify('需求已保存')}catch(error){notify(error.message)}
+    });
+    return;
+  }
   if (name === 'logout') {
     if (!leaveEditor()) return;
     await api.del(sessionUrl);
@@ -388,6 +402,11 @@ async function action(el) {
     if(confirm('将剩余 '+(info.total-info.analyzed)+' 项活动的工作事项、工作描述、交付物、需求描述和预计耗时发送至 DeepSeek，并生成应用机会建议与二次筛选。自由文本可能含业务信息，会产生调用费用。确认开始？'))
       {el.disabled=true;run('mine').catch(err=>{el.disabled=false;notify(err.message)});}
     return;
+  }
+  if(name==='adopt'){
+    if(!confirm('确认将此机会作为独立的 AI 挖掘需求加入正式池？'))return;
+    $('status'+i).value='已采纳';
+    return action({dataset:{do:'decide:'+i}});
   }
   if(['decide','batch','pilot'].includes(name)){
     if(info.job.running||params().toString()!==scope)return notify('请等待分析完成并应用筛选');
@@ -474,6 +493,7 @@ async function action(el) {
   if (name === 'filter') return load(page);
 }
 root.addEventListener('click', async (ev) => {
+  hideTip();
   const pool=ev.target.closest('[data-pool]');
   if(pool) return selectPool(pool,report);
   const control = ev.target.closest('[data-action]');
@@ -511,6 +531,27 @@ root.addEventListener('keydown', (ev) => {
   if (ev.key === 'Enter' && ev.target.dataset.key?.startsWith('filters.'))
     root.querySelector('[data-do="filter"]').click();
 });
+const tip=document.createElement('div');
+tip.className='demand-tip';
+tip.setAttribute('role','tooltip');
+tip.hidden=true;
+document.body.append(tip);
+function hideTip(){tip.hidden=true}
+function showTip(event){
+  const dot=event.target.closest('[data-tip]');
+  if(!dot)return;
+  tip.textContent=dot.dataset.tip;
+  tip.hidden=false;
+  const rect=dot.getBoundingClientRect();
+  tip.style.left=Math.max(8,Math.min(innerWidth-tip.offsetWidth-8,rect.left+rect.width/2-tip.offsetWidth/2))+'px';
+  tip.style.top=(rect.top>tip.offsetHeight+18?rect.top-tip.offsetHeight-10:rect.bottom+10)+'px';
+}
+for(const type of ['pointerover','focusin'])root.addEventListener(type,showTip);
+for(const type of ['pointerout','focusout'])root.addEventListener(type,hideTip);
+window.addEventListener('scroll',()=>{
+  const target=root.querySelector('[data-tip]:hover, [data-tip]:focus-visible');
+  if(target)showTip({target});else hideTip();
+},true);
 const initialPage = location.hash.slice(1);
 const activePage = Object.hasOwn(names, initialPage) ? initialPage : 'analysis';
 if (activePage !== initialPage) history.replaceState(null, '', '#' + activePage);
@@ -520,6 +561,8 @@ if (adminEvents) adminEvents.onmessage = event => {
 };
 let expiry;
 async function unlock() {
+  hideTip();
+  document.querySelector('.demand-editor')?.close();
   root.hidden = true;
   const session = await verifyAdmin();
   if (!session) {

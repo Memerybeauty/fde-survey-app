@@ -32,7 +32,7 @@ export function decision(score,quality){
 export const sections=['调研概况','整体判断','优先推进','风险与边界','共性主题','数据缺口','后续行动'];
 export function strategy(items,ideas,_groups,task,clean,samples){
  const demands=items.map(v=>({id:v.index,title:clean(v.title,v.sid),goal:v.score?.actions,value:v.score?.value,
-  feasibility:v.score?.feasibility,gate:v.gate,hours:v.allocated,gaps:v.score?.gaps}));
+  feasibility:v.score?.feasibility,gate:v.gate,risk:v.riskLevel,origin:v.origin,hours:v.allocated,gaps:v.score?.gaps}));
  const pending=[...ideas].sort((a,b)=>(a.kind||'').localeCompare(b.kind||'')||(a.theme||'').localeCompare(b.theme||'')||a.id.localeCompare(b.id));
  let missing=0;
  const leaders=[];
@@ -44,7 +44,7 @@ export function strategy(items,ideas,_groups,task,clean,samples){
   if(!result){missing=pending.length-i;break}
   for(const row of result){
    const v=batch[row.id];
-   v.screen=row;
+   v.screen=v.score?{...row,value:v.score.value,feasibility:v.score.feasibility}:row;
    if(row.merge!=null)v.mergedInto=batch[row.merge].title;
    else if(row.ref!=null)v.mergedInto=refs[row.ref].title;
    else leaders.push({title:clean(v.title,v.sid),output:clean(v.output,v.sid)});

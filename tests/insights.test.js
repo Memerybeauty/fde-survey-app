@@ -173,3 +173,67 @@ test('相似建议不得循环引用，报告必须覆盖七个章节', () => {
   assert.throws(() => validate('screen', { rows }, { refs: [], candidates: [{}, {}] }));
   assert.throws(() => validate('summary', { paragraphs: ['只有概览'] }, {}));
 });
+
+test('来源梯度、SOP 加分、未知值与安全参考项独立计算',()=>{
+  const evaluate=(sourcePoints,hasSop='不确定',safety=80)=>validate('score',{
+    ...score,scores:[...Array(11).fill(80),safety,safety],evidence:[...score.evidence]
+  },{demand:{sourcePoints,hasSop}});
+  assert.deepEqual([20,16,10,5].map(n=>evaluate(n).value),[84,80,74,69]);
+  assert.deepEqual(['有完整 SOP','有部分 SOP','没有','不确定'].map(x=>evaluate(20,x).feasibility),[82,77,72,72]);
+  assert.equal(evaluate(20,'没有',0).feasibility,evaluate(20,'没有',100).feasibility);
+  assert.equal(validate('score',{...score,scores:Array(13).fill(null),evidence:[...score.evidence]},
+    {demand:{sourcePoints:20,hasSop:'有'}}).value,null);
+});
+
+test('人工评估、候选独立入池、嵌套聚合均保留来源和原始记录',async t=>{
+  const ctx=createApp({dbPath:':memory:',insightOptions:{key:'mock',request:async(_,opts)=>{
+    const input=JSON.parse(JSON.parse(opts.body).messages[1].content);
+    const content=input.demand?score:input.activity?{ideas:[{title:'跟踪任务',kind:'全新机会',theme:'进度',related:null,reason:'重复核对',input:'表单',output:'提醒',checks:'人工核验',plan:'按编号',risk:'权限',reuse:'跨组',difficulty:'低'}]}:
+      input.candidates?{rows:input.candidates.map(({id})=>({id,value:75,feasibility:75,reason:'已有输入'}))}:{paragraphs:Array(7).fill('摘要')};
+    return {ok:true,json:async()=>({choices:[{message:{content:JSON.stringify(content)}}]})};
+  }}});
+  t.after(()=>ctx.close());
+  const raw=validSurvey(ctx.service),engine=ctx.service.insights;
+  const records=[{...raw.form,raw,requirements:[]}];
+  const build=()=>engine.build(records,analyze(records));
+  const get=()=>build().info;
+  async function run(mode){
+    engine.run(build,mode);
+    while(engine.status().running)await new Promise(r=>setTimeout(r,5));
+    assert.equal(engine.status().failed,0);
+  }
+  await run('mine');
+  const {items:[item],ideas:[idea]}=get();
+  assert.equal(get().items.length,1);
+  assert.equal(idea.score.sourcePoints,5);
+  const ref=v=>({id:v.id,revision:v.revision});
+  const data={title:'进度分析',problem:'采集进度',input:'周报',output:'延期提醒',acceptance:'人工抽查',sop:'有',riskLevel:'高',riskNote:'核对权限'};
+  const review={role:'专家',name:'测试',value:95,feasibility:85,opinion:'可验证',plan:'试点'};
+  engine.save(get(),{refs:[ref(item)],data,review});
+  assert.throws(()=>engine.save(get(),{refs:[ref(item)],data}),/变化/);
+  await run('score');
+  const updated=get().items[0];
+  assert.equal(updated.score.value,Math.round(updated.score.aiValue*.4+57));
+  assert.equal(updated.score.feasibility,Math.round(updated.score.aiFeasibility*.4+51));
+  assert.equal(updated.gate,'专项风险评估');
+  engine.review(get(),[{id:idea.id,status:'已采纳',note:''}]);
+  const both=get().items;
+  assert.equal(both.length,2);
+  assert.equal(both[1].sourcePoints,10);
+  assert.throws(()=>engine.save(get(),{refs:both.map(ref),data}),/重新描述/);
+  const result=engine.save(get(),{refs:both.map(ref),data:{...data,title:'聚合进度',problem:'核对任务后汇报延期原因',riskLevel:'中'}});
+  const merged=get().items;
+  assert.equal(merged.length,1);
+  assert.equal(merged[0].id,result.id);
+  assert.equal(merged[0].parents.length,2);
+  assert.equal(merged[0].sourcePoints,16);
+  assert.equal(get().ideas[0].status,'已聚合');
+  assert.equal(build().tabs.AI需求池.length,2);
+  records[0].requirements=[{id:'extra',name:'归档核对',problem:'检查归档',input:'记录',output:'清单',acceptance:'复核'}];
+  const next=get().items;
+  assert.equal(next.length,2);
+  engine.save(get(),{refs:next.map(ref),data:{...data,title:'进度汇报和归档',problem:'从进度核对到归档复查'}});
+  assert.equal(get().items.length,1);
+  assert.equal(get().items[0].lineage.length,4);
+  assert.deepEqual(ctx.service.aggregate(raw.id).requirements,raw.requirements);
+});

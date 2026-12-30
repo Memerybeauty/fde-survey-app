@@ -147,6 +147,7 @@ export function analyze(surveys) {
         linked ? activityWorkItems(linked) : [],
         requirement.activityName || linked?.name || ''
       ]);
+      tabs.AI需求池.at(-1).recordKey = requirement.id;
     }
 
     const focusCards = new Map((survey.raw?.requirements || [])
@@ -174,6 +175,7 @@ export function analyze(surveys) {
         activityWorkItems(activity),
         activity.name || ''
       ]);
+      tabs.AI需求池.at(-1).recordKey = 'activity:'+activity.id;
       if (!complete) tabs.待补充事项.push([id, survey.role || '', `${activity.name || '未命名活动'} · AI 需求描述待补齐`]);
     }
     if (survey.status === '已提交') submittedCompleteRequirements += requirementComplete;

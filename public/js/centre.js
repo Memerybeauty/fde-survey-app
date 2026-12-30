@@ -1,105 +1,20 @@
 import {esc as e} from './ui.js';
 import {matrix} from './analysis-charts.js';
-const uniq=a=>[...new Set(a)];
+
 const line=(k,v)=>v?`<p><b>${k}</b>　${e(v)}</p>`:'';
 const button=(cmd,label,on=false)=>`<button class="btn btn--${on?'primary-soft':'ghost'}" data-do="${cmd}">${e(label)}</button>`;
 const source=v=>`<a href="/#/survey/${encodeURIComponent(v.sid)}/s06" target="_blank" rel="noopener">${e([v.department,v.role,v.activity].filter(Boolean).join(' · '))||'查看来源'} ↗</a>`;
 const rank=(a,b)=>Number(b.high)-Number(a.high)||(b.score?.value??-1)-(a.score?.value??-1)||(b.score?.feasibility??-1)-(a.score?.feasibility??-1);
 export function evidence(v,dims){
  const s=v.score;
- return `<p>${source(v)}</p><p>核定个人工时 ${v.hours??'—'} h / 年 · 可替代 ${v.gross??'—'} h · 单项净节省 ${v.net??'—'} h · 分摊 ${v.allocated??'—'} h</p><b>${e(v.gate)} · 资料 ${v.quality}</b>`+line('风险判断',v.gateReason)+
+ return `<p>核定个人工时 ${v.hours??'—'} h / 年 · 可替代 ${v.gross??'—'} h · 单项净节省 ${v.net??'—'} h · 分摊 ${v.allocated??'—'} h</p><b>${e(v.gate)} · 资料 ${v.quality}</b>`+line('风险判断',v.gateReason)+
  (s?line('实施建议',s.plan)+line('待验证',s.gaps)+line('标准动作',s.actions)+
- `<details><summary>分项依据 · 有效权重 ${s.coverage.join('% / ')}%</summary>${dims.map(([k,w],i)=>line(k+' '+w+'% · '+(s.scores[i]??'未知'),s.evidence[i])).join('')}</details>`:'');
+ `<details><summary>分项依据 · 有效权重 ${s.coverage.join('% / ')}%</summary>${dims.map(([k,w],i)=>line(k+' '+w+' 分 · '+(s.scores[i]??'未知'),s.evidence[i])).join('')}</details>`:'');
 }
-const hours=list=>[...new Map(list.map(v=>[v.sid+'/'+v.aid,v.hours])).values()].reduce((n,h)=>n+(h||0),0);
-const axes=['root','cap','tech','department'];
-const metrics=['需求数','预计年节省','覆盖人数','个人年工时'];
-const units=['项','h','人','h'];
-const labelOf=(v,axis)=>v.score[axes[axis]]||v[axes[axis]]||'未填写';
-function amount(vs,m){
- if(m===0)return vs.length;
- if(m===1)return saved(vs);
- if(m===2)return uniq(vs.map(v=>v.person)).length;
- const known=vs.filter(v=>Number.isFinite(v.hours));
- return known.length?+hours(known).toFixed(2):null;
-}
-function comparison(list,{axis,metric:m}){
- const dimensions=['业务根因','共性能力','技术方案','部门'];
- const questions=['哪些问题最常出现？','哪些能力可以复用？','哪些技术能支持更多需求？','各部门的需求集中在哪里？'];
- const rows=uniq(list.map(v=>labelOf(v,axis))).map(name=>{
-  const vs=list.filter(v=>labelOf(v,axis)===name);
-  const parts=uniq(vs.map(v=>v.role||'未填岗位')).map(role=>{
-   const subset=vs.filter(v=>(v.role||'未填岗位')===role);
-   return {role,subset,value:amount(subset,m)};
-  });
-  return {name,vs,parts,value:amount(vs,m)};
- }).sort((a,b)=>(b.value??-1)-(a.value??-1)||b.parts.length-a.parts.length);
- const peak=Math.max(0,...rows.map(r=>r.value??0));
- const fmt=n=>n==null?'待核定':n.toLocaleString('zh-CN')+' '+units[m];
- const best=rows.filter(r=>r.value===peak);
- const note=['每条需求只计入一个类别。','仅统计有估计值的需求，同一活动按分摊值计算。','各类别内按人去重，同一人可能涉及多个类别。','仅计核定工时，同一活动在组内计一次，跨组不可相加。'][m];
- return `<section class="card pad comparison">
-  <div class="spread"><h3>${m===0?questions[axis]:dimensions[axis]+'对比'}</h3><small>已分类 ${list.length} 项</small></div>
-  <div class="op-tags">${dimensions.map((d,i)=>button('axis:'+i,d,i===axis)).join('')}</div>
-  <div class="op-tags compare-switch">${metrics.map((d,i)=>button('metric:'+i,d,i===m)).join('')}</div>
-  <p class="compare-lead">${peak?`<b>${e(best[0].name)}</b>${best.length>1?'等 '+best.length+' 类并列最高':'居首'}，${metrics[m]} ${fmt(peak)}${m===0?'，占已分类需求的 '+Math.round(peak/list.length*100)+'%':''}。`:rows.some(r=>r.value!=null)?'已核定的数值均为零。':'该指标暂无可用数据。'} <small>${note} 展开查看各岗位的贡献和原始需求。</small></p>
-  <div class="compare-rows">${rows.map(({name,value,vs,parts})=>`<details class="compare-row">
-   <summary><span class="compare-name">${e(name)}<small>${parts.length>1?'跨 '+parts.length+' 个岗位':e(parts[0].role)}</small></span>
-   <span class="compare-track" aria-hidden="true"><i style="width:${peak?100*value/peak:0}%"></i></span>
-   <b>${fmt(value)}</b></summary>
-   <div class="op-grid">${parts.map(({role,subset,value:n})=>`<div class="op-tile">
-    <div class="spread"><h4>${e(role)}</h4><b>${fmt(n)}</b></div>
-    <small>${subset.length} 条需求 · 预计节省 ${moneyTime(subset)}</small>
-    ${subset.map(trace).join('')}</div>`).join('')}</div>
-  </details>`).join('')}</div></section>`;
-}
-const trace=v=>`<details><summary>#${v.index}　${e(v.title)} · ${e(v.gate)}</summary>${source(v)}${line('根因',v.score.root)}${line('动作',v.score.actions)}${line('技术',v.score.tech)}${line('判断依据',v.score.cause)}${line('补充建议',v.score.extra)}</details>`;
-const rolesOf=vs=>uniq(vs.map(v=>v.role).filter(Boolean));
-const saved=vs=>vs.some(v=>Number.isFinite(v.allocated))?+vs.reduce((n,v)=>n+(v.allocated||0),0).toFixed(2):null;
-const moneyTime=vs=>saved(vs)==null?'待核定':saved(vs)+' h/年';
 const gates=['可直接试点','建议验证','信息待补充','专项风险评估','暂不建议实施'];
 const status=(label,good=false,level=gates.indexOf(label))=>`<span class="signal" data-level="${good?0:level}">${e(label)}</span>`;
 const meters=(s,net,preview=false)=>`<span class="measures">${['value','feasibility'].map((k,i)=>`<span>${preview?(i?'可行预评':'价值预评'):(i?'可行性':'业务价值')} <b>${s?.[k]??'—'}</b><i style="--part:${s?.[k]??0}%"></i></span>`).join('')}${net===undefined?'':`<span>预计年节省<b>${net==null?'待核定':net+' h'}</b></span>`}</span>`;
-function roleOverview(items){
- const roles=rolesOf(items);
- if(roles.length<2)return '';
- return `<section class="card pad"><h3>岗位对比</h3><div class="op-grid">${roles.map(role=>{
- const list=items.filter(v=>v.role===role);
- const known=list.filter(v=>v.allocated!=null).length;
- return `<div class="op-tile"><h4>${e(role)}</h4><strong>${moneyTime(list)}</strong><small>预计节省 · ${known} / ${list.length} 项可估算</small>
- <div class="op-bar">${gates.map((g,i)=>`<i data-level="${i}" style="width:${100*list.filter(v=>v.gate===g).length/list.length}%"></i>`).join('')}</div>
- <div class="op-tags">${gates.map(g=>{const n=list.filter(v=>v.gate===g).length;return n?status(g+' '+n,false,gates.indexOf(g)):''}).join('')}</div></div>`;
- }).join('')}</div><small>按当前调研汇总，未核定项不计入。不同岗位样本量和工作范围可能不同。</small></section>`;
-}
-function causes({items,groups},state,report){
- const list=items.filter(v=>v.score);
- if(!list.length)return '<section class="card pad">评分完成后展示根因、共性能力和技术路线。</section>';
- const caps=uniq(list.map(v=>v.score.cap)).map(cap=>({cap,vs:list.filter(v=>v.score.cap===cap)}))
-  .sort((a,b)=>rolesOf(b.vs).length-rolesOf(a.vs).length||b.vs.length-a.vs.length);
- const shared=caps.filter(c=>rolesOf(c.vs).length>1);
- const cluster=g=>list.filter(v=>g.members.includes(v.index));
- const combined=groups.filter(g=>g.members.length>1);
- const selected=list.filter(v=>!state.ids||state.ids.includes(v.index));
- const heading=state.ids?'所选需求':'全部需求';
- const showCap=({cap,vs})=>`<article class="op-tile"><div class="spread"><h4>${e(cap)}</h4>${status(rolesOf(vs).length+' 岗位 · '+vs.length+' 条需求',true)}</div>
- ${rolesOf(vs).map(role=>{
- const matches=vs.filter(v=>v.role===role);
- return `<div class="op-role"><b>${e(role)}</b><small>${matches.length} 项 · ${moneyTime(matches)}</small><ul>${matches.map(v=>`<li>#${v.index}　${e(v.title)}</li>`).join('')}</ul></div>`;
- }).join('')}
- ${line('业务根因',uniq(vs.map(v=>v.score.root)).join('、'))}
- ${line('技术选择',uniq(vs.map(v=>v.score.tech)).join('、'))}
- <p>${combined.some(g=>g.cap===cap&&rolesOf(cluster(g)).length>1)?'存在跨岗位共建候选，可核对下方共用步骤。':'可评估复用工具或组件，当前尚无跨岗流程合并依据。'}</p>
- ${button('cap:'+vs[0].index,'查看这 '+vs.length+' 条需求')}</article>`;
- return causeMap(list,report,state)+comparison(list,state)+`<section class="card pad"><h3>哪些岗位需要相同的能力？</h3>
- ${shared.length?shared.map(showCap).join(''):'<p>当前范围尚未发现跨岗位的相同能力。可在下方查看岗位内的共性工作。</p>'}</section>
- <section class="card pad"><h3>哪些工作可以一起建设？</h3>
- ${combined.map(g=>`<article class="op-tile"><div class="spread"><h4>${e(g.title)}</h4>${status(rolesOf(cluster(g)).length>1?'跨岗共建':'岗位内复用',true)}</div>
- <p>${e(rolesOf(cluster(g)).join('、'))} · ${g.members.length} 项需求 · 预计节省 ${moneyTime(cluster(g))}</p><ul>${cluster(g).map(v=>`<li>#${v.index}　${e(v.title)}</li>`).join('')}</ul><details><summary>共用步骤、差异与建设建议</summary>
- ${line('可复用步骤',g.shared)}${line('需分别处理',g.difference)}${line('实施建议',g.plan)}
- ${cluster(g).map(trace).join('')}</details></article>`).join('')||'<p>暂无可共建的需求组合。</p>'}</section>
- <section class="card pad" id="related"><div class="spread"><h3>${heading} · ${selected.length}</h3>${state.ids?button('resetScope','显示全部'):''}</div>${selected.map(trace).join('')}</section>`;
-}
-const recommendations=['优先推荐','进一步评估','暂不推荐','重复建议','等待筛选'];
+const recommendations=['优先推荐','进一步评估','暂不推荐','相似建议','等待筛选'];
 function grade(v){
  if(v.mergedInto)return 3;
  if(!v.screen)return 4;
@@ -107,7 +22,7 @@ function grade(v){
  return v.priority?0:min>=40?1:2;
 }
 function mining({ideas,analyzed,total,items,job,available,missing},state){
- const choices=['全部','待评审','已采纳','已关联','暂缓','不采纳'];
+ const choices=['全部','待评审','已采纳','已关联','暂缓','不采纳','已聚合'];
  const kinds=['全部类型','全新机会','已有需求增强','传统自动化','流程改善'];
  const filtered=ideas.map((v,i)=>({...v,i})).filter(v=>(!state.status||v.status===choices[state.status])&&(!state.kind||v.kind===kinds[state.kind])&&(!state.recommend||grade(v)===state.recommend-1&&(state.recommend!==1||v.status==='待评审')));
  const grouped=new Map();
@@ -125,15 +40,16 @@ function mining({ideas,analyzed,total,items,job,available,missing},state){
   <strong class="op-title">${e(v.title)}</strong>
   <span class="op-desc"><b>交付物</b>　${e(v.output)}</span>
   <span class="op-desc"><b>${v.screen?'筛选依据':'机会依据'}</b>　${e(v.screen?.reason||v.reason)}</span>
-  ${meters(v.screen,undefined,true)}
+  ${meters(v.score||v.screen,undefined,true)}
   <span class="op-line"><small>${e(v.theme || v.kind)}</small><span class="op-more"></span></span></summary>
 
   <b>${e(v.status)} · ${e(v.kind)} · 难度 ${e(v.difficulty)}</b>
-  ${line('筛选理由',v.screen?.reason)}${line('建议合并至',v.mergedInto)}${line('机会依据',v.reason)}${line('所需资料',v.input)}${line('交付物',v.output)}${line('实施路径',v.plan)}${line('试点验收',v.checks)}${line('风险',v.riskText)}${line('可推广至',v.reuse)}${line('已有需求',v.related)}${line('已关联',v.linked)}
+  ${line('筛选理由',v.screen?.reason)}${line('相似项参考',v.mergedInto)}${line('问题与目标',v.problem)}${line('SOP',v.sop)}${line('风险等级',v.riskLevel||'待评估')}${line('风险说明',v.riskNote)}${line('所需资料',v.input)}${line('交付物',v.output)}${line('实施路径',v.plan)}${line('试点验收',v.acceptance)}${line('风险',v.riskText)}${line('可推广至',v.reuse)}${line('已有需求',v.related)}${line('已关联',v.linked)}
   <div class="row">${v.cases.map(c=>`<a href="/case.html?id=${Number(c.sid)}" target="_blank" rel="noopener">参考 · ${e(c.t)} ↗</a>`).join('')}</div>
-  <div class="row"><select aria-label="评审状态" id="status${i}" data-idea="${v.id}">${choices.slice(1).map(n=>`<option ${n===v.status?'selected':''}>${n}</option>`).join('')}</select>
+  ${v.status==='已聚合'?'<p>已聚合，来源已归档。</p><small data-local></small>':`<div class="row">${v.status==='已采纳'?'已独立入池，请在需求池中编辑。':button('adopt:'+i,'独立入池',true)+button('ideaEdit:'+i,'补充需求')+button('ideaMerge:'+i,'与池内需求聚合')}</div>
+  <div class="row"><select aria-label="评审状态"  id="status${i}" data-idea="${v.id}">${choices.slice(1,6).map(n=>`<option ${n===v.status?'selected':''}>${n}</option>`).join('')}</select>
   <select aria-label="关联需求" id="target${i}"><option value="">关联已有需求时选择</option>${items.map(t=>`<option value="${t.id}" ${v.target===t.id?'selected':''}>#${t.index} ${e(t.title)}</option>`).join('')}</select>
-  <input id="note${i}" maxlength="500" placeholder="评审意见（选填）" value="${e(v.note||'')}">${button('decide:'+i,'保存评审',true)}</div>
+  <input id="note${i}" maxlength="500" placeholder="评审意见（选填）" value="${e(v.note||'')}">${button('decide:'+i,'保存评审',true)}</div>`}
   <small data-local></small>${v.history.length?`<details><summary>评审历史 · ${v.history.length}</summary>${v.history.map(d=>line(new Date(d.time).toLocaleString(),[d.status,d.linked,d.note].filter(Boolean).join(' · '))).join('')}</details>`:''}
   </details></article>`;
  };
@@ -141,7 +57,7 @@ function mining({ideas,analyzed,total,items,job,available,missing},state){
  <div class="row">${choices.map((v,i)=>button('decision:'+i,v,i===state.status)).join('')}${button(state.recommend===1?'recommend:0':'recommend:1','优先推荐 '+ideas.filter(v=>v.priority&&v.status==='待评审').length,state.recommend===1)}${state.recommend?button('recommend:0','取消评级筛选'): ''}</div><details data-keep="moreFilters"><summary>更多筛选 · ${kinds[state.kind]} / ${['全部评级',...recommendations][state.recommend]}</summary><div class="row">${kinds.map((v,i)=>button('kind:'+i,v,i===state.kind)).join('')}</div>
  <div class="row">${['全部评级',...recommendations].map((v,i)=>button('recommend:'+i,v,i===state.recommend)).join('')}</div></details>
  <div class="row batch-menu"><b>已勾选</b>${button('batch:0','批量暂缓')+button('batch:1','批量不采纳')}</div></section>`+
- (visible.map(list=>`<section class="card pad op-groups"><div class="spread"><div><small>${e(list[0].department)} · ${e(list[0].role)}</small><h3><a href="/#/survey/${encodeURIComponent(list[0].sid)}/s06" target="_blank" rel="noopener">${e(list[0].activity)} ↗</a></h3></div><small>${list.length} 条建议 · 本人年工时 ${list[0].hours??'待核定'}</small></div><div class="op-grid">${list.filter(v=>!v.mergedInto||state.recommend||state.status).map(card).join('')}</div>${!state.recommend&&!state.status&&list.some(v=>v.mergedInto)?'<details data-keep="merged'+list[0].id+'"><summary>已归并的相似建议 · '+list.filter(v=>v.mergedInto).length+'</summary><div class="op-grid">'+list.filter(v=>v.mergedInto).map(card).join('')+'</div></details>':''}</section>`).join('')||'<p>当前范围暂无建议。</p>')+(grouped.size>visible.length?button('moreIdeas','展开其余 '+(grouped.size-visible.length)+' 项业务活动的建议',true):'');
+ (visible.map(list=>`<section class="card pad op-groups"><div class="spread"><div><small>${e(list[0].department)} · ${e(list[0].role)}</small><h3><a href="/#/survey/${encodeURIComponent(list[0].sid)}/s06" target="_blank" rel="noopener">${e(list[0].activity)} ↗</a></h3></div><small>${list.length} 条建议 · 本人年工时 ${list[0].hours??'待核定'}</small></div><div class="op-grid">${list.filter(v=>!v.mergedInto||state.recommend||state.status).map(card).join('')}</div>${!state.recommend&&!state.status&&list.some(v=>v.mergedInto)?'<details data-keep="merged'+list[0].id+'"><summary>待人工判断的相似建议 · '+list.filter(v=>v.mergedInto).length+'</summary><div class="op-grid">'+list.filter(v=>v.mergedInto).map(card).join('')+'</div></details>':''}</section>`).join('')||'<p>当前范围暂无建议。</p>')+(grouped.size>visible.length?button('moreIdeas','展开其余 '+(grouped.size-visible.length)+' 项业务活动的建议',true):'');
 }
 function pilot(v){
  const i=v.index,p=v.pilot||{};
@@ -152,27 +68,27 @@ function pilot(v){
  <input id="memo${i}" value="${e(p.note)}" maxlength="500" placeholder="验证方法与记录">${button('pilot:'+i,'保存试点',true)}</div><small data-local></small></details>`;
 }
 function evaluation(items,dimensions,report,job,state){
- const phase=v=>!v.score?'等待评分':v.gate;
- const options=['全部',...gates,'等待评分'];
- const sorted=items.filter(v=>!state.phase||phase(v)===options[state.phase]).sort((a,b)=>{
-  if(state.sort===1)return (b.allocated??-1)-(a.allocated??-1)||rank(a,b);
-  if(state.sort===2)return rank(a,b);
-  return options.indexOf(phase(a))-options.indexOf(phase(b))||rank(a,b);
- });
- const row=v=>`<details class="op-tile contender" data-keep="demand${v.id}"><summary>
- <span class="op-line">${status(phase(v))}<small>#${v.index} · ${e(v.role)}</small></span>
- <strong class="op-title">${e(v.title||'未命名需求')}</strong>
-${meters(v.score)}
- <span class="op-desc">${e(v.gate==='可直接试点'?v.score?.plan:v.gateReason||'等待评分')}</span>
- <span class="op-more"></span></summary>
- ${line('判断依据',v.score?.reason)}${evidence(v,dimensions)}${pilot(v)}</details>`;
- return `<section class="card pad" id="decisions"><div class="spread"><h3>先推进哪些需求？</h3>
- <div class="row">${['实施条件','年节省','双高优先'].map((x,i)=>button('sort:'+i,x,state.sort===i)).join('')}</div></div>
- <div class="op-tags">${options.map((x,i)=>{const n=i?items.filter(v=>phase(v)===x).length:items.length;return n||!i?button('phase:'+i,x+' '+n,state.phase===i):''}).join('')}</div>
- <div class="op-grid">${sorted.slice(0,4).map(row).join('')||'<p>当前范围没有匹配需求。</p>'}</div>
- ${sorted.length>4?`<details data-keep="nextCandidates"><summary>再看 ${Math.min(10,sorted.length)-4} 条 · 前十候选</summary><div class="op-grid">${sorted.slice(4,10).map(row).join('')}</div></details>`:''}
- ${sorted.length>10?`<details data-keep="others"><summary>其余 ${sorted.length-10} 条需求</summary><div class="op-grid">${sorted.slice(10).map(row).join('')}</div></details>`:''}
- </section>`+roleOverview(items)+matrix(report,job.running);
+ const selected=items.filter(v=>(!state.origin||v.origin===state.origin)&&(!state.risk|| (v.riskLevel||'待评估')===state.risk));
+ if(state.sort===1)selected.sort((a,b)=>(b.allocated??-1)-(a.allocated??-1));
+ if(state.sort===2)selected.sort(rank);
+ const picker=(key,label,values)=>`<select data-pick="${key}" aria-label="${label}"><option value="">全部${label}</option>${values.map(x=>`<option ${state[key]===x?'selected':''}>${x}</option>`).join('')}</select>`;
+ const view={AI需求池:[report.AI需求池[0],...selected.map(v=>report.AI需求池[v.index])]};
+ return `<div class="row pool-tools">${picker('origin','来源',['自主提报','场景改善','AI 挖掘','聚合需求'])}${picker('risk','风险',['高','中','低','待评估'])}
+ ${['默认顺序','年节省','双高优先'].map((x,i)=>button('sort:'+i,x,state.sort===i)).join('')}</div>`+matrix(view,job.running);
+}
+function card(v,dimensions){
+ const review=v.review;
+ const details=x=>['title','problem','input','output','acceptance','sop','riskLevel','riskNote'].map(k=>e(x[k])).filter(Boolean).join(' · ');
+ return `<div class="row">${button('edit:'+v.index,'补充描述与评估',true)}${button('merge:'+v.index,'聚合需求')}</div>
+ ${line('需求编号',v.id)}${line('SOP',v.sop)}${line('风险说明',v.riskNote||v.score?.boundaryReason)}
+ ${line('工作事项',v.workItems?.join('、'))}
+ ${v.sources.map(x=>`<p>${source(x)} · ${e(x.name)}</p>`).join('')}
+ ${line('AI 初评','价值 '+(v.score?.aiValue??'—')+' · 可行性 '+(v.score?.aiFeasibility??'—')+' · 来源 +'+v.sourcePoints+' · SOP +'+(v.score?.sopPoints??'—'))}
+ ${review?line('人工评估',review.role+' '+review.name+' · '+new Date(review.time).toLocaleString()+' · 价值 '+review.value+' · 可行性 '+review.feasibility)+line('评估意见',review.opinion)+line('推进建议',review.plan):'<p>尚无领导或专家评估</p>'}
+ ${v.parents?.map(x=>line('聚合来源 '+x.id,details(x))).join('')||''}
+ ${v.lineage?.length?`<details><summary>全部来源 · ${v.lineage.length}</summary>${v.lineage.map(x=>line(e(x.origin),x.title+' · '+x.id)).join('')}</details>`:''}
+ ${evidence(v,dimensions)}${pilot(v)}
+ ${v.changes.length?`<details><summary>修改记录 · ${v.changes.length}</summary>${v.changes.map(x=>`<p>${new Date(x.time).toLocaleString()}</p>${x.before?line('修改前',details(x.before)):''}${line('保存内容',details(x.data))}${x.review?line('人工评估',[x.review.role,x.review.name,x.review.value,x.review.feasibility,x.review.opinion,x.review.plan].join(' · ')):''}`).join('')}</details>`:''}`;
 }
 export function reportText(info){
  return ['# AI 应用机会决策报告',`${info.samples} 份调研 · ${info.items.length} 条需求 · ${info.known} 条可估算 · 合计预计净节省 ${info.net??'未知'} h/年`,
@@ -188,7 +104,7 @@ function executive(info){
 }
 export function centre(info,report,state,stats,query){
  const {items,ideas,job,available,dimensions}=info;
- for(const v of items)report.AI需求池[v.index].detail={...v,html:evidence(v,dimensions)};
+ for(const v of items)report.AI需求池[v.index].detail={...v,html:card(v,dimensions)};
  const panel=state.panel===2?2:1;
  const overview=panel===2?[['已分析活动',info.analyzed],['待评审',ideas.filter(v=>v.status==='待评审').length],['优先推荐',ideas.filter(v=>v.priority&&v.status==='待评审').length],['已采纳',ideas.filter(v=>v.status==='已采纳').length]]:null;
  const download=(n,label)=>`<a class="btn btn--ghost btn--sm" download href="/api/quick/insights?${e(query)}&format=xlsx&panel=${n}">${label}</a>`;
@@ -199,6 +115,6 @@ export function centre(info,report,state,stats,query){
  <details class="op-rules" data-keep="rules"><summary>分析口径与运行记录${job.failed?' · 有任务失败':''}</summary>
  <p><b>已启用 Skill：</b>${e(skillText)}</p>
  <p>${e(info.model)} · ${info.version}　${!available?'未配置 DeepSeek，仅显示缓存':job.total?`最近任务 · ${job.mode==='mine'?'应用机会挖掘':'整体需求分析'} ${job.done}/${job.total} · ${job.tokens} tokens · ${job.running?'处理中':job.error||'失败 '+job.failed+' 项'}`:'暂无运行记录'} ${info.pending&&!job.running&&available?button('filter','重试未完成分析'):''}</p>
- <p>建议按活动分组。预评两轴均达到 60 分按总分排序，每项活动优先推荐一条，最多十条。相似建议折叠保留。仅采纳后进入需求池。</p><p>AI 结论供初筛，风险与权限需人工复核。资料 A 完整、B 基本、C 有限，空白及重复项不纳入。</p></details></div>
+ <p>价值满分 100，痛点与紧迫性 25、工时 20、业务影响和质量 20、推广 15，来源按自主提报 20、场景改善 16、采纳挖掘 10、候选 5 计分。聚合取最高来源分。可行性按数据 25、规则 20、技术 20、集成 15、验证 10、SOP 完整或填报“有” 10、部分 5、无或不确定 0。两轴已知基础权重各至少 60 分，未知项按有效权重折算。人工评估后 AI 占 40%，人工占 60%。风险独立判断。</p><p>建议按活动分组。预评两轴均达到 60 分按总分排序，每项活动优先推荐一条，最多十条。相似建议折叠保留。仅采纳后进入需求池。</p><p>AI 结论供初筛，风险与权限需人工复核。资料 A 完整、B 基本、C 有限，仅排除空白和同一来源的重复记录。</p></details></div>
  ${panel===1?evaluation(items,dimensions,report,job,state):mining(info,state)}${executive(info)}</div>`;
 }

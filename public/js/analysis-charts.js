@@ -1,7 +1,7 @@
 import {esc} from './ui.js';
 
 const colors=['#148979','#477ce8','#b27820','#8373cb','#8292ab','#b85c78'];
-const zones=['优先实施 · 双高','重点攻关 · 高价值','快速提效 · 高可行','暂缓实施 · 双低','待评分'];
+const zones=['优先实施','重点攻关','快速提效','储备观察','待评分'];
 const key=row=>JSON.stringify(row.slice(0,2));
 
 export function distribution(report) {
@@ -18,13 +18,12 @@ function requirementList(items) {
   return items.map(({row,score,x,y,zone,ai,i,empty})=>{
     const info=zone===4 ? (empty?'缺少内容':row.detail?.score?'依据不足':'等待评分') :
       `价值 ${y} · 可行性 ${x} · ${ai?'AI 置信度 '+esc(row[14]):'规则初评'}`;
-    return `<details class="pool-item" style="--tone:${colors[zone]}">
-      <summary>#${i+1}　${esc(row[3]||'未命名需求')}<small>${info} · ${esc(score?.[10]||row[2])}</small></summary>
+    return `<details class="pool-item contender" data-zone="${zone}" data-number="${i}" data-keep="demand${row.detail?.id}" style="--tone:${colors[zone]}">
+      <summary><small class="pool-meta">#${i+1} · ${esc(row.detail?.origin||row[9])} · ${esc(row.detail?.role)} · ${zones[zone]} · ${row.detail?.riskLevel?esc(row.detail.riskLevel)+'风险':'风险待评估'}</small>${esc(row[3]||'未命名需求')}<small>${info} · ${esc(score?.[10]||row[2])}</small></summary>
       ${ai?'<p><b>AI 依据</b>　'+esc(row[15])+'</p>':''}
-      ${row.detail?.html||''}
       ${score?'<p>专业评估　价值 '+esc(score[7]??'待补')+' · 可行性 '+esc(score[8])+' · '+esc(score[10])+'</p>':''}
       ${['问题','输入','输出','验收'].map((name,j)=>row[4+j]?`<p><b>${name}</b>　${esc(row[4+j])}</p>`:'').join('')}
-      </details>`;
+      ${row.detail?.html||''}</details>`;
   }).join('') || '<p>当前范围暂无需求。</p>';
 }
 
@@ -44,25 +43,27 @@ export function matrix(report,loading=false) {
     }
     used.push([px,py]);
     const label='#'+(i+1)+' '+(row[3]||'未命名需求')+' · 价值 '+y+' · 可行性 '+x;
-    const tone={'可直接试点':'#098270','建议验证':'#386bda','信息待补充':'#997600','专项风险评估':'#c35e1a','暂不建议实施':'#ba304c'}[row.detail?.gate]||colors[zone];
+    const tone=colors[zone];
+    const origin=row.detail?.origin||row[9];
+    const tooltip=[label,[row.detail?.role,origin,row.detail?.riskLevel?row.detail.riskLevel+'风险':'风险待评估'].filter(Boolean).join(' · '),row[4],row[6]].filter(Boolean).join('\n');
     const size=21+Math.min(18,Math.sqrt(row.detail?.allocated||0));
-    return `<button type="button" class="pool-dot ${ai?'':'partial'}" style="min-width:${size}px;height:${size}px;left:${px}%;bottom:${py}%;--tone:${tone}" data-pool="item${i}" title="${esc(label)}" aria-label="${esc(label)}">${i+1}</button>`;
+    return `<button type="button" class="pool-dot" data-origin="${esc(origin)}" data-tip="${esc(tooltip)}" style="min-width:${size}px;height:${size}px;left:${px}%;bottom:${py}%;--tone:${tone}" data-pool="item${i}" aria-label="${esc(tooltip)}">${i+1}</button>`;
   }).join('');
   const pending=items.filter(d=>d.zone===4).map(({i,empty,row})=>
     `<button class="empty-dot" data-pool="item${i}" title="${empty?'缺少内容':row.detail?.score?'依据不足':'等待评分'}">${i+1}</button>`).join('');
   const needs=items.filter(d=>!d.ai&&!d.empty&&!d.row.detail?.score).length;
   return `<section class="card pad pool">
-    <div class="spread"><h3 class="card-title">AI 需求池 · 价值与可行性</h3><span>共 ${items.length} 项　AI 已评 ${items.filter(d=>d.ai).length} 项　已定位 ${items.length-missing} 项　待评分 ${missing} 项</span></div>
+    <div class="spread"><h3 class="card-title">AI 需求池 · 应用价值分析</h3><span>共 ${items.length} 项　AI 已评 ${items.filter(d=>d.ai).length} 项　已定位 ${items.length-missing} 项　待评分 ${missing} 项</span></div>
     ${needs?`<p role="status">${loading?'DeepSeek 正在自动评分…':'有 '+needs+' 项未取得 AI 评分。'} ${loading?'':'<button class="btn btn--ghost btn--sm" data-do="filter">重试评分</button>'}</p>`:''}
     <div class="pool-layout">
-      <div><small>业务价值 ↑</small>
+      <div><small>应用价值 ↑</small>
       <div class="pool-plot">
         ${[1,0,3,2].map(i=>`<button type="button" class="pool-zone" style="--tone:${colors[i]}" data-pool="${i}">${zones[i]}<strong>${counts[i]}</strong></button>`).join('')}
         <i class="axis-y" style="top:0">100</i><i class="axis-y" style="top:40%">60</i><i class="axis-y" style="top:100%">0</i>
         <i class="axis-x" style="left:0">0</i><i class="axis-x" style="left:60%">60</i><i class="axis-x" style="left:100%">100</i>
         ${dots}
-      </div><small class="pool-caption">可行性 →</small>
-      <small>每点代表一条需求，编号对应右侧列表。大小表示分摊净节省。绿为直接试点，蓝为验证，黄为补资料，橙为专项评估，红为暂不实施。60 分划界，同分点错开放置。</small>
+      </div><small class="pool-caption">实施可行性 →</small>
+      <small>● 自主提报　■ 场景改善　◆ AI 挖掘　⬡ 聚合需求。双轴以 60 分划界，重叠点错开。悬浮预览，点击查看详情。</small>
       ${pending?`<div class="pending-lane">未定位 · 缺少内容或评分 ${pending}</div>`:''}
       </div>
       <div class="pool-side"><div class="row"><button class="btn btn--sm btn--primary-soft" data-pool="all" aria-pressed="true">全部需求 ${items.length}</button>
@@ -73,7 +74,6 @@ export function matrix(report,loading=false) {
 
 export function selectPool(button,report) {
   const root=button.closest('.pool'), id=button.dataset.pool;
-  const items=distribution(report).filter(d=>id==='all'||String(d.zone)===id||'item'+d.i===id);
   root.querySelectorAll('[data-pool]').forEach(b=>{
     const active=b===button;
     b.setAttribute('aria-pressed',String(active));
@@ -83,9 +83,18 @@ export function selectPool(button,report) {
     }
   });
   const list=root.querySelector('.pool-list');
-  list.innerHTML=requirementList(items);
+  const cards=list.cards??=Array.from(list.querySelectorAll('.pool-item'));
+  const visible=cards.filter(card=>{
+    card.hidden=!(id==='all'||id===card.dataset.zone||id==='item'+card.dataset.number);
+    card.open=false;
+    return !card.hidden;
+  });
+  list.replaceChildren(...visible);
   list.scrollTop=0;
-  if(items.length===1) list.querySelector('details').open=true;
+  if(visible.length===1){
+    visible[0].open=true;
+    if(id.startsWith('item')&&matchMedia('(max-width:950px)').matches)list.scrollIntoView({block:'center'});
+  }
 }
 
 export function bars(title,values,unit='项',weighted=false) {

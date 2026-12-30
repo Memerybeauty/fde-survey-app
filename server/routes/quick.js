@@ -89,6 +89,12 @@ export function quickRouter(service) {
     const records = all({ status: '已提交', ...req.query });
     return {records,...engine.build(records,analyze(records))};
   }
+  r.post('/demands',async(req,res)=>{
+    check(req.is('application/json') && req.body && !engine.status().running);
+    const {info}=buildReport(req);
+    if(req.body.preview===true) return res.json(await engine.preview(info,req.body.refs));
+    res.json(engine.save(info,req.body));
+  });
   r.get('/insight-job',(req,res)=>res.set('Cache-Control','no-store').json(engine.status()));
   r.get('/insights',(req,res)=>{
     const {tabs,info}=buildReport(req);

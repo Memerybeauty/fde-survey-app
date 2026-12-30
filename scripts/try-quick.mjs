@@ -9,7 +9,7 @@ import { join } from 'node:path';
 let firstIdea=true;
 const ctx = createApp({ adminPassword, dbPath: ':memory:', insightOptions:{key:'mock',request:async(_,options)=>{
     const input=JSON.parse(JSON.parse(options.body).messages[1].content);
-    const response=input.candidates?{rows:input.candidates.map(v=>({id:v.id,value:75,feasibility:80,reason:'具备材料'}))}:input.demands?{paragraphs:Array(7).fill('整体研判')}:
+    const response=input.demands && !input.samples ? {title:'联合进度核验',problem:'统一进度与风险核对',input:'周报和任务记录',output:'同一份延期清单和进度摘要',acceptance:'逐条人工核实差异'}:input.candidates?{rows:input.candidates.map(v=>({id:v.id,value:75,feasibility:80,reason:'具备材料'}))}:input.demands?{paragraphs:Array(7).fill('整体研判')}:
       input.demand?{boundary:'未知',boundaryReason:'材料不足',reach:null,overhead:null,scores:Array(13).fill(72),evidence:Array(13).fill('测试'),
       confidence:'中',actions:'生成',plan:'人工核验',reason:'测试',gaps:'待核验'}:{ideas:firstIdea?[{title:'测试培训手册',theme:'培训资料整理',kind:'全新机会',reason:'重复编辑',input:'材料',output:'手册',plan:'编排',checks:'核验',risk:'待确认',difficulty:'中',reuse:'培训'}]:[]};
     if(input.activity&&!input.demand)firstIdea=false;
@@ -407,6 +407,12 @@ try {
   await passwordInput.fill(adminPassword);
   await passwordInput.press('Enter');
   await page.locator('.pool-dot').first().waitFor({timeout:15000});
+  assert.equal(await page.getByText(/先推进哪些需求|岗位对比/).count(),0);
+  await page.locator('.pool-dot').first().scrollIntoViewIfNeeded();
+  await page.locator('.pool-dot').first().hover();
+  await page.locator('.demand-tip').waitFor();
+  assert.match(await page.locator('.demand-tip').innerText(),/价值.*可行性/);
+  if(process.env.SHOTS) await page.locator('.pool').screenshot({path:join(tmpdir(),'fde-demand-map.png')});
   await click('sort:1');
   await click('sort:0');
   assert.doesNotMatch(await page.locator('.contender').first().innerText(),/预计年节省/);
@@ -479,6 +485,33 @@ try {
   assert.equal(tabs.AI需求池.length, 6);
   assert.equal(tabs.在用AI场景.length, 7);
   assert.equal(tabs.AI机会评估, undefined);
+  const editor=page.locator('.demand-editor');
+  await page.locator('[data-do="edit:1"]').click();
+  await editor.locator('[name=riskLevel]').selectOption('高');
+  await editor.locator('[data-review]').check();
+  for(const [k,value] of Object.entries({name:'测试专家',value:'95',feasibility:'80',opinion:'数据可复核',plan:'小范围验证'}))
+    await editor.locator('[name='+k+']').fill(value);
+  const savedAssessment=page.waitForResponse(r=>r.url().includes('/quick/demands'));
+  await editor.getByText('保存需求').click();
+  assert.equal((await savedAssessment).status(),200);
+  await page.getByText(/专家 测试专家/).first().waitFor();
+  await page.locator('[data-do="merge:1"]').click();
+  await editor.locator('[data-source]').first().check();
+  await editor.locator('[data-preview]').click();
+  await page.waitForFunction(()=>document.querySelector('.demand-editor [name=title]')?.value==='联合进度核验');
+  await editor.getByText('确认聚合并入池').click();
+  await page.locator('.pool-meta').filter({hasText:'聚合需求'}).waitFor();
+  assert.equal(await page.locator('.pool-item').count(),4);
+  await page.waitForFunction(()=>document.querySelectorAll('.pool-dot').length===4);
+  await click('panel:2');
+  await page.locator('[data-do="ideaMerge:0"]').click();
+  await editor.locator('[data-source]').first().check();
+  for(const [k,value] of Object.entries({title:'自动核验与归档',problem:'统一处理核验和归档',input:'两类输入材料',output:'核验记录与归档清单',acceptance:'手工比对'}))
+    await editor.locator('[name='+k+']').fill(value);
+  await editor.getByText('确认聚合并入池').click();
+  await page.locator('.pool-item>summary').filter({hasText:'自动核验与归档'}).waitFor();
+  assert.equal(await page.locator('.pool-item').count(),4);
+  await check();
   const file = join(tmpdir(), 'fde-quick-test.xlsx');
   await writeFile(
     file,
