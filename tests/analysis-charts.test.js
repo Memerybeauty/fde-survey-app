@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { distribution, matrix, detailChart, adoptedSummary, adoptedAnalysis } from '../public/js/analysis-charts.js';
+import { placeDots, distribution, matrix, detailChart, adoptedSummary, adoptedAnalysis } from '../public/js/analysis-charts.js';
 
 const demand = (id, value, feasibility, title = `样例${id}`) => [
   's', id, '完整需求', title, '问题', '输入', '输出', '验收', '不确定', '独立需求', [], '关联活动',
@@ -94,4 +94,17 @@ test('卡片仅列分类、风险、名称、描述和双轴分，悬浮精简�
   assert.match(html,/75 分，需要反复核对。/);
   assert.match(html,/45 分，数据尚未打通。/);
   assert.doesNotMatch(html,/其他说明|AI 置信度/);
+});
+
+test('窄屏上靠近分界线的需求可独立点选，位置仍在原象限内',()=>{
+  const dots=Array.from({length:14},(_,i)=>({dataset:{x:i<9?61:59,y:61},style:{}}));
+  const plot={clientWidth:280,style:{},querySelectorAll:()=>dots,
+    get clientHeight(){return Math.max(320,parseFloat(this.style.minHeight))}};
+  placeDots(plot);
+  const points=dots.map(d=>[parseFloat(d.style.left),parseFloat(d.style.bottom)]);
+  for(const [i,[x,y]] of points.entries()){
+    assert.equal(x>=plot.clientWidth*.6,i<9);
+    assert.ok(y>=plot.clientHeight*.6&&y<plot.clientHeight);
+    for(const [u,v] of points.slice(i+1))assert.ok(Math.max(Math.abs(x-u),Math.abs(y-v))>=30);
+  }
 });

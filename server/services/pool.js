@@ -9,6 +9,13 @@ const sopValues = ['有','有完整 SOP','有部分 SOP','没有','不确定'];
 const validText = x => typeof x==='string' && x.length<=4000;
 const points = x => Number.isInteger(x) && x>=0 && x<=100;
 
+// Recompute legacy merged cards from their original sources, not historical weights.
+function sourceBonus(card){
+  if(card.parents?.length)return Math.max(...card.parents.map(sourceBonus));
+  if(card.origin==='聚合需求'&&card.sources?.length)return Math.max(...card.sources.map(sourceBonus));
+  return card.origin==='自主提报'?15:card.origin==='场景改善'?12:8;
+}
+
 export function finalScore(ai,review) {
   if (!ai&&!review) return null;
   return {...ai,aiValue:ai?.value,aiFeasibility:ai?.feasibility,manual:!!review,
@@ -70,7 +77,7 @@ export function createPool(db,opts) {
       const lineage=[...(r.lineage||[]),...attached.map(p=>take(p,['id','title','origin']))];
       if(data)r.splice(3,6,...required.map(k=>data[k]),data.sop);
       const owner=byId.get(r[0]);
-      const sourcePoints=r.parents?Math.max(...r.parents.map(p=>p.sourcePoints)):r.sourceId?10:origin==='场景改善'?16:20;
+      const sourcePoints=sourceBonus({origin,parents:r.parents});
       const sources=r.sources||[{sid:r[0],activity:r[11],workItems:r[10],name:owner.name,role:owner.role,department:owner.department,origin}];
       r.card={id,origin,sourcePoints,sources,lineage,attached,parents:r.parents,changes:history,revision:latest?.seq||0,
         ...Object.fromEntries(required.map((k,j)=>[k,r[3+j]])),sop:r[8],riskLevel:data?.riskLevel,riskNote:data?.riskNote,review:lastEdit?.review};
@@ -84,7 +91,7 @@ export function createPool(db,opts) {
       const idea=info.ideas.find(x=>x.poolId===id && !['已聚合','已采纳'].includes(x.status));
       const v=item||idea;
       if(!v||v.revision!==revision)throw conflict('需求已变化，请刷新后重试');
-      return {id,...take(v,fields),lineage:v.lineage,review:v.review,sourcePoints:v.sourcePoints??10,origin:v.origin||'AI 挖掘',
+      return {id,...take(v,fields),lineage:v.lineage,review:v.review,sourcePoints:v.sourcePoints??8,origin:v.origin||'AI 挖掘',
         sources:v.sources||[take(v,['sid','activity','workItems','name','role','department','origin'])]};
     });
   }

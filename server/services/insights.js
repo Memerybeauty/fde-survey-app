@@ -113,7 +113,7 @@ export function createInsights(service){
   };
   for(const idea of ideas){
     if(idea.status==='已聚合'||idea.status==='已采纳')continue;
-    idea.score=finalScore(scoreFor({...idea,sourcePoints:5,origin:'AI 挖掘'},byId.get(idea.sid),acts.get(idea.sid+'/'+idea.aid)),idea.review);
+    idea.score=finalScore(scoreFor({...idea,sourcePoints:4,origin:'AI 挖掘'},byId.get(idea.sid),acts.get(idea.sid+'/'+idea.aid)),idea.review);
   }
   for(let i=1;i<pool.length;i++){
    const r=pool[i],s=byId.get(r[0]),entry=acts.get(r[0]+'/'+r[1]);
@@ -131,7 +131,7 @@ export function createInsights(service){
      ...r.card,riskLevel,name:s.name,activity:r[11],workItems:r[10],adopted:r[2]==='AI 建议已采纳',...benefit,pilot:pilots.get(id)||pilots.get(legacyId),quality,gate,gateReason,risk:gate==='专项风险评估'||gate==='暂不建议实施',high,title:r[3]||r[4],score,index:i});
    r.push(score?.value,score?.feasibility,score?.confidence,score?.reason,id,r.card.origin,riskLevel,r.card.riskNote,score?.aiValue,score?.aiFeasibility,review?.name,review?.role,review?.value,review?.feasibility,review?.opinion,review?.plan,review?new Date(review.time).toISOString():'',r.card.lineage.map(v=>v.id).join('、'),r.card.sourcePoints,score?.sopPoints);
   }
-  tabs.指标口径.push(['AI 应用机会分析','DeepSeek 比对外部案例，匹配等级上限依次为 45、55、70、85、95。工时不计分，人工评分直接覆盖 AI 评分，双轴均达到 60 分为双高。'],
+  tabs.指标口径.push(['AI 应用机会分析','FDE 五级评价按权重的 20% 至 100% 计分，缺少依据不加分。外部案例每轴最多 10 分，不限制总分。工时不计分，人工评分直接覆盖 AI 评分，双轴均达到 60 分为双高。'],
     ['资料等级','需求五项齐全并关联有效活动为 A，至少三项为 B，其余有效需求为 C。仅排除空白和同一来源的重复记录。'],
     ['AI 建议','人工采纳才计入 AI 需求池。原始调研概览、个人填写数、原始 JSON 记录不回写建议。']);
   allocate(items);
@@ -226,11 +226,11 @@ export function createInsights(service){
 
 export function sheets({items,ideas,dimensions,version,model},panel){
  const rows=items.map(v=>[v.index,v.sid,v.activity,v.title,v.score?.value,v.score?.feasibility,v.gate,v.quality,v.score?.confidence,
-  v.score?.reason,v.score?.plan,v.score?.gaps,model,version,v.gateReason,v.hours,v.gross,v.net,v.allocated,v.pilot?.stage,v.pilot?.actual,v.pilot?.note,v.origin,v.problem,v.input,v.output,v.acceptance,v.sop,v.sourcePoints,v.score?.sopPoints,v.riskLevel,v.riskNote,v.score?.aiValue,v.score?.aiFeasibility,v.review?.name,v.review?.role,v.review?.value,v.review?.feasibility,v.review?.opinion,v.review?.plan,v.review?new Date(v.review.time).toISOString():'',v.id,v.lineage?.map(p=>p.title).join('、'),v.score?.match,v.score?.caseTitle,v.score?.caseUrl,v.score?.cap,v.score?.valueReason,v.score?.feasibilityReason,...dimensions.flatMap((_,i)=>[v.score?.scores[i],v.score?.evidence[i]])]);
- const header=['序号','调研','业务活动','需求','价值','可行性','建议','资料等级','置信度','依据','试点计划','缺口','模型','版本','风险依据','预计年工时','预计替代','单项净节省','去重分摊','试点进度','实际年节省','试点记录','来源','问题','输入','输出','验收','SOP','来源分','SOP加分','风险等级','风险说明','AI价值','AI可行性','评估人','评估身份','人工价值','人工可行性','评估意见','推进建议','评估时间','需求编号','聚合来源','匹配等级','外部案例','案例链接','AI评分上限','价值说明','可行性说明',...dimensions.flatMap(([k])=>[k,'依据·'+k])];
+  v.score?.reason,v.score?.plan,v.score?.gaps,model,version,v.gateReason,v.hours,v.gross,v.net,v.allocated,v.pilot?.stage,v.pilot?.actual,v.pilot?.note,v.origin,v.problem,v.input,v.output,v.acceptance,v.sop,v.sourcePoints,v.score?.sopPoints,v.riskLevel,v.riskNote,v.score?.aiValue,v.score?.aiFeasibility,v.review?.name,v.review?.role,v.review?.value,v.review?.feasibility,v.review?.opinion,v.review?.plan,v.review?new Date(v.review.time).toISOString():'',v.id,v.lineage?.map(p=>p.title).join('、'),v.score?.match,v.score?.caseTitle,v.score?.caseUrl,v.score?.missing?.join("、"),v.score?.valueReason,v.score?.feasibilityReason,...dimensions.flatMap((_,i)=>[v.score?.scores[i],v.score?.evidence[i]])]);
+ const header=['序号','调研','业务活动','需求','价值','可行性','建议','资料等级','置信度','依据','试点计划','缺口','模型','版本','风险依据','预计年工时','预计替代','单项净节省','去重分摊','试点进度','实际年节省','试点记录','来源','问题','输入','输出','验收','SOP','来源分','SOP加分','风险等级','风险说明','AI价值','AI可行性','评估人','评估身份','人工价值','人工可行性','评估意见','推进建议','评估时间','需求编号','聚合来源','匹配等级','外部案例','案例链接','缺少依据的维度','价值说明','可行性说明',...dimensions.flatMap(([k,w])=>[k+'（1–5级，权重'+w+'）','依据·'+k])];
  const out={
   需求评估:[header,...rows],双高试点候选:[header,...rows.filter((_,i)=>items[i].high)],
-  机会挖掘:[['编号','调研','岗位','业务活动','建议','类型','主题','依据','资料','成果','实施','验证','风险','难度','推广','已有需求','价值预评','可行预评','相似项建议','筛选理由','优先评审','需求问题','验收','SOP','风险等级','状态','候选价值','候选可行性','匹配等级','外部案例','案例链接','AI价值','AI可行性','评估意见'],...ideas.map(v=>[v.id,v.sid,v.role,v.activity,v.title,v.kind,v.theme,v.reason,v.input,v.output,v.plan,v.checks,v.riskText,v.difficulty,v.reuse,v.related,v.screen?.value,v.screen?.feasibility,v.mergedInto,v.screen?.reason,v.priority?'是':'',v.problem,v.acceptance,v.sop,v.riskLevel,v.status,v.score?.value,v.score?.feasibility,v.score?.match,v.score?.caseTitle,v.score?.caseUrl,v.score?.aiValue,v.score?.aiFeasibility,v.review?.opinion])],
+  机会挖掘:[['编号','调研','岗位','业务活动','建议','类型','主题','依据','资料','成果','实施','验证','风险','难度','推广','已有需求','价值预评','可行预评','相似项建议','筛选理由','优先评审','需求问题','验收','SOP','风险等级','状态','候选价值','候选可行性','匹配等级','外部案例','案例链接','AI价值','AI可行性','评估意见','置信度','缺少依据的维度','价值说明','可行性说明'],...ideas.map(v=>[v.id,v.sid,v.role,v.activity,v.title,v.kind,v.theme,v.reason,v.input,v.output,v.plan,v.checks,v.riskText,v.difficulty,v.reuse,v.related,v.screen?.value,v.screen?.feasibility,v.mergedInto,v.screen?.reason,v.priority?'是':'',v.problem,v.acceptance,v.sop,v.riskLevel,v.status,v.score?.value,v.score?.feasibility,v.score?.match,v.score?.caseTitle,v.score?.caseUrl,v.score?.aiValue,v.score?.aiFeasibility,v.review?.opinion,v.score?.confidence,v.score?.missing?.join("、"),v.score?.valueReason,v.score?.feasibilityReason])],
   评审记录:[['编号','建议','状态','关联','意见','时间'],...ideas.flatMap(v=>(v.history.length?v.history:[v]).map(d=>[v.id,v.title,d.status,d.linked,d.note,d.time?new Date(d.time).toISOString():'']))]
  };
  return Object.fromEntries(Object.entries(out).filter((_,i)=>!panel||[1,1,2,2][i]===Number(panel)));

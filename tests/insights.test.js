@@ -11,8 +11,8 @@ const score = {
   boundaryReason: '资料可脱敏读取',
   reach: 50,
   overhead: 20,
-  scores: Array(9).fill(80),
-  evidence: Array(9).fill('依据'),
+  scores: Array(11).fill(4),
+  evidence: Array(11).fill('依据'),
   plan: '先人工复核再试点',
   reason: '需求和工时明确',
   actions: '提取并汇总',
@@ -71,12 +71,12 @@ function validSurvey(service) {
 
 test('两个分析 Skill 已注册，评分校验不依赖旧字典', () => {
   assert.deepEqual(skills.map((skill) => skill.id), ['overall-demand-analysis', 'opportunity-mining']);
-  const input={cases:[],demand:{sourcePoints:5}};
+  const input={cases:[],demand:{sourcePoints:4}};
   const value=validate('score',score,input);
-  assert.equal(value.value,25);
-  assert.equal(value.feasibility,32);
-  assert.equal(value.confidence,'低');
-  assert.throws(()=>validate('score',{...score,scores:Array(9).fill(110)},input));
+  assert.equal(value.value,64);
+  assert.equal(value.feasibility,68);
+  assert.equal(value.confidence,'中');
+  assert.throws(()=>validate('score',{...score,scores:Array(11).fill(6)},input));
   assert.throws(()=>validate('score',{...score,level:3,caseId:99},input));
 });
 
@@ -118,8 +118,8 @@ test('V3 评分、机会挖掘、采纳和试点不回写调查', async (t) => {
   const scored = await run('score');
   assert.equal(scored.items.length, 1);
   assert.equal(scored.items[0].hours, 60);
-  assert.equal(scored.items[0].high,false);
-  assert.equal(scored.items[0].gate,'建议验证');
+  assert.equal(scored.items[0].high,true);
+  assert.equal(scored.items[0].gate,'可直接试点');
   assert.ok(calls[0].cases.length);
   assert.doesNotMatch(JSON.stringify(calls[0]),/"(hours|limit|annualHours|monthlyCount|minutes)":/);
   const activity=records[0].activities[0];
@@ -186,24 +186,38 @@ test('相似建议不得循环引用，报告必须覆盖七个章节', () => {
   assert.throws(() => validate('summary', { paragraphs: ['只有概览'] }, {}));
 });
 
-test('外部案例限分、来源梯度、SOP 加分和缺失证据独立计算',()=>{
-  const ref={sid:1,t:'进度核对',input:'输入',output:'输出',solution:'方案',effect:'上线后实测'};
-  const evaluate=(sourcePoints,hasSop='不确定',level=4,c=ref,points=80)=>validate('score',{
-    ...score,caseId:level?1:null,level,scores:Array(9).fill(points)
-  },{cases:[c],demand:{sourcePoints,hasSop}});
-  assert.deepEqual([20,16,10,5].map(n=>evaluate(n).value),[84,80,74,69]);
-  assert.deepEqual(['有完整 SOP','有部分 SOP','没有','不确定'].map(x=>evaluate(20,x).feasibility),[82,77,72,72]);
-  for(const [level,cap] of [45,55,70,85,95].entries()){
-    const result=evaluate(20,'有',level,ref,100);
-    assert.equal(result.cap,cap);
-    assert.ok(result.value<=cap&&result.feasibility<=cap);
+const refCase={sid:1,t:'进度核对',input:'输入',output:'输出',solution:'方案',effect:'上线后实测'};
+const evaluate=(sourcePoints,hasSop='不确定',level=4,c=refCase,points=4)=>validate('score',{
+  ...score,caseId:level?1:null,level,scores:Array(11).fill(points)
+},{cases:[c],demand:{sourcePoints,hasSop}});
+
+test('FDE 五级权重、来源梯度和 SOP 加分在总分计算后取整',()=>{
+  assert.deepEqual([15,12,8,4].map(n=>evaluate(n).value),[83,80,76,72]);
+  assert.deepEqual(['有完整 SOP','有部分 SOP','没有','不确定'].map(x=>evaluate(15,x).feasibility),[81,79,76,76]);
+  for(const n of [1,2,3,4,5]){
+    const result=evaluate(15,'有',4,refCase,n);
+    assert.equal(result.value,17*n+15);
+    assert.equal(result.feasibility,19*n+5);
   }
-  assert.equal(evaluate(20,'有',4,{...ref,official:true}).cap,85);
-  const weak=evaluate(20,'没有',4,{sid:1});
-  assert.equal(weak.cap,70);
-  assert.equal(weak.scores[1],null);
-  assert.equal(weak.scores[5],null);
-  assert.equal(evaluate(20,'有',0,ref,null).value,20);
+  for(const n of [0,1.5,6,'3'])assert.throws(()=>evaluate(15,'有',4,refCase,n));
+});
+
+test('缺少案例不封顶，案例只影响两项，使用建议不能当成实际效果',()=>{
+  const none=evaluate(15,'有',0,refCase,5);
+  assert.equal(none.value,90);
+  assert.equal(none.feasibility,90);
+  assert.deepEqual(none.missing,['外部成功案例','外部案例匹配度']);
+  assert.equal(none.scores[5],5);
+  assert.equal(evaluate(15,'有',4,{...refCase,official:true}).scores[4],null);
+  const brief=evaluate(15,'有',4,{sid:1},5);
+  assert.equal(brief.level,2);
+  assert.equal(brief.scores[10],3);
+  assert.equal(brief.scores[4],null);
+  assert.equal(brief.value,90);
+  assert.equal(brief.feasibility,96);
+  const missing=evaluate(15,'有',0,refCase,null);
+  assert.equal(missing.value,15);
+  assert.equal(missing.confidence,'低');
 });
 
 test('人工评估、候选独立入池、嵌套聚合均保留来源和原始记录',async t=>{
@@ -226,7 +240,7 @@ test('人工评估、候选独立入池、嵌套聚合均保留来源和原始�
   await run('mine');
   const {items:[item],ideas:[idea]}=get();
   assert.equal(get().items.length,1);
-  assert.equal(idea.score.sourcePoints,5);
+  assert.equal(idea.score.sourcePoints,4);
   const ref=v=>({id:v.id,revision:v.revision});
   const data={title:'进度分析',problem:'采集进度',input:'周报',output:'延期提醒',acceptance:'人工抽查',sop:'有',riskLevel:'高',riskNote:'核对权限'};
   const review={role:'专家',name:'测试',value:95,feasibility:85,opinion:'可验证',plan:'试点'};
@@ -237,7 +251,7 @@ test('人工评估、候选独立入池、嵌套聚合均保留来源和原始�
   assert.equal(updated.score.value,95);
   assert.equal(updated.score.feasibility,85);
   assert.equal(updated.gate,'专项风险评估');
-  assert.ok(updated.score.aiValue<=45);
+  assert.equal(updated.score.aiValue,72);
   engine.save(get(),{refs:[ref(updated)],restore:true});
   assert.equal(get().items[0].score.value,updated.score.aiValue);
   assert.equal(get().items[0].score.feasibility,updated.score.aiFeasibility);
@@ -249,14 +263,14 @@ test('人工评估、候选独立入池、嵌套聚合均保留来源和原始�
   engine.review(get(),[{id:idea.id,status:'已采纳',note:''}]);
   const both=get().items;
   assert.equal(both.length,2);
-  assert.equal(both[1].sourcePoints,10);
+  assert.equal(both[1].sourcePoints,8);
   assert.throws(()=>engine.save(get(),{refs:both.map(ref),data}),/重新描述/);
   const result=engine.save(get(),{refs:both.map(ref),data:{...data,title:'聚合进度',problem:'核对任务后汇报延期原因',riskLevel:'中'}});
   const merged=get().items;
   assert.equal(merged.length,1);
   assert.equal(merged[0].id,result.id);
   assert.equal(merged[0].parents.length,2);
-  assert.equal(merged[0].sourcePoints,16);
+  assert.equal(merged[0].sourcePoints,12);
   assert.equal(get().ideas[0].status,'已聚合');
   assert.equal(build().tabs.AI需求池.length,2);
   records[0].requirements=[{id:'extra',name:'归档核对',problem:'检查归档',input:'记录',output:'清单',acceptance:'复核'}];

@@ -38,7 +38,7 @@ export function assessment(score) {
   };
   const link=score?.caseId?` · <a href="/case.html?id=${Number(score.caseId)}" target="_blank" rel="noopener">${esc(score.caseTitle)} ↗</a>`:'';
   return `<h3>分析与评估</h3><dl class="axis-review"><dt>应用价值</dt><dd>${axis('value')}</dd><dt>实施可行性</dt><dd>${axis('feasibility')}</dd></dl>
-  ${score?.match?`<p><small>${esc(score.match)} · AI 上限 ${score.cap} 分${link}</small></p>`:''}`;
+  ${score?.match?`<p><small>${esc(score.match)}${link} · 置信度${esc(score.confidence)}${score.missing?.length?' · 依据不足：'+esc(score.missing.join('、')):''}</small></p>`:''}`;
 }
 
 export function demandDescription(...values) {
@@ -85,24 +85,64 @@ export function matrix(report,loading=false) {
 
 // Use the measured plot size so displacement stays small and inside the original quadrant.
 export function placeDots(plot) {
-  const w=plot.clientWidth,h=plot.clientHeight,used=[];
-  if(!w||!h)return;
-  for(const dot of plot.querySelectorAll('.pool-dot')){
-    const x=+dot.dataset.x,y=+dot.dataset.y;
-    const cx=x*w/100,cy=y*h/100;
-    let best=-1,px=cx,py=cy;
-    for(let n=0;n<1200;n++){
-      const a=cx+Math.cos(n*2.4)*Math.sqrt(n)*7;
-      const b=cy+Math.sin(n*2.4)*Math.sqrt(n)*7;
-      if(a<16||a>w-16||b<16||b>h-16)continue;
-      if((x>=60?a-w*.6:w*.6-a)<16||(y>=60?b-h*.6:h*.6-b)<16)continue;
-      if((a<100||a>w-100)&&(b<43||b>h-43))continue;
-      const gap=Math.min(...used.map(([u,v])=>Math.max(Math.abs(a-u),Math.abs(b-v))));
-      if(gap>best){best=gap;px=a;py=b}
-      if(gap>=34)break;
+  const w=plot.clientWidth,used=[];
+  if(!w)return;
+  const dots=[...plot.querySelectorAll('.pool-dot')];
+  // In narrow quadrants reserve discrete slots when scores cluster at the threshold.
+  const groups=new Map();
+  for(const dot of dots){
+    const key=(+dot.dataset.x>=60?1:0)+(+dot.dataset.y>=60?2:0);
+    if(!groups.has(key))groups.set(key,[]);
+    groups.get(key).push(dot);
+  }
+  let minHeight=0;
+  const dense=new Set();
+  for(const [key,group] of groups){
+    const right=key&1,upper=key&2;
+    const cols=Math.max(1,Math.floor(w*(right ? .4 : .6)/34));
+    if(w>=500||group.length<=cols)continue;
+    const rows=Math.ceil(group.length/cols);
+    minHeight=Math.max(minHeight,Math.ceil((rows*34+36)/(upper ? .4 : .6)));
+    dense.add(key);
+  }
+  plot.style.minHeight=minHeight+'px';
+  const h=plot.clientHeight;
+  if(!h)return;
+  for(const key of dense){
+    const right=key&1,upper=key&2;
+    const width=w*(right ? .4 : .6),height=h*(upper ? .4 : .6)-36;
+    const cols=Math.max(1,Math.floor(width/34)),rows=Math.max(1,Math.floor(height/34));
+    const slots=Array.from({length:cols*rows},(_,i)=>[
+      (right?w*.6:0)+(i%cols+.5)*width/cols,
+      (upper?h*.6:36)+(Math.floor(i/cols)+.5)*height/rows
+    ]);
+    for(const dot of groups.get(key)){
+      const distance=([x,y])=>Math.hypot(x-dot.dataset.x*w/100,y-dot.dataset.y*h/100);
+      slots.sort((a,b)=>distance(a)-distance(b));
+      const [x,y]=slots.shift();
+      dot.style.left=x+'px';
+      dot.style.bottom=y+'px';
     }
-    dot.style.left=px+'px';dot.style.bottom=py+'px';
-    used.push([px,py]);
+  }
+  for(const [key,group] of groups){
+    if(dense.has(key))continue;
+    for(const dot of group){
+      const x=+dot.dataset.x,y=+dot.dataset.y;
+      const cx=x*w/100,cy=y*h/100;
+      let best=-1,px=cx,py=cy;
+      for(let n=0;n<1200;n++){
+        const a=cx+Math.cos(n*2.4)*Math.sqrt(n)*7;
+        const b=cy+Math.sin(n*2.4)*Math.sqrt(n)*7;
+        if(a<16||a>w-16||b<16||b>h-16)continue;
+        if((x>=60?a-w*.6:w*.6-a)<16||(y>=60?b-h*.6:h*.6-b)<16)continue;
+        if((a<100||a>w-100)&&(b<43||b>h-43))continue;
+        const gap=Math.min(...used.map(([u,v])=>Math.max(Math.abs(a-u),Math.abs(b-v))));
+        if(gap>best){best=gap;px=a;py=b}
+        if(gap>=34)break;
+      }
+      dot.style.left=px+'px';dot.style.bottom=py+'px';
+      used.push([px,py]);
+    }
   }
 }
 

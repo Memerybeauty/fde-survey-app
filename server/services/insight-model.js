@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 export const digest = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
-export const version = '2026.12-v7-cases';
+export const version = '2026.12-v8-fde';
 export const model = 'deepseek-flash';
 
 const readSkill = (name) => readFileSync(new URL(`../skills/${name}/SKILL.md`, import.meta.url), 'utf8');
@@ -14,7 +14,7 @@ export const skills = [
   {
     id: 'overall-demand-analysis',
     name: '整体需求分析',
-    version: '0.3',
+    version: '0.4',
     description: '评估单条 AI 需求的价值、可行性与边界，并形成整体研判。',
     tasks: ['score', 'summary']
   },
@@ -28,47 +28,44 @@ export const skills = [
 ];
 
 export const dimensions = [
-  ['价值·案例场景匹配',30],['案例应用效果',25],['痛点及改善空间',15],['推广价值',10],
-  ['可行性·案例场景匹配',20],['案例技术方案成熟度',30],['数据可获得性',15],['规则清晰度',15],['集成便利度',10]
+  ['业务痛点严重程度',20],['业务影响程度',20],['AI 改善潜力',20],['复制推广价值',15],['外部成功案例',10],
+  ['AI 技术成熟度',25],['数据准备程度',20],['业务规则清晰度',15],['系统集成便利度',15],['结果可验证性',10],['外部案例匹配度',10]
 ];
 
 const scoreContract = `## 本次任务：单条需求评估
 只返回 JSON 对象，不要输出 Markdown：
-{"caseId":匹配案例的整数sid或null,"level":0到4整数,"valueReason":"一句中文概述案例匹配及改善价值","feasibilityReason":"一句中文说明可借鉴方案及实施限制","boundary":"脱敏离线或普通只读或涉敏或写入或未知或明确禁止","boundaryReason":"边界判断依据","reach":null,"overhead":null,"scores":[9个0到100整数或null],"evidence":[9条简短依据字符串],"actions":"建议动作链","confidence":"高或中或低","reason":"总体判断","plan":"实施步骤与复核边界","gaps":"缺口及下一步验证"}
-评分维度按以下顺序：${dimensions.map(([name]) => name).join('、')}。两项匹配度分别判断业务与实施条件。valueReason 与 feasibilityReason 不写分数、编号、工时，不把建议或预期当作实际效果，每句不超过60字。`;
+{"caseId":匹配案例的整数sid或null,"level":0到4整数,"valueReason":"一句中文说明痛点和改善价值","feasibilityReason":"一句中文说明技术能力及具体实施条件","boundary":"脱敏离线或普通只读或涉敏或写入或未知或明确禁止","boundaryReason":"边界判断依据","reach":null,"overhead":null,"scores":[11个1至5的整数或null],"evidence":[11条简短依据字符串],"actions":"建议动作链","confidence":"高或中或低","reason":"总体判断","plan":"实施步骤与复核边界","gaps":"缺口及下一步验证"}
+scores 与 evidence 必须严格按以下顺序各给11项：${dimensions.map(([name],i)=>i+1+'.'+name).join('、')}。未知项 evidence 仍要写缺口，不能省略。valueReason 与 feasibilityReason 不写分数、编号、工时，每句不超过60字。`;
 
 const levels=['无有效匹配','弱匹配','中等匹配','高度匹配','实践验证'];
-const caps=[45,55,70,85,95];
 
-function caseScore(data,input){
+function fdeScore(data,input){
   const {caseId,level}=data;
   const matched=input.cases.find(c=>c.sid===caseId);
   requireValid(Number.isInteger(level)&&level>=0&&level<=4&&
     (level===0?caseId===null:!!matched)&&strings(data,'valueReason feasibilityReason'));
-  // Public examples describe suggested uses, not verified customer outcomes.
   const full=matched?.solution&&matched.input&&matched.output;
   const outcome=matched?.effect?.trim();
   const observed=outcome&&!matched.official&&!/预计|预期|未验证|未实测|待核实|假设|示例|未落地|未上线/.test(outcome);
   const verified=full&&observed&&/实测|实际落地|上线后|验收通过|实证/.test(outcome);
   const tier=Math.min(level,!matched?0:!full?2:verified?4:3);
-  const cap=caps[tier],scores=[...data.scores],evidence=[...data.evidence];
-  for(const i of [0,4]){
-    scores[i]=Math.min(scores[i]??0,[0,40,70,90,100][tier]);
-    if(!tier)evidence[i]='无有效匹配案例';
-  }
-  if(!observed){scores[1]=null;evidence[1]='缺少实际效果依据'}
-  if(!matched?.solution){scores[5]=null;evidence[5]='缺少具体方案依据'}
+  const scores=[...data.scores],evidence=[...data.evidence];
+  // Apply evidence limits only to the two case dimensions.
+  if(!observed){scores[4]=null;evidence[4]='缺少可核实的案例成效'}
+  if(!tier){scores[10]=null;evidence[10]='无有效匹配案例'}
+  for(const i of [4,10])if(scores[i]!=null)scores[i]=Math.min(scores[i],tier+1);
   const sourcePoints=input.demand.sourcePoints;
-  const sopPoints=['有','有完整 SOP'].includes(input.demand.hasSop)?10:input.demand.hasSop==='有部分 SOP'?5:0;
-  // Missing evidence contributes zero. Never inflate sparse results by renormalizing.
+  const sopPoints=['有','有完整 SOP'].includes(input.demand.hasSop)?5:input.demand.hasSop==='有部分 SOP'?2.5:0;
   function axis(start,end,bonus){
-    let total=0;
-    for(let i=start;i<end;i++)total+=(scores[i]??0)*dimensions[i][1];
-    return Math.min(cap,Math.round(total/100)+bonus);
+    let total=bonus;
+    for(let i=start;i<end;i++)total+=(scores[i]??0)*dimensions[i][1]/5;
+    return Math.round(total);
   }
-  return {...data,scores,evidence,sourcePoints,sopPoints,level:tier,match:levels[tier],cap,
-    caseTitle:matched?.t,confidence:tier<2?'低':data.confidence,
-    value:axis(0,4,sourcePoints),feasibility:axis(4,9,sopPoints)};
+  const missing=dimensions.flatMap(([name],i)=>scores[i]==null?[name]:[]);
+  const coreMissing=scores.filter((n,i)=>n==null&&i!==4&&i!==10).length;
+  const confidence=coreMissing>=2?'低':missing.length&&data.confidence==='高'?'中':data.confidence;
+  return {...data,scores,evidence,sourcePoints,sopPoints,level:tier,match:levels[tier],
+    caseTitle:matched?.t,confidence,missing,value:axis(0,5,sourcePoints),feasibility:axis(5,11,sopPoints)};
 }
 
 const summaryContract = `## 本次任务：整体需求分析
@@ -124,7 +121,7 @@ export function validate(kind, data, input) {
   if (kind === 'score') {
     const { scores, evidence } = data || {};
     requireValid(
-      Array.isArray(scores) && scores.length === dimensions.length && scores.every((n) => n === null || pct(n)) &&
+      Array.isArray(scores) && scores.length === dimensions.length && scores.every(n=>n===null||(Number.isInteger(n)&&n>=1&&n<=5)) &&
       Array.isArray(evidence) && evidence.length === dimensions.length && evidence.every(text) &&
       ['脱敏离线', '普通只读', '涉敏或写入', '未知', '明确禁止'].includes(data.boundary) &&
       text(data.boundaryReason) &&
@@ -132,7 +129,7 @@ export function validate(kind, data, input) {
       ['高', '中', '低'].includes(data.confidence) &&
       strings(data, 'actions reason plan gaps')
     );
-    return caseScore(data,input);
+    return fdeScore(data,input);
   }
   requireValid(Array.isArray(data?.ideas) && data.ideas.length <= 3);
   const seen = new Set((input.existing || []).map((item) => normalize(item.name)));
