@@ -49,13 +49,17 @@ export function assessment(score,dimensions,preview) {
   return `<h3>分析与评估</h3><dl class="axis-review"><dt>应用价值</dt><dd>${axis('value',0,6)}</dd><dt>实施可行性</dt><dd>${axis('feasibility',6,11)}</dd></dl>`;
 }
 
+export function demandDescription(...values) {
+  return `<h3>需求描述</h3><dl class="demand-description">${['流程、痛点与目标','资料及来源','成果及使用人','验收与复核'].map((name,j)=>`<dt>${name}</dt><dd>${esc(values[j]||'待补充')}</dd>`).join('')}</dl>`;
+}
+
 function demandDialog({row,i,zone,x,y}) {
   const v=row.detail||{};
   return `<dialog class="pool-detail" data-detail="item${i}" data-id="${esc(v.id)}" aria-labelledby="demand-title-${i}" style="--tone:${colors[zone]}">
     <header><div><small>#${i+1}　${esc(v.origin||row[9])}　·　${esc(v.role)}</small><h2 id="demand-title-${i}">${esc(row[3]||'未命名需求')}</h2></div>
     <button class="btn btn--ghost" data-pool="close" autofocus aria-label="关闭需求详情">关闭</button></header>
     <div class="demand-body"><div class="pool-metrics"><span>价值 <b>${y??'—'}</b></span><span>可行性 <b>${x??'—'}</b></span><em>${zones[zone]}</em><span>${v.riskLevel?esc(v.riskLevel)+'风险':'风险待评估'}</span></div>
-    <h3>需求描述</h3><dl>${['流程、痛点与目标','资料及来源','成果及使用人','验收与复核'].map((name,j)=>`<dt>${name}</dt><dd>${esc(row[4+j]||'待补充')}</dd>`).join('')}</dl>
+    ${demandDescription(...row.slice(4,8))}
     ${assessment(v.score,v.dimensions)}
     ${v.html||''}</div></dialog>`;
 }

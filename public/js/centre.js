@@ -1,5 +1,5 @@
 import {esc as e} from './ui.js';
-import {matrix,cardButton,assessment} from './analysis-charts.js';
+import {matrix,cardButton,assessment,demandDescription} from './analysis-charts.js';
 
 const line=(k,v)=>v?`<p><b>${k}</b>　${e(v)}</p>`:'';
 const button=(cmd,label,on=false)=>`<button class="btn btn--${on?'primary-soft':'ghost'}" data-do="${cmd}">${e(label)}</button>`;
@@ -35,8 +35,8 @@ function mining({ideas,analyzed,total,items,job,available,dimensions},state){
   <button class="btn btn--ghost" data-pool="close" autofocus>关闭</button></header>
   <div class="demand-body">
   <b>${e(v.status==='已聚合'?'已合并':v.status)} · ${e(v.kind)} · 难度 ${e(v.difficulty)}</b>
-  ${assessment(v.score,dimensions,v.screen)}<h3>需求描述</h3>${line('筛选理由',v.screen?.reason)}${line('相似项参考',v.mergedInto)}${line('问题与目标',v.problem)}${line('SOP',v.sop)}${line('风险等级',v.riskLevel||'待评估')}${line('风险说明',v.riskNote)}${line('所需资料',v.input)}${line('交付物',v.output)}${line('实施路径',v.plan)}${line('试点验收',v.acceptance)}${line('风险',v.riskText)}${line('可推广至',v.reuse)}${line('已有需求',v.related)}${line('已关联',v.status==='已聚合'?items.find(t=>t.id===v.linked)?.title:v.linked)}
-  <div class="row">${v.cases.map(c=>`<a href="/case.html?id=${Number(c.sid)}" target="_blank" rel="noopener">参考 · ${e(c.t)} ↗</a>`).join('')}</div>
+  ${demandDescription(v.problem,v.input,v.output,v.acceptance)}
+  ${assessment(v.score,dimensions,v.screen)}
   ${v.status==='已聚合'?'<p>已合并，来源已归档。</p>':`<h3>评审</h3>
   <div class="row"><select aria-label="评审状态"  id="status${i}" data-idea="${v.id}">${choices.slice(1,6).map(n=>`<option ${n===v.status?'selected':''}>${n}</option>`).join('')}</select>
   <select aria-label="关联需求" id="target${i}"><option value="">关联已有需求时选择</option>${items.map(t=>`<option value="${t.id}" ${v.target===t.id?'selected':''}>#${t.index} ${e(t.title)}</option>`).join('')}</select>
@@ -64,7 +64,7 @@ function evaluation(items,report,job,state){
 function card(v){
  const review=v.review;
  const details=x=>['title','problem','input','output','acceptance','sop','riskLevel','riskNote'].map(k=>e(x[k])).filter(Boolean).join(' · ');
- return `${review?line('人工评估',review.role+' '+review.name+' · 价值 '+review.value+' · 可行性 '+review.feasibility)+line('评估意见',review.opinion)+line('推进建议',review.plan):''}
+ return `${review?line('人工评估','应用价值 '+review.value+' · 实施可行性 '+review.feasibility)+line('评估意见',review.opinion):''}
  ${v.attached.length?`<details><summary>已合并的需求 · ${v.attached.length}</summary>${v.attached.map(x=>line('来源',details(x))+x.sources.map(s=>`<p>${source(s)}</p>`).join('')).join('')}</details>`:''}
  <div class="row">${button('edit:'+v.index,'补充描述与评估',true)}${button('merge:'+v.index,'合并到已有需求')}</div>`;
 }

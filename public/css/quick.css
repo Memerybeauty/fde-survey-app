@@ -545,7 +545,7 @@ body:has(.kg-expanded){overflow:hidden}
 .demand-editor footer {position:sticky;bottom:0}
 .demand-editor [role=alert] {color:var(--red)}
 .editor-grid:not([hidden]) {display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px 0;padding:0;border:0}
-.editor-grid .field:first-child,.editor-grid .field:last-child {grid-column:1/-1}
+.editor-grid:not(.review-fields) .field:first-child,.editor-grid .field:last-child {grid-column:1/-1}
 .merge-editor {width:min(510px,94vw);overflow-wrap:anywhere}
 .merge-editor .field {margin:12px 0}
 .merge-editor select {width:100%;min-width:0}

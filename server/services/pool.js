@@ -116,8 +116,9 @@ export function createPool(db,opts) {
        !['','高','中','低'].includes(data.riskLevel)) throw badRequest('请核对需求名称、SOP 与风险字段');
     if(merge && (required.some(k=>!data[k].trim())||parents.some(p=>required.slice(1).every(k=>normalize(p[k]||'')===normalize(data[k])))))
       throw badRequest('请重新描述聚合后的问题、输入、输出和验收标准');
-    if(review && (merge||!info.items.some(x=>x.id===parents[0].id)||!points(review.value)||!points(review.feasibility)||!['专家','领导'].includes(review.role)||
-      ['name','opinion','plan'].some(k=>!validText(review[k])||!review[k].trim())))throw badRequest('请补齐评估人、双轴评分、意见及推进建议');
+    if(review && (merge||!info.items.some(x=>x.id===parents[0].id)||!points(review.value)||!points(review.feasibility)||(review.role!==undefined&&!['专家','领导'].includes(review.role))||
+      !validText(review.opinion)||!review.opinion.trim()||['name','plan'].some(k=>review[k]!==undefined&&!validText(review[k]))))
+      throw badRequest('请填写两项 0–100 的整数评分和评估意见');
     const id=merge?randomUUID():parents[0].id;
     const time=Date.now();
     const previous=info.items.find(v=>v.id===id)?.review;

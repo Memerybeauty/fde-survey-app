@@ -427,6 +427,9 @@ try {
   await click('mine');
   const openIdea=()=>page.locator('.idea [data-pool="item0"]').click({timeout:15000});
   await openIdea();
+  const descriptionLabels=await page.locator('.pool-detail[open] .demand-description dt').allTextContents();
+  assert.deepEqual(descriptionLabels,['流程、痛点与目标','资料及来源','成果及使用人','验收与复核']);
+  assert.doesNotMatch(await page.locator('.pool-detail[open]').innerText(),/筛选理由|实施路径|可推广至/);
   assert.equal(await page.locator('#executive,[data-do="jumpReport"]').count(),0);
   assert.equal(await page.locator('.idea-actions [data-do="adopt:0"]').count(),1);
   await page.locator('#note0').fill('保留意见');
@@ -449,6 +452,7 @@ try {
   assert.equal(await page.locator('#executive').count(),0);
   await page.locator('.pool-item').first().click();
   const tracked=page.locator('.pool-detail[open]');
+  assert.deepEqual(await tracked.locator('.demand-description dt').allTextContents(),descriptionLabels);
   await tracked.getByText('需求描述',{exact:true}).waitFor();
   assert.equal(await tracked.locator('.pool-more').count(),0);
   assert.equal(await tracked.locator('.axis-review dd').count(),2);
@@ -495,13 +499,22 @@ try {
   await page.locator('.pool-item').first().click();
   await page.locator('[data-do="edit:1"]').click();
   await editor.locator('[name=riskLevel]').selectOption('高');
-  await editor.locator('[data-review]').check();
-  for(const [k,value] of Object.entries({name:'测试专家',value:'95',feasibility:'80',opinion:'数据可复核',plan:'小范围验证'}))
+  assert.deepEqual(await editor.locator('.review-fields [name]').evaluateAll(nodes=>nodes.map(n=>n.name)),['value','feasibility','opinion']);
+  assert.equal(await editor.locator('input[type=checkbox],[name=role],[name=name],[name=plan]').count(),0);
+  await editor.locator('[name=value]').fill('0');
+  await editor.getByText('保存需求').click();
+  await editor.getByText('请填写两项评分和评估意见').waitFor();
+  for(const [k,value] of Object.entries({value:'95',feasibility:'80',opinion:'数据可复核'}))
     await editor.locator('[name='+k+']').fill(value);
   const savedAssessment=page.waitForResponse(r=>r.url().includes('/quick/demands'));
   await editor.getByText('保存需求').click();
   assert.equal((await savedAssessment).status(),200);
-  await page.getByText(/专家 测试专家/).first().waitFor();
+  await page.getByText(/数据可复核/).first().waitFor();
+  await tracked.getByText('补充描述与评估').click();
+  assert.equal(await editor.locator('[name=value]').inputValue(),'95');
+  assert.equal(await editor.locator('[name=feasibility]').inputValue(),'80');
+  assert.equal(await editor.locator('[name=opinion]').inputValue(),'数据可复核');
+  await editor.getByText('取消').click();
   const targetId=await tracked.getAttribute('data-id');
   await tracked.locator('[data-pool=close]').click();
   await page.locator('.pool-item').nth(1).click();
@@ -514,7 +527,7 @@ try {
   await page.waitForFunction(()=>document.querySelectorAll('.pool-dot').length===4);
   await page.locator('.pool-item').first().click();
   assert.equal(await tracked.getAttribute('data-id'),targetId);
-  await tracked.getByText(/专家 测试专家/).first().waitFor();
+  await tracked.getByText(/数据可复核/).first().waitFor();
   await tracked.getByText('已合并的需求 · 1').click();
   await tracked.locator('[data-pool=close]').click();
   await click('panel:2');
