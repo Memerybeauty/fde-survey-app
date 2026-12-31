@@ -6,12 +6,13 @@ import { analyze } from '../server/services/analysis.js';
 import { sheets } from '../server/services/insights.js';
 
 const score = {
+  level:0,caseId:null,valueReason:"业务改善",feasibilityReason:"规则明确",
   boundary: '普通只读',
   boundaryReason: '资料可脱敏读取',
   reach: 50,
   overhead: 20,
-  scores: Array(13).fill(80),
-  evidence: Array(13).fill('依据'),
+  scores: Array(9).fill(80),
+  evidence: Array(9).fill('依据'),
   plan: '先人工复核再试点',
   reason: '需求和工时明确',
   actions: '提取并汇总',
@@ -70,11 +71,13 @@ function validSurvey(service) {
 
 test('两个分析 Skill 已注册，评分校验不依赖旧字典', () => {
   assert.deepEqual(skills.map((skill) => skill.id), ['overall-demand-analysis', 'opportunity-mining']);
-  const value = validate('score', { ...score, scores: [null, null, ...score.scores.slice(2)] }, {});
-  assert.equal(value.value, null);
-  assert.equal(value.feasibility, 80);
-  assert.equal(value.confidence, '低');
-  assert.throws(() => validate('score', { ...score, scores: Array(13).fill(110) }, {}));
+  const input={cases:[],demand:{sourcePoints:5}};
+  const value=validate('score',score,input);
+  assert.equal(value.value,25);
+  assert.equal(value.feasibility,32);
+  assert.equal(value.confidence,'低');
+  assert.throws(()=>validate('score',{...score,scores:Array(9).fill(110)},input));
+  assert.throws(()=>validate('score',{...score,level:3,caseId:99},input));
 });
 
 test('V3 评分、机会挖掘、采纳和试点不回写调查', async (t) => {
@@ -115,8 +118,16 @@ test('V3 评分、机会挖掘、采纳和试点不回写调查', async (t) => {
   const scored = await run('score');
   assert.equal(scored.items.length, 1);
   assert.equal(scored.items[0].hours, 60);
-  assert.equal(scored.items[0].high, true);
-  assert.equal(scored.items[0].gate, '可直接试点');
+  assert.equal(scored.items[0].high,false);
+  assert.equal(scored.items[0].gate,'建议验证');
+  assert.ok(calls[0].cases.length);
+  assert.doesNotMatch(JSON.stringify(calls[0]),/"(hours|limit|annualHours|monthlyCount|minutes)":/);
+  const activity=records[0].activities[0];
+  const before={...activity};
+  Object.assign(activity,{annualHours:8760,minutes:500,monthlyCount:300});
+  assert.equal(build().info.pending,0);
+  assert.deepEqual(build().info.items[0].score,scored.items[0].score);
+  Object.assign(activity,before);
   assert.equal(scored.groups.length, 0, '单项不触发聚类');
   const callsAfterScore = calls.length;
   await run('score');
@@ -175,15 +186,24 @@ test('相似建议不得循环引用，报告必须覆盖七个章节', () => {
   assert.throws(() => validate('summary', { paragraphs: ['只有概览'] }, {}));
 });
 
-test('来源梯度、SOP 加分、未知值与安全参考项独立计算',()=>{
-  const evaluate=(sourcePoints,hasSop='不确定',safety=80)=>validate('score',{
-    ...score,scores:[...Array(11).fill(80),safety,safety],evidence:[...score.evidence]
-  },{demand:{sourcePoints,hasSop}});
+test('外部案例限分、来源梯度、SOP 加分和缺失证据独立计算',()=>{
+  const ref={sid:1,t:'进度核对',input:'输入',output:'输出',solution:'方案',effect:'上线后实测'};
+  const evaluate=(sourcePoints,hasSop='不确定',level=4,c=ref,points=80)=>validate('score',{
+    ...score,caseId:level?1:null,level,scores:Array(9).fill(points)
+  },{cases:[c],demand:{sourcePoints,hasSop}});
   assert.deepEqual([20,16,10,5].map(n=>evaluate(n).value),[84,80,74,69]);
   assert.deepEqual(['有完整 SOP','有部分 SOP','没有','不确定'].map(x=>evaluate(20,x).feasibility),[82,77,72,72]);
-  assert.equal(evaluate(20,'没有',0).feasibility,evaluate(20,'没有',100).feasibility);
-  assert.equal(validate('score',{...score,scores:Array(13).fill(null),evidence:[...score.evidence]},
-    {demand:{sourcePoints:20,hasSop:'有'}}).value,null);
+  for(const [level,cap] of [45,55,70,85,95].entries()){
+    const result=evaluate(20,'有',level,ref,100);
+    assert.equal(result.cap,cap);
+    assert.ok(result.value<=cap&&result.feasibility<=cap);
+  }
+  assert.equal(evaluate(20,'有',4,{...ref,official:true}).cap,85);
+  const weak=evaluate(20,'没有',4,{sid:1});
+  assert.equal(weak.cap,70);
+  assert.equal(weak.scores[1],null);
+  assert.equal(weak.scores[5],null);
+  assert.equal(evaluate(20,'有',0,ref,null).value,20);
 });
 
 test('人工评估、候选独立入池、嵌套聚合均保留来源和原始记录',async t=>{
@@ -214,9 +234,18 @@ test('人工评估、候选独立入池、嵌套聚合均保留来源和原始�
   assert.throws(()=>engine.save(get(),{refs:[ref(item)],data}),/变化/);
   await run('score');
   const updated=get().items[0];
-  assert.equal(updated.score.value,Math.round(updated.score.aiValue*.4+57));
-  assert.equal(updated.score.feasibility,Math.round(updated.score.aiFeasibility*.4+51));
+  assert.equal(updated.score.value,95);
+  assert.equal(updated.score.feasibility,85);
   assert.equal(updated.gate,'专项风险评估');
+  assert.ok(updated.score.aiValue<=45);
+  engine.save(get(),{refs:[ref(updated)],restore:true});
+  assert.equal(get().items[0].score.value,updated.score.aiValue);
+  assert.equal(get().items[0].score.feasibility,updated.score.aiFeasibility);
+  assert.throws(()=>engine.save(get(),{refs:[ref(updated)],restore:true}),/变化/);
+  const ideaRef={id:idea.poolId,revision:idea.revision};
+  engine.save(get(),{refs:[ideaRef],data:{...data,title:idea.title},review:{...review,value:0,feasibility:100}});
+  assert.equal(get().ideas[0].score.value,0);
+  assert.equal(get().ideas[0].score.feasibility,100);
   engine.review(get(),[{id:idea.id,status:'已采纳',note:''}]);
   const both=get().items;
   assert.equal(both.length,2);

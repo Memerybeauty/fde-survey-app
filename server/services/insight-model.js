@@ -1,9 +1,9 @@
-import { estimate, sections } from './opportunity.js';
+import { sections } from './opportunity.js';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 export const digest = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
-export const version = '2026.12-v6-pool';
+export const version = '2026.12-v7-cases';
 export const model = 'deepseek-flash';
 
 const readSkill = (name) => readFileSync(new URL(`../skills/${name}/SKILL.md`, import.meta.url), 'utf8');
@@ -14,7 +14,7 @@ export const skills = [
   {
     id: 'overall-demand-analysis',
     name: '整体需求分析',
-    version: '0.2',
+    version: '0.3',
     description: '评估单条 AI 需求的价值、可行性与边界，并形成整体研判。',
     tasks: ['score', 'summary']
   },
@@ -28,14 +28,48 @@ export const skills = [
 ];
 
 export const dimensions = [
-  ['年度可节省工时',20],['业务影响',10],['痛点严重程度',15],['质量改善',10],['复用推广',15],['紧迫程度',10],
-  ['数据可获得性',25],['规则清晰度',20],['技术成熟度',20],['系统集成便利度',15],['输出可验证性',10],['安全合规参考',0],['成本参考',0]
+  ['价值·案例场景匹配',30],['案例应用效果',25],['痛点及改善空间',15],['推广价值',10],
+  ['可行性·案例场景匹配',20],['案例技术方案成熟度',30],['数据可获得性',15],['规则清晰度',15],['集成便利度',10]
 ];
 
 const scoreContract = `## 本次任务：单条需求评估
 只返回 JSON 对象，不要输出 Markdown：
-{"boundary":"脱敏离线或普通只读或涉敏或写入或未知或明确禁止","boundaryReason":"边界判断依据","reach":null,"overhead":null,"scores":[13个0到100整数或null],"evidence":[13条依据],"actions":"建议动作链","confidence":"高或中或低","reason":"总体判断","plan":"实施步骤与复核边界","gaps":"缺口及下一步验证"}
-评分维度按以下顺序：${dimensions.map(([name]) => name).join('、')}。`;
+{"caseId":匹配案例的整数sid或null,"level":0到4整数,"valueReason":"一句中文概述案例匹配及改善价值","feasibilityReason":"一句中文说明可借鉴方案及实施限制","boundary":"脱敏离线或普通只读或涉敏或写入或未知或明确禁止","boundaryReason":"边界判断依据","reach":null,"overhead":null,"scores":[9个0到100整数或null],"evidence":[9条简短依据字符串],"actions":"建议动作链","confidence":"高或中或低","reason":"总体判断","plan":"实施步骤与复核边界","gaps":"缺口及下一步验证"}
+评分维度按以下顺序：${dimensions.map(([name]) => name).join('、')}。两项匹配度分别判断业务与实施条件。valueReason 与 feasibilityReason 不写分数、编号、工时，不把建议或预期当作实际效果，每句不超过60字。`;
+
+const levels=['无有效匹配','弱匹配','中等匹配','高度匹配','实践验证'];
+const caps=[45,55,70,85,95];
+
+function caseScore(data,input){
+  const {caseId,level}=data;
+  const matched=input.cases.find(c=>c.sid===caseId);
+  requireValid(Number.isInteger(level)&&level>=0&&level<=4&&
+    (level===0?caseId===null:!!matched)&&strings(data,'valueReason feasibilityReason'));
+  // Public examples describe suggested uses, not verified customer outcomes.
+  const full=matched?.solution&&matched.input&&matched.output;
+  const outcome=matched?.effect?.trim();
+  const observed=outcome&&!matched.official&&!/预计|预期|未验证|未实测|待核实|假设|示例|未落地|未上线/.test(outcome);
+  const verified=full&&observed&&/实测|实际落地|上线后|验收通过|实证/.test(outcome);
+  const tier=Math.min(level,!matched?0:!full?2:verified?4:3);
+  const cap=caps[tier],scores=[...data.scores],evidence=[...data.evidence];
+  for(const i of [0,4]){
+    scores[i]=Math.min(scores[i]??0,[0,40,70,90,100][tier]);
+    if(!tier)evidence[i]='无有效匹配案例';
+  }
+  if(!observed){scores[1]=null;evidence[1]='缺少实际效果依据'}
+  if(!matched?.solution){scores[5]=null;evidence[5]='缺少具体方案依据'}
+  const sourcePoints=input.demand.sourcePoints;
+  const sopPoints=['有','有完整 SOP'].includes(input.demand.hasSop)?10:input.demand.hasSop==='有部分 SOP'?5:0;
+  // Missing evidence contributes zero. Never inflate sparse results by renormalizing.
+  function axis(start,end,bonus){
+    let total=0;
+    for(let i=start;i<end;i++)total+=(scores[i]??0)*dimensions[i][1];
+    return Math.min(cap,Math.round(total/100)+bonus);
+  }
+  return {...data,scores,evidence,sourcePoints,sopPoints,level:tier,match:levels[tier],cap,
+    caseTitle:matched?.t,confidence:tier<2?'低':data.confidence,
+    value:axis(0,4,sourcePoints),feasibility:axis(4,9,sopPoints)};
+}
 
 const summaryContract = `## 本次任务：整体需求分析
 只返回 JSON 对象，不要输出 Markdown：
@@ -90,39 +124,15 @@ export function validate(kind, data, input) {
   if (kind === 'score') {
     const { scores, evidence } = data || {};
     requireValid(
-      Array.isArray(scores) && scores.length === 13 && scores.every((n) => n === null || pct(n)) &&
-      Array.isArray(evidence) && evidence.length === 13 && evidence.every(text) &&
+      Array.isArray(scores) && scores.length === dimensions.length && scores.every((n) => n === null || pct(n)) &&
+      Array.isArray(evidence) && evidence.length === dimensions.length && evidence.every(text) &&
       ['脱敏离线', '普通只读', '涉敏或写入', '未知', '明确禁止'].includes(data.boundary) &&
       text(data.boundaryReason) &&
       [data.reach, data.overhead].every((n) => n === null || pct(n)) &&
       ['高', '中', '低'].includes(data.confidence) &&
       strings(data, 'actions reason plan gaps')
     );
-    if (input.demand) {
-      const { net } = estimate(input.activity?.hours, data, input.limit);
-      scores[0] = net == null ? null : Math.min(100, Math.round(net * 100 / 120));
-      evidence[0] = net == null
-        ? '预计工时或可替代、复核比例不足，暂不计分'
-        : `独立估计 ${net} h/年，按 120 h 封顶。${evidence[0]}`;
-    }
-    const totals = [0, 6].map((start, index) => {
-      const section = dimensions.slice(start, index ? 13 : 6);
-      const coverage = section.reduce((sum, [, weight], offset) => sum + (scores[start + offset] === null ? 0 : weight), 0);
-      const total = section.reduce((sum, [, weight], offset) => sum + weight * (scores[start + offset] ?? 0), 0);
-      return { coverage, total: coverage >= 60 ? Math.round(total / coverage) : null };
-    });
-    const sourcePoints = input.demand?.sourcePoints ?? 0;
-    const sopPoints = ['有','有完整 SOP'].includes(input.demand?.hasSop) ? 10 : input.demand?.hasSop==='有部分 SOP'?5:0;
-    // Normalize only the evidence-based part. Bonuses never substitute for missing evidence.
-    const axis = (i,base,bonus) => totals[i].total==null ? null :
-      input.demand ? Math.round(totals[i].total*base/100)+bonus : totals[i].total;
-    return {
-      ...data, sourcePoints, sopPoints,
-      value: axis(0,80,sourcePoints),
-      feasibility: axis(1,90,sopPoints),
-      coverage: totals.map((item,i) => Math.round(item.coverage*100/(i?90:80))),
-      confidence: totals.some((item,i) => item.coverage < (i?72:64)) ? '低' : data.confidence
-    };
+    return caseScore(data,input);
   }
   requireValid(Array.isArray(data?.ideas) && data.ideas.length <= 3);
   const seen = new Set((input.existing || []).map((item) => normalize(item.name)));

@@ -16,13 +16,12 @@ function controls(labels,data,required){
 }
 
 export function editDemand(v,info,scope,merge,onSave){
-  const canReview=!merge&&info.items.some(item=>item.id===v.id);
   const endpoint='/api/quick/demands?'+scope;
   const options=info.items.filter(x=>x.id!==v.id);
   const dialog=document.createElement('dialog');
   dialog.className='demand-editor';
   if(merge)dialog.classList.add('merge-editor');
-  dialog.innerHTML=`<form><header class="spread"><h2>${merge?'合并到已有需求':canReview?'补充需求与评估':'补充需求'}</h2>
+  dialog.innerHTML=`<form><header class="spread"><h2>${merge?'合并到已有需求':'补充需求与评估'}</h2>
     <button type="button" class="btn btn--ghost" data-close>取消</button></header>
     ${merge?`<p>将「${esc(v.title)}」合并到</p>
     <label class="field"><select class="input" required name="target" aria-label="选择已有需求">
@@ -32,7 +31,9 @@ export function editDemand(v,info,scope,merge,onSave){
     <p data-problem hidden></p>
     <small>保留目标需求的描述和评分，当前内容归入其来源，不再单独统计。</small>`:
     `<div class="editor-grid">${controls(fields,v,['title'])}</div>
-    ${canReview?`<div class="editor-grid review-fields">${controls(reviews,v.review||{},[])}</div>`:''}`}
+    <div class="spread"><small>AI 初评　应用价值 ${v.score?.aiValue??'—'}　实施可行性 ${v.score?.aiFeasibility??'—'}</small>
+    ${v.review?'<button type="button" class="btn btn--ghost" data-restore>恢复 AI 评分</button>':''}</div>
+    <div class="editor-grid review-fields">${controls(reviews,v.review||v.score||{},[])}</div>`}
     <footer><span role="alert"></span><button class="btn btn--primary" ${merge?'disabled':''}>${merge?'确认合并':'保存需求'}</button></footer></form>`;
   document.body.append(dialog);
   const form=dialog.querySelector('form'),error=form.querySelector('[role=alert]');
@@ -48,11 +49,26 @@ export function editDemand(v,info,scope,merge,onSave){
     problem.hidden=!problem.textContent;
     form.querySelector('footer button').disabled=!choice;
   };
-  form.onsubmit=async event=>{
+  const refs=(...items)=>items.map(x=>({id:x.poolId||x.id,revision:x.revision}));
+  async function save(body){
+    form.inert=true;
+    error.textContent='正在保存…';
+    try{
+      await api.post(endpoint,body);
+      dialog.close();
+      await onSave();
+    }catch(err){error.textContent=err.message}
+    finally{form.inert=false}
+  }
+  const restore=form.querySelector('[data-restore]');
+  if(restore)restore.onclick=()=>{
+    if(confirm('恢复 AI 评分？人工评估保留在历史中，未保存的编辑将放弃。'))save({refs:refs(v),restore:true});
+  };
+  form.onsubmit=event=>{
     event.preventDefault();
-    const refs=(merge?[v,options[target.value]]:[v]).map(x=>({id:x.poolId||x.id,revision:x.revision}));
+    if(merge)return save({refs:refs(v,options[target.value]),attach:true});
     const values=labels=>Object.fromEntries(Object.keys(labels).map(k=>[k,form.elements.namedItem(k).value.trim()]));
-    const body=merge?{refs,attach:true}:{refs,data:values(fields)};
+    const body={refs:refs(v),data:values(fields)};
     if(reviewEdited){
       const input=values(reviews);
       if(Object.values(input).some(Boolean)){
@@ -66,16 +82,9 @@ export function editDemand(v,info,scope,merge,onSave){
         return;
       }
     }
-    if(canReview&&v.review&&!body.review&&['title','problem','input','output','acceptance','sop'].some(k=>body.data[k]!==v[k])
+    if(v.review&&!body.review&&['title','problem','input','output','acceptance','sop'].some(k=>body.data[k]!==v[k])
       &&!confirm('需求描述或 SOP 已修改，原评估将保留在历史中。确认保存并稍后重新评估？'))return;
-    form.inert=true;
-    error.textContent='正在保存…';
-    try{
-      await api.post(endpoint,body);
-      dialog.close();
-      await onSave();
-    }catch(err){error.textContent=err.message}
-    finally{form.inert=false}
+    save(body);
   };
   dialog.showModal();
 }

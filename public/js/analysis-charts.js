@@ -27,26 +27,18 @@ function demandCard({row,i,zone,x,y}) {
   return cardButton({id:'item'+i,zone,title:row[3],problem:row[4],category:row.detail?.origin||row[9],riskLevel:row.detail?.riskLevel,value:y,feasibility:x});
 }
 
-export function assessment(score,dimensions,preview) {
-  const axis=(key,start,end)=>{
-    const points=(score||preview)?.[key];
-    const indices=Array.from({length:end-start},(_,i)=>i+start);
-    if(points==null){
-      if(!score)return '尚未评分。';
-      const gaps=indices.filter(i=>score.scores?.[i]==null).map(i=>dimensions?.[i]?.[0]).filter(Boolean);
-      return gaps.length?'缺少'+esc(gaps.slice(0,3).join('、'))+'等信息，暂无法评分。':'现有依据不足，暂无法评分。';
-    }
-    const known=indices.filter(i=>score?.scores?.[i]!=null&&score.evidence?.[i]);
-    const direction=points>=60?1:-1;
-    known.sort((a,b)=>direction*(score.scores[b]-score.scores[a]));
-    const reason=known.map(i=>score.evidence[i].trim()
-      .replace(/“[^”]*”/g,quote=>quote.replace(/[。！？；\n]/g,'，'))
-      .split(/[。！？；\n]/)[0]
-      .replace(/，评(?:分)?\d+分?$/,'')
-      .replace(/^独立估计 (\d+(?:\.\d+)?) h\/年，按 120 h 封顶$/,'预计每年可节省 $1 小时')).find(Boolean);
-    return (score?'':'预评 ')+points+' 分'+(reason?'，'+esc(reason):'')+'。';
+export function assessment(score) {
+  const axis=key=>{
+    const points=score?.[key];
+    if(points==null)return '尚未评分。';
+    const reason=score[key+'Reason']?.trim().split(/[。！？\n]/)[0];
+    const original=key==='value'?score.aiValue:score.aiFeasibility;
+    const label=score.manual?`人工 ${points} 分（AI 初评 ${original??'待评分'}）`:`${points} 分`;
+    return label+(reason?'，'+esc(reason):'')+'。';
   };
-  return `<h3>分析与评估</h3><dl class="axis-review"><dt>应用价值</dt><dd>${axis('value',0,6)}</dd><dt>实施可行性</dt><dd>${axis('feasibility',6,11)}</dd></dl>`;
+  const link=score?.caseId?` · <a href="/case.html?id=${Number(score.caseId)}" target="_blank" rel="noopener">${esc(score.caseTitle)} ↗</a>`:'';
+  return `<h3>分析与评估</h3><dl class="axis-review"><dt>应用价值</dt><dd>${axis('value')}</dd><dt>实施可行性</dt><dd>${axis('feasibility')}</dd></dl>
+  ${score?.match?`<p><small>${esc(score.match)} · AI 上限 ${score.cap} 分${link}</small></p>`:''}`;
 }
 
 export function demandDescription(...values) {
@@ -60,7 +52,7 @@ function demandDialog({row,i,zone,x,y}) {
     <button class="btn btn--ghost" data-pool="close" autofocus aria-label="关闭需求详情">关闭</button></header>
     <div class="demand-body"><div class="pool-metrics"><span>价值 <b>${y??'—'}</b></span><span>可行性 <b>${x??'—'}</b></span><em>${zones[zone]}</em><span>${v.riskLevel?esc(v.riskLevel)+'风险':'风险待评估'}</span></div>
     ${demandDescription(...row.slice(4,8))}
-    ${assessment(v.score,v.dimensions)}
+    ${assessment(v.score)}
     ${v.html||''}</div></dialog>`;
 }
 

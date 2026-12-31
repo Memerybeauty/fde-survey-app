@@ -10,12 +10,9 @@ const validText = x => typeof x==='string' && x.length<=4000;
 const points = x => Number.isInteger(x) && x>=0 && x<=100;
 
 export function finalScore(ai,review) {
-  if (!ai) return null;
-  const result={...ai,aiValue:ai.value,aiFeasibility:ai.feasibility};
-  for(const k of ['value','feasibility']) {
-    if(review && ai[k]!=null) result[k]=Math.round((ai[k]*4+review[k]*6)/10);
-  }
-  return result;
+  if (!ai&&!review) return null;
+  return {...ai,aiValue:ai?.value,aiFeasibility:ai?.feasibility,manual:!!review,
+    value:review?.value??ai?.value,feasibility:review?.feasibility??ai?.feasibility};
 }
 
 export function createPool(db,opts) {
@@ -36,7 +33,9 @@ export function createPool(db,opts) {
     for(const idea of ideas){
       idea.poolId=digest([idea.sid,idea.id]);
       const history=events.get(idea.poolId)||[];
-      Object.assign(idea,history.findLast(x=>x.data)?.data);
+      const lastEdit=history.findLast(x=>x.data);
+      Object.assign(idea,lastEdit?.data);
+      idea.review=lastEdit?.review;
       idea.problem=idea.problem??idea.reason;
       idea.acceptance=idea.acceptance??idea.checks;
       idea.sop=idea.sop||'不确定';
@@ -100,8 +99,15 @@ export function createPool(db,opts) {
       throw badRequest('AI 聚合草稿生成失败，请稍后重试或手工编写');
     }
   }
-  function save(info,{refs,data,review,attach}){
+  function save(info,{refs,data,review,attach,restore}){
     const parents=selected(info,refs);
+    if(restore===true){
+      const [target]=parents;
+      if(parents.length!==1||!target.review||review||attach||data)throw badRequest('请选择已人工评分的需求');
+      const history=info.items.find(v=>v.id===target.id)?.changes||info.ideas.find(v=>v.poolId===target.id).changes;
+      insert.run(target.id,JSON.stringify({time:Date.now(),data:history.findLast(x=>x.data).data,review:null,restore:true}));
+      return {id:target.id};
+    }
     if(attach===true){
       const [source,target]=parents;
       if(parents.length!==2||!info.items.some(x=>x.id===target.id)||data||review)
@@ -116,12 +122,12 @@ export function createPool(db,opts) {
        !['','高','中','低'].includes(data.riskLevel)) throw badRequest('请核对需求名称、SOP 与风险字段');
     if(merge && (required.some(k=>!data[k].trim())||parents.some(p=>required.slice(1).every(k=>normalize(p[k]||'')===normalize(data[k])))))
       throw badRequest('请重新描述聚合后的问题、输入、输出和验收标准');
-    if(review && (merge||!info.items.some(x=>x.id===parents[0].id)||!points(review.value)||!points(review.feasibility)||(review.role!==undefined&&!['专家','领导'].includes(review.role))||
+    if(review && (merge||!points(review.value)||!points(review.feasibility)||(review.role!==undefined&&!['专家','领导'].includes(review.role))||
       !validText(review.opinion)||!review.opinion.trim()||['name','plan'].some(k=>review[k]!==undefined&&!validText(review[k]))))
       throw badRequest('请填写两项 0–100 的整数评分和评估意见');
     const id=merge?randomUUID():parents[0].id;
     const time=Date.now();
-    const previous=info.items.find(v=>v.id===id)?.review;
+    const previous=parents[0].review;
     const changed=[...required,'sop'].some(k=>data[k]!==parents[0][k]);
     const event={time,data:take(data,fields),review:review?{...take(review,['value','feasibility','name','role','opinion','plan']),time}:changed?null:previous};
     if(merge)event.parents=parents;

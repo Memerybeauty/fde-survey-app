@@ -44,7 +44,7 @@ export function strategy(items,ideas,_groups,task,clean,samples){
   if(!result){missing=pending.length-i;break}
   for(const row of result){
    const v=batch[row.id];
-   v.screen=v.score?{...row,value:v.score.value,feasibility:v.score.feasibility}:row;
+   v.screen={...row,value:v.score?.value??null,feasibility:v.score?.feasibility??null};
    if(row.merge!=null)v.mergedInto=batch[row.merge].title;
    else if(row.ref!=null)v.mergedInto=refs[row.ref].title;
    else leaders.push({title:clean(v.title,v.sid),output:clean(v.output,v.sid)});

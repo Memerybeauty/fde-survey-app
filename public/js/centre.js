@@ -8,11 +8,11 @@ const rank=(a,b)=>Number(b.high)-Number(a.high)||(b.score?.value??-1)-(a.score?.
 const recommendations=['优先推荐','进一步评估','暂不推荐','相似建议','等待筛选'];
 function grade(v){
  if(v.mergedInto)return 3;
- if(!v.screen)return 4;
+ if(!v.screen||!v.score)return 4;
  const min=Math.min(v.screen.value,v.screen.feasibility);
  return v.priority?0:min>=40?1:2;
 }
-function mining({ideas,analyzed,total,items,job,available,dimensions},state){
+function mining({ideas,analyzed,total,items,job,available},state){
  const choices=['全部','待评审','已采纳','已关联','暂缓','不采纳','已聚合'];
  const kinds=['全部类型','全新机会','已有需求增强','传统自动化','流程改善'];
  const filtered=ideas.map((v,i)=>({...v,i})).filter(v=>(!state.status||v.status===choices[state.status])&&(!state.kind||v.kind===kinds[state.kind])&&(!state.recommend||grade(v)===state.recommend-1&&(state.recommend!==1||v.status==='待评审')));
@@ -24,7 +24,7 @@ function mining({ideas,analyzed,total,items,job,available,dimensions},state){
  }
  const card=v=>{
   const i=v.i;
-  const scores=v.score||v.screen;
+  const scores=v.score;
   const locked=['已采纳','已聚合'].includes(v.status);
   return `<article class="idea" data-entry="${v.id}">
   ${v.status==='待评审'?`<input type="checkbox" data-batch="${i}" aria-label="选择建议 ${i+1}">`:''}
@@ -36,7 +36,7 @@ function mining({ideas,analyzed,total,items,job,available,dimensions},state){
   <div class="demand-body">
   <b>${e(v.status==='已聚合'?'已合并':v.status)} · ${e(v.kind)} · 难度 ${e(v.difficulty)}</b>
   ${demandDescription(v.problem,v.input,v.output,v.acceptance)}
-  ${assessment(v.score,dimensions,v.screen)}
+  ${assessment(v.score)}${line('评估意见',v.review?.opinion)}
   ${v.status==='已聚合'?'<p>已合并，来源已归档。</p>':`<h3>评审</h3>
   <div class="row"><select aria-label="评审状态"  id="status${i}" data-idea="${v.id}">${choices.slice(1,6).map(n=>`<option ${n===v.status?'selected':''}>${n}</option>`).join('')}</select>
   <select aria-label="关联需求" id="target${i}"><option value="">关联已有需求时选择</option>${items.map(t=>`<option value="${t.id}" ${v.target===t.id?'selected':''}>#${t.index} ${e(t.title)}</option>`).join('')}</select>
@@ -64,13 +64,13 @@ function evaluation(items,report,job,state){
 function card(v){
  const review=v.review;
  const details=x=>['title','problem','input','output','acceptance','sop','riskLevel','riskNote'].map(k=>e(x[k])).filter(Boolean).join(' · ');
- return `${review?line('人工评估','应用价值 '+review.value+' · 实施可行性 '+review.feasibility)+line('评估意见',review.opinion):''}
+ return `${line('评估意见',review?.opinion)}
  ${v.attached.length?`<details><summary>已合并的需求 · ${v.attached.length}</summary>${v.attached.map(x=>line('来源',details(x))+x.sources.map(s=>`<p>${source(s)}</p>`).join('')).join('')}</details>`:''}
  <div class="row">${button('edit:'+v.index,'补充描述与评估',true)}${button('merge:'+v.index,'合并到已有需求')}</div>`;
 }
 export function centre(info,report,state,stats,query){
- const {items,ideas,job,available,dimensions}=info;
- for(const v of items)report.AI需求池[v.index].detail={...v,dimensions,html:card(v)};
+ const {items,ideas,job,available}=info;
+ for(const v of items)report.AI需求池[v.index].detail={...v,html:card(v)};
  const panel=state.panel===2?2:1;
  const overview=panel===2?[['已分析活动',info.analyzed],['待评审',ideas.filter(v=>v.status==='待评审').length],['优先推荐',ideas.filter(v=>v.priority&&v.status==='待评审').length],['已采纳',ideas.filter(v=>v.status==='已采纳').length]]:null;
  const download=(n,label)=>`<a class="btn btn--ghost btn--sm" download href="/api/quick/insights?${e(query)}&format=xlsx&panel=${n}">${label}</a>`;
@@ -81,6 +81,6 @@ export function centre(info,report,state,stats,query){
  <details class="op-rules" data-keep="rules"><summary>分析口径与运行记录${job.failed?' · 有任务失败':''}</summary>
  <p><b>已启用 Skill：</b>${e(skillText)}</p>
  <p>${e(info.model)} · ${info.version}　${!available?'未配置 DeepSeek，仅显示缓存':job.total?`最近任务 · ${job.mode==='mine'?'应用机会挖掘':'整体需求分析'} ${job.done}/${job.total} · ${job.tokens} tokens · ${job.running?'处理中':job.error||'失败 '+job.failed+' 项'}`:'暂无运行记录'} ${info.pending&&!job.running&&available?button('filter','重试未完成分析'):''}</p>
- <p>价值满分 100，痛点与紧迫性 25、工时 20、业务影响和质量 20、推广 15，来源按自主提报 20、场景改善 16、采纳挖掘 10、候选 5 计分。合并沿用目标需求的评分。可行性按数据 25、规则 20、技术 20、集成 15、验证 10、SOP 完整或填报“有” 10、部分 5、无或不确定 0。两轴已知基础权重各至少 60 分，未知项按有效权重折算。人工评估后 AI 占 40%，人工占 60%。风险独立判断。</p><p>建议按活动分组。预评两轴均达到 60 分按总分排序，每项活动优先推荐一条，最多十条。相似建议全部展示。仅采纳后进入需求池。</p><p>AI 结论供初筛，风险与权限需人工复核。资料 A 完整、B 基本、C 有限，仅排除空白和同一来源的重复记录。</p></details></div>
+ <p>应用价值按案例匹配 30、案例效果 25、痛点改善 15、推广 10、来源 20 计分。自主提报、场景改善、采纳挖掘和候选分别加 20、16、10、5 分。实施可行性按案例匹配 20、方案成熟度 30、数据 15、规则 15、集成 10、SOP 10 计分。完整或有 SOP 加 10 分，部分加 5 分。缺少依据不加分，工时仅用于独立统计。无有效匹配、弱匹配、中等匹配、高度匹配、实践验证的 AI 分数上限依次为 45、55、70、85、95。人工评分直接覆盖 AI，可恢复。风险独立判断。</p><p>建议按活动分组。预评两轴均达到 60 分按总分排序，每项活动优先推荐一条，最多十条。相似建议全部展示。仅采纳后进入需求池。</p><p>AI 结论供初筛，风险与权限需人工复核。资料 A 完整、B 基本、C 有限，仅排除空白和同一来源的重复记录。</p></details></div>
  ${panel===1?evaluation(items,report,job,state):mining(info,state)}</div>`;
 }

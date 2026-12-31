@@ -10,7 +10,7 @@ let firstIdea=true;
 const ctx = createApp({ adminPassword, dbPath: ':memory:', insightOptions:{key:'mock',request:async(_,options)=>{
     const input=JSON.parse(JSON.parse(options.body).messages[1].content);
     const response=input.demands && !input.samples ? {title:'联合进度核验',problem:'统一进度与风险核对',input:'周报和任务记录',output:'同一份延期清单和进度摘要',acceptance:'逐条人工核实差异'}:input.candidates?{rows:input.candidates.map(v=>({id:v.id,value:75,feasibility:80,reason:'具备材料'}))}:input.demands?{paragraphs:Array(7).fill('整体研判')}:
-      input.demand?{boundary:'未知',boundaryReason:'材料不足',reach:null,overhead:null,scores:Array(13).fill(72),evidence:Array(13).fill('测试'),
+      input.demand?{caseId:null,level:0,valueReason:'改善',feasibilityReason:'待验证',boundary:'未知',boundaryReason:'材料不足',reach:null,overhead:null,scores:Array(9).fill(72),evidence:Array(9).fill('测试'),
       confidence:'中',actions:'生成',plan:'人工核验',reason:'测试',gaps:'待核验'}:{ideas:firstIdea?[{title:'测试培训手册',theme:'培训资料整理',kind:'全新机会',reason:'重复编辑',input:'材料',output:'手册',plan:'编排',checks:'核验',risk:'待确认',difficulty:'中',reuse:'培训'},
       {title:'测试信息校验',theme:'数据校验',kind:'全新机会',reason:'反复核对',input:'数据',output:'清单',plan:'检查',checks:'复核',risk:'待确认',difficulty:'低',reuse:'资料'}]:[]};
     if(input.activity&&!input.demand)firstIdea=false;
@@ -515,6 +515,7 @@ try {
   assert.equal(await editor.locator('[name=feasibility]').inputValue(),'80');
   assert.equal(await editor.locator('[name=opinion]').inputValue(),'数据可复核');
   await editor.getByText('取消').click();
+  assert.match(await tracked.locator('.axis-review').innerText(),/人工 95 分/);
   const targetId=await tracked.getAttribute('data-id');
   await tracked.locator('[data-pool=close]').click();
   await page.locator('.pool-item').nth(1).click();
@@ -536,6 +537,10 @@ try {
   await editor.getByText('确认合并').click();
   await page.locator('.pool-item').first().click();
   await tracked.getByText('已合并的需求 · 2').waitFor();
+  await tracked.getByText('补充描述与评估').click();
+  await editor.getByText('恢复 AI 评分').click();
+  await tracked.getByText('数据可复核',{exact:false}).waitFor({state:'hidden'});
+  assert.doesNotMatch(await tracked.locator('.axis-review').innerText(),/人工 95 分/);
   assert.equal(await page.locator('.pool-item').count(),4);
   await tracked.locator('[data-pool=close]').click();
   await click('panel:2');

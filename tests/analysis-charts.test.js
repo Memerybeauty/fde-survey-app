@@ -83,7 +83,7 @@ test('需求池保留单轴评分，未定位的卡片也能打开完整详情',
 test('卡片仅列分类、风险、名称、描述和双轴分，悬浮精简，详情逐轴解释',()=>{
   const row=demand(1,75,45,'核对进度');
   row.detail={role:'岗位示例',origin:'场景改善',riskLevel:'高',score:{
-    value:75,feasibility:45,scores:[null,80,null,null,null,null,30],
+    value:75,feasibility:45,valueReason:'需要反复核对。其他说明',feasibilityReason:'数据尚未打通。待补充',
     evidence:['','需要反复核对。其他说明','','','','','数据尚未打通。待补充']
   }};
   const html=matrix({AI需求池:[[],row]});
