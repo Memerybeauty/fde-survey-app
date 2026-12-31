@@ -165,8 +165,9 @@ export function createInsights(service){
    await processTasks(tasks);
    if(mode==='strategy'||mode==='mine'){
     // Each pass can discover new cross-batch matches. Run only the next uncached batch.
+    const followUp=mode==='mine'?['score','screen']:['score','screen','summary'];
     while(!job.failed){
-     const pending=[...rebuild().work].filter(([k,v])=>['score','screen','summary'].includes(v.kind)&&!attempted.has(k));
+     const pending=[...rebuild().work].filter(([k,v])=>followUp.includes(v.kind)&&!attempted.has(k));
      if(!pending.length)break;
      job.total+=pending.length;
      await processTasks(pending);

@@ -126,6 +126,7 @@ test('V3 评分、机会挖掘、采纳和试点不回写调查', async (t) => {
   assert.equal(mined.analyzed, 1);
   assert.equal(mined.ideas.length, 1);
   assert.equal(mined.ideas[0].theme, '进度汇总自动化');
+  assert.ok(!mined.summary,'挖掘不自动生成综合报告');
   const strategy = await run('strategy');
   assert.equal(strategy.summary.length, 7);
   assert.match(strategy.summary[0], /1 份调研/);

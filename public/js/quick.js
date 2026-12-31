@@ -1,6 +1,6 @@
 import { editDemand } from './demand-editor.js';
 import { verifyAdmin, sessionUrl } from './admin.js';
-import {centre,reportText} from './centre.js';
+import {centre} from './centre.js';
 import { placeDots, selectPool, dashboard } from './analysis-charts.js';
 import { brand, themeToggleHtml, pageHeader } from './views/partials.js';
 import { api } from './api.js';
@@ -84,6 +84,14 @@ function draft(id,value){
 }
 const fieldsOf=entry=>[...entry.querySelectorAll('input[id],select[id]')];
 root.addEventListener('change',ev=>{
+ const filter=ev.target.dataset.ideaFilter;
+ if(filter){
+  state[filter]=Number(ev.target.value);
+  if(filter==='recommend'&&state.recommend===1)state.status=0;
+  if(filter==='status'&&state.status>1&&state.recommend===1)state.recommend=0;
+  state.checked.clear();
+  render();return;
+ }
  const pick=ev.target.dataset.pick;
  if(pick){state[pick]=ev.target.value;render();return}
  const i=ev.target.dataset.batch;
@@ -377,30 +385,13 @@ async function action(el) {
     location.replace('/#/records');
     return;
   }
-  if(name==='moreIdeas'){
-    const last=root.querySelector('.op-groups');
-    state.moreIdeas=true;render();
-    if(last)root.querySelectorAll('.op-groups')[4]?.scrollIntoView({block:'start'});
-    return;
+  if(name==='resetIdeas'){
+    state.status=state.kind=state.recommend=0;
+    state.checked.clear();return render();
   }
-  if(name==='jumpReport')return $('executive')?.scrollIntoView({block:'center'});
-  if(name==='recommend'&&i===1)state.status=0;
-  if(name==='decision'&&i>1&&state.recommend===1)state.recommend=0;
-  if(name==='exportSummary'){
-    const a=document.createElement('a');
-    a.href=URL.createObjectURL(new Blob([reportText(info)],{type:'text/markdown;charset=utf-8'}));
-    a.download='AI应用机会决策报告.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
-    return;
-  }
-  if(name==='strategy'){
-   if(!info.available||info.job.running||info.pending||!info.samples||scope!==params().toString())return notify('请核对筛选、DeepSeek 配置及评分进度');
-   if(confirm('将当前范围的业务需求、机会建议和评估摘要交给 DeepSeek 进行去重与报告分析，可能产生费用。继续？'))
-    run('strategy').catch(err=>notify(err.message));
-   return;
-  }
-  if(['panel','axis','metric','decision','kind','recommend','phase','sort'].includes(name)){
-    state[name==='decision'?'status':name]=i;
-    state.moreIdeas=false;state.checked.clear();
+  if(['panel','axis','metric','phase','sort'].includes(name)){
+    state[name]=i;
+    state.checked.clear();
     state.ids=null;return render();
   }
   if(name==='cap'||name==='resetScope'){
@@ -415,32 +406,24 @@ async function action(el) {
   }
   if(name==='adopt'){
     if(!confirm('确认将此机会作为独立的 AI 挖掘需求加入正式池？'))return;
-    $('status'+i).value='已采纳';
-    return action({dataset:{do:'decide:'+i}});
+    // Submit directly without changing the review draft on cancellation.
   }
-  if(['decide','batch','pilot'].includes(name)){
+  if(['decide','batch','adopt'].includes(name)){
     if(info.job.running||params().toString()!==scope)return notify('请等待分析完成并应用筛选');
     const token=++generation,top=scrollY;
     const anchor=el.closest('[data-entry]'),offset=anchor?.getBoundingClientRect().top;
     const path='insights?'+scope;
-    if(name==='pilot'){
-      const id=info.items[i-1].id;
-      if(!$('actual'+i).checkValidity())return notify('请输入有效年节省工时');
-      await api.post(url+path,{mode:'pilot',id,stage:$('stage'+i).value,actual:$('actual'+i).value===''?null:Number($('actual'+i).value),note:$('memo'+i).value});
-      draft('pilot'+id,null);
-    }else{
-      const indices=name==='batch'?[...root.querySelectorAll('[data-batch]:checked')].map(el=>Number(el.dataset.batch)):[i];
-      if(!indices.length)return notify('请先勾选待评审建议');
-      const status=i?'不采纳':'暂缓';
-      if(name==='batch'&&!confirm('确认将选中的 '+indices.length+' 条建议设为'+status+'？'))return;
-      const changes=indices.map(j=>({id:info.ideas[j].id,previous:info.ideas[j].time||0,status:name==='batch'?status:$('status'+j).value,target:$('target'+j).value,note:$('note'+j).value}));
-      if(name==='decide'&&changes[0].status==='已采纳'&&info.ideas[i].mergedInto){
-       if(!confirm('已有相似项「'+info.ideas[i].mergedInto+'」，确认仍作为独立需求采纳？'))return;
-       changes[0].confirmDuplicate=true;
-      }
-      await api.post(url+path,{mode:'review',changes});
-      changes.forEach(c=>{draft(c.id,null);state.checked.delete(c.id)});
+    const indices=name==='batch'?[...root.querySelectorAll('[data-batch]:checked')].map(el=>Number(el.dataset.batch)):[i];
+    if(!indices.length)return notify('请先勾选待评审建议');
+    const status=i?'不采纳':'暂缓';
+    if(name==='batch'&&!confirm('确认将选中的 '+indices.length+' 条建议设为'+status+'？'))return;
+    const changes=indices.map(j=>({id:info.ideas[j].id,previous:info.ideas[j].time||0,status:name==='batch'?status:name==='adopt'?'已采纳':$('status'+j).value,target:$('target'+j).value,note:$('note'+j).value}));
+    if(name!=='batch'&&changes[0].status==='已采纳'&&info.ideas[i].mergedInto){
+     if(!confirm('已有相似项「'+info.ideas[i].mergedInto+'」，确认仍作为独立需求采纳？'))return;
+     changes[0].confirmDuplicate=true;
     }
+    await api.post(url+path,{mode:'review',changes});
+    changes.forEach(c=>{draft(c.id,null);state.checked.delete(c.id)});
     const result=await get(path);
     info=result.info;report=result.report;state.ids=null;render();
     const next=anchor&&root.querySelector('[data-entry="'+anchor.dataset.entry+'"]');

@@ -11,7 +11,8 @@ const ctx = createApp({ adminPassword, dbPath: ':memory:', insightOptions:{key:'
     const input=JSON.parse(JSON.parse(options.body).messages[1].content);
     const response=input.demands && !input.samples ? {title:'联合进度核验',problem:'统一进度与风险核对',input:'周报和任务记录',output:'同一份延期清单和进度摘要',acceptance:'逐条人工核实差异'}:input.candidates?{rows:input.candidates.map(v=>({id:v.id,value:75,feasibility:80,reason:'具备材料'}))}:input.demands?{paragraphs:Array(7).fill('整体研判')}:
       input.demand?{boundary:'未知',boundaryReason:'材料不足',reach:null,overhead:null,scores:Array(13).fill(72),evidence:Array(13).fill('测试'),
-      confidence:'中',actions:'生成',plan:'人工核验',reason:'测试',gaps:'待核验'}:{ideas:firstIdea?[{title:'测试培训手册',theme:'培训资料整理',kind:'全新机会',reason:'重复编辑',input:'材料',output:'手册',plan:'编排',checks:'核验',risk:'待确认',difficulty:'中',reuse:'培训'}]:[]};
+      confidence:'中',actions:'生成',plan:'人工核验',reason:'测试',gaps:'待核验'}:{ideas:firstIdea?[{title:'测试培训手册',theme:'培训资料整理',kind:'全新机会',reason:'重复编辑',input:'材料',output:'手册',plan:'编排',checks:'核验',risk:'待确认',difficulty:'中',reuse:'培训'},
+      {title:'测试信息校验',theme:'数据校验',kind:'全新机会',reason:'反复核对',input:'数据',output:'清单',plan:'检查',checks:'复核',risk:'待确认',difficulty:'低',reuse:'资料'}]:[]};
     if(input.activity&&!input.demand)firstIdea=false;
     return {ok:true,json:async()=>({choices:[{message:{content:JSON.stringify(response)}}]})};
   }}, draftModel:{
@@ -424,35 +425,33 @@ try {
   assert.equal(await page.locator('#causeMap,.compare-rows,#advanced,#flow,#heat,#bubble').count(),0);
   await check();
   await click('mine');
-  await page.locator('#status0').waitFor({timeout:15000});
-  const reportFile=page.waitForEvent('download');
-  await click('exportSummary');
-  assert.equal(await (await reportFile).failure(),null);
+  const openIdea=()=>page.locator('.idea [data-pool="item0"]').click({timeout:15000});
+  await openIdea();
+  assert.equal(await page.locator('#executive,[data-do="jumpReport"]').count(),0);
+  assert.equal(await page.locator('.idea-actions [data-do="adopt:0"]').count(),1);
   await page.locator('#note0').fill('保留意见');
   await page.reload();
   await click('panel:2');
   assert.equal(await page.locator('#note0').inputValue(),'保留意见');
-  await click('decision:1');
-  await click('decision:0');
+  await page.locator('[data-idea-filter=status]').selectOption('1');
+  await page.locator('[data-do=resetIdeas]').click();
+  await openIdea();
   assert.equal(await page.locator('#note0').inputValue(),'保留意见');
   await page.locator('#status0').selectOption({label:'暂缓'});
   await click('decide:0');
   await page.getByText('暂缓 · 全新机会',{exact:false}).first().waitFor();
+  await page.keyboard.press('Escape');
   const exported=page.waitForEvent('download');
   await page.getByText('全部分析 · 4 张表').click();
   assert.equal(await (await exported).failure(),null);
   await click('panel:1');
   assert.equal(await page.locator('.pool-zone').count(),4);
-  assert.ok(await page.locator('.pool-list').evaluate(list=>list.compareDocumentPosition(document.querySelector('#executive')) & Node.DOCUMENT_POSITION_FOLLOWING));
+  assert.equal(await page.locator('#executive').count(),0);
   await page.locator('.pool-item').first().click();
   const tracked=page.locator('.pool-detail[open]');
   await tracked.getByText('需求描述',{exact:true}).waitFor();
-  assert.equal(await tracked.locator('.pool-more[open]').count(),0);
-  await tracked.locator('.pool-more > summary').click();
-  await tracked.locator('details[data-entry] > summary').click();
-  await tracked.locator('input[type="number"]').fill('0');
-  await tracked.locator('[data-do^="pilot:"]').click();
-  await page.getByText('实际 0 h/年',{exact:false}).first().waitFor();
+  assert.equal(await tracked.locator('.pool-more').count(),0);
+  assert.equal(await tracked.locator('.axis-review dd').count(),2);
   await tracked.locator('[data-pool=close]').click();
   const size=await page.locator('.pool-item').count();
   assert.ok(size>0);
@@ -526,6 +525,14 @@ try {
   await tracked.getByText('已合并的需求 · 2').waitFor();
   assert.equal(await page.locator('.pool-item').count(),4);
   await tracked.locator('[data-pool=close]').click();
+  await click('panel:2');
+  await page.locator('[data-do^="ideaEdit:"]').first().click();
+  await editor.locator('[name="title"]').waitFor();
+  await editor.getByText('取消').click();
+  await page.locator('[data-do^="adopt:"]').first().click();
+  await page.locator('.idea-actions').filter({hasText:'已独立入池'}).waitFor();
+  await click('panel:1');
+  assert.equal(await page.locator('.pool-item').count(),5);
   await check();
   const file = join(tmpdir(), 'fde-quick-test.xlsx');
   await writeFile(

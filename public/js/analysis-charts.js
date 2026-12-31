@@ -14,15 +14,39 @@ export function distribution(report) {
   });
 }
 
+export function cardButton({id,zone=4,title,problem,category,riskLevel,value,feasibility}) {
+  const risk=riskLevel?esc(riskLevel)+'风险':'风险待评估';
+  return `<button class="pool-item contender" data-pool="${id}" data-zone="${zone}" style="--tone:${colors[zone]}" aria-haspopup="dialog">
+    <span class="pool-top"><span class="pool-meta">${esc(category)}</span><span class="risk-tag" data-risk="${esc(riskLevel)}">${risk}</span></span>
+    <strong>${esc(title||'未命名需求')}</strong>
+    <span class="pool-excerpt">${esc(problem||'待补充问题描述')}</span>
+    <span class="pool-metrics"><span>应用价值 <b>${value??'—'}</b></span><span>实施可行性 <b>${feasibility??'—'}</b></span></span></button>`;
+}
+
 function demandCard({row,i,zone,x,y}) {
-  const v=row.detail||{}, title=esc(row[3]||'未命名需求');
-  const risk=v.riskLevel?esc(v.riskLevel)+'风险':'风险待评估';
-  const meta=`<span class="pool-meta">#${String(i+1).padStart(2,'0')}　${esc(v.origin||row[9])}</span><span class="risk-tag" data-risk="${esc(v.riskLevel)}">${risk}</span>`;
-  const metrics=`<span class="pool-metrics"><span>应用价值 <b>${y??'—'}</b></span><span>实施可行性 <b>${x??'—'}</b></span><em>${zones[zone]}</em></span>`;
-  return `<button class="pool-item contender" data-pool="item${i}" data-zone="${zone}" style="--tone:${colors[zone]}" aria-haspopup="dialog">
-    <span class="pool-top">${meta}</span><strong>${title}</strong>
-    <span class="pool-owner">${esc([v.department,v.role].filter(Boolean).join(' · '))}</span>
-    <span class="pool-excerpt">${esc(row[4]||'待补充问题描述')}</span>${metrics}</button>`;
+  return cardButton({id:'item'+i,zone,title:row[3],problem:row[4],category:row.detail?.origin||row[9],riskLevel:row.detail?.riskLevel,value:y,feasibility:x});
+}
+
+export function assessment(score,dimensions,preview) {
+  const axis=(key,start,end)=>{
+    const points=(score||preview)?.[key];
+    const indices=Array.from({length:end-start},(_,i)=>i+start);
+    if(points==null){
+      if(!score)return '尚未评分。';
+      const gaps=indices.filter(i=>score.scores?.[i]==null).map(i=>dimensions?.[i]?.[0]).filter(Boolean);
+      return gaps.length?'缺少'+esc(gaps.slice(0,3).join('、'))+'等信息，暂无法评分。':'现有依据不足，暂无法评分。';
+    }
+    const known=indices.filter(i=>score?.scores?.[i]!=null&&score.evidence?.[i]);
+    const direction=points>=60?1:-1;
+    known.sort((a,b)=>direction*(score.scores[b]-score.scores[a]));
+    const reason=known.map(i=>score.evidence[i].trim()
+      .replace(/“[^”]*”/g,quote=>quote.replace(/[。！？；\n]/g,'，'))
+      .split(/[。！？；\n]/)[0]
+      .replace(/，评(?:分)?\d+分?$/,'')
+      .replace(/^独立估计 (\d+(?:\.\d+)?) h\/年，按 120 h 封顶$/,'预计每年可节省 $1 小时')).find(Boolean);
+    return (score?'':'预评 ')+points+' 分'+(reason?'，'+esc(reason):'')+'。';
+  };
+  return `<h3>分析与评估</h3><dl class="axis-review"><dt>应用价值</dt><dd>${axis('value',0,6)}</dd><dt>实施可行性</dt><dd>${axis('feasibility',6,11)}</dd></dl>`;
 }
 
 function demandDialog({row,i,zone,x,y}) {
@@ -32,7 +56,7 @@ function demandDialog({row,i,zone,x,y}) {
     <button class="btn btn--ghost" data-pool="close" autofocus aria-label="关闭需求详情">关闭</button></header>
     <div class="demand-body"><div class="pool-metrics"><span>价值 <b>${y??'—'}</b></span><span>可行性 <b>${x??'—'}</b></span><em>${zones[zone]}</em><span>${v.riskLevel?esc(v.riskLevel)+'风险':'风险待评估'}</span></div>
     <h3>需求描述</h3><dl>${['流程、痛点与目标','资料及来源','成果及使用人','验收与复核'].map((name,j)=>`<dt>${name}</dt><dd>${esc(row[4+j]||'待补充')}</dd>`).join('')}</dl>
-    <h3>分析与评估</h3><p>AI 置信度　${esc(row[14]||'待评估')}　${esc(row[15])}</p>
+    ${assessment(v.score,v.dimensions)}
     ${v.html||''}</div></dialog>`;
 }
 
@@ -43,10 +67,10 @@ export function matrix(report,loading=false) {
   const incomplete=items.filter(d=>d.zone===4 && d.row.detail?.score).length;
   const dots=items.filter(d=>d.zone!==4).map(({i,x,y,zone,row})=>{
     const v=row.detail||{},origin=v.origin||row[9];
-    const tooltip=[`#${i+1} ${row[3]} · 价值 ${y} · 可行性 ${x}`,[v.role,origin,v.riskLevel?v.riskLevel+'风险':'风险待评估'].filter(Boolean).join(' · '),row[4],row[6]].filter(Boolean).join('\n');
+    const tooltip=`${row[3]||'未命名需求'}\n应用价值 ${y}　实施可行性 ${x}`;
     return `<button type="button" class="pool-dot" data-x="${x}" data-y="${y}" data-origin="${esc(origin)}" data-tip="${esc(tooltip)}" style="left:${x}%;bottom:${y}%;--tone:${colors[zone]}" data-pool="item${i}" aria-label="${esc(tooltip)}" aria-haspopup="dialog">${i+1}</button>`;
   }).join('');
-  const pending=items.filter(d=>d.zone===4).map(({i})=>`<button class="empty-dot" data-pool="item${i}">${i+1}</button>`).join('');
+  const pending=items.filter(d=>d.zone===4).map(({i})=>`<button class="empty-dot" data-pool="item${i}" data-tip="${esc(items[i].row[3])}&#10;应用价值 ${items[i].y??'—'}　实施可行性 ${items[i].x??'—'}">${i+1}</button>`).join('');
   const ticks=[0,20,40,60,80,100].map(n=>`<i class="axis-x" style="left:${n}%">${n}</i><i class="axis-y" style="top:${100-n}%">${n}</i>`).join('');
   return `<div class="pool">
     <section class="card pad map-card"><div class="spread"><h3 class="card-title">AI 需求池 · 应用价值分析</h3><span>共 ${items.length} 项　已定位 ${items.length-missing} 项　资料待补 ${incomplete} 项　待评分 ${missing-incomplete} 项</span></div>

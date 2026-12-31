@@ -79,3 +79,19 @@ test('需求池保留单轴评分，未定位的卡片也能打开完整详情',
   assert.match(html,/<dialog class="pool-detail" data-detail="item0"/);
   assert.doesNotMatch(html,/class="pool-dot"/);
 });
+
+test('卡片仅列分类、风险、名称、描述和双轴分，悬浮精简，详情逐轴解释',()=>{
+  const row=demand(1,75,45,'核对进度');
+  row.detail={role:'岗位示例',origin:'场景改善',riskLevel:'高',score:{
+    value:75,feasibility:45,scores:[null,80,null,null,null,null,30],
+    evidence:['','需要反复核对。其他说明','','','','','数据尚未打通。待补充']
+  }};
+  const html=matrix({AI需求池:[[],row]});
+  assert.match(html,/data-tip="核对进度\n应用价值 75　实施可行性 45"/);
+  const card=html.split('class="pool-list"')[1].split('<\/button>')[0];
+  assert.match(card,/场景改善.*高风险/);
+  assert.doesNotMatch(card,/岗位示例|重点攻关|#01/);
+  assert.match(html,/75 分，需要反复核对。/);
+  assert.match(html,/45 分，数据尚未打通。/);
+  assert.doesNotMatch(html,/其他说明|AI 置信度/);
+});
