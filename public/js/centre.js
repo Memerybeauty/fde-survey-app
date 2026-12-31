@@ -44,9 +44,9 @@ function mining({ideas,analyzed,total,items,job,available,missing},state){
   <span class="op-line"><small>${e(v.theme || v.kind)}</small><span class="op-more"></span></span></summary>
 
   <b>${e(v.status)} · ${e(v.kind)} · 难度 ${e(v.difficulty)}</b>
-  ${line('筛选理由',v.screen?.reason)}${line('相似项参考',v.mergedInto)}${line('问题与目标',v.problem)}${line('SOP',v.sop)}${line('风险等级',v.riskLevel||'待评估')}${line('风险说明',v.riskNote)}${line('所需资料',v.input)}${line('交付物',v.output)}${line('实施路径',v.plan)}${line('试点验收',v.acceptance)}${line('风险',v.riskText)}${line('可推广至',v.reuse)}${line('已有需求',v.related)}${line('已关联',v.linked)}
+  ${line('筛选理由',v.screen?.reason)}${line('相似项参考',v.mergedInto)}${line('问题与目标',v.problem)}${line('SOP',v.sop)}${line('风险等级',v.riskLevel||'待评估')}${line('风险说明',v.riskNote)}${line('所需资料',v.input)}${line('交付物',v.output)}${line('实施路径',v.plan)}${line('试点验收',v.acceptance)}${line('风险',v.riskText)}${line('可推广至',v.reuse)}${line('已有需求',v.related)}${line('已关联',v.status==='已聚合'?items.find(t=>t.id===v.linked)?.title:v.linked)}
   <div class="row">${v.cases.map(c=>`<a href="/case.html?id=${Number(c.sid)}" target="_blank" rel="noopener">参考 · ${e(c.t)} ↗</a>`).join('')}</div>
-  ${v.status==='已聚合'?'<p>已聚合，来源已归档。</p><small data-local></small>':`<div class="row">${v.status==='已采纳'?'已独立入池，请在需求池中编辑。':button('adopt:'+i,'独立入池',true)+button('ideaEdit:'+i,'补充需求')+button('ideaMerge:'+i,'与池内需求聚合')}</div>
+  ${v.status==='已聚合'?'<p>已合并，来源已归档。</p><small data-local></small>':`<div class="row">${v.status==='已采纳'?'已独立入池，请在需求池中编辑。':button('adopt:'+i,'独立入池',true)+button('ideaEdit:'+i,'补充需求')+button('ideaMerge:'+i,'合并到已有需求')}</div>
   <div class="row"><select aria-label="评审状态"  id="status${i}" data-idea="${v.id}">${choices.slice(1,6).map(n=>`<option ${n===v.status?'selected':''}>${n}</option>`).join('')}</select>
   <select aria-label="关联需求" id="target${i}"><option value="">关联已有需求时选择</option>${items.map(t=>`<option value="${t.id}" ${v.target===t.id?'selected':''}>#${t.index} ${e(t.title)}</option>`).join('')}</select>
   <input id="note${i}" maxlength="500" placeholder="评审意见（选填）" value="${e(v.note||'')}">${button('decide:'+i,'保存评审',true)}</div>`}
@@ -79,16 +79,17 @@ function evaluation(items,dimensions,report,job,state){
 function card(v,dimensions){
  const review=v.review;
  const details=x=>['title','problem','input','output','acceptance','sop','riskLevel','riskNote'].map(k=>e(x[k])).filter(Boolean).join(' · ');
- return `<div class="row">${button('edit:'+v.index,'补充描述与评估',true)}${button('merge:'+v.index,'聚合需求')}</div>
- ${line('需求编号',v.id)}${line('SOP',v.sop)}${line('风险说明',v.riskNote||v.score?.boundaryReason)}
+ return `${review?line('人工评估',review.role+' '+review.name+' · 价值 '+review.value+' · 可行性 '+review.feasibility)+line('评估意见',review.opinion)+line('推进建议',review.plan):''}
+ ${v.attached.length?`<details><summary>已合并的需求 · ${v.attached.length}</summary>${v.attached.map(x=>line('来源',details(x))+x.sources.map(s=>`<p>${source(s)}</p>`).join('')).join('')}</details>`:''}
+ <div class="row">${button('edit:'+v.index,'补充描述与评估',true)}${button('merge:'+v.index,'合并到已有需求')}</div>
+ <details class="pool-more" data-keep="more${v.id}"><summary>来源、评分依据与跟踪记录</summary>
+ ${line('SOP',v.sop)}${line('风险说明',v.riskNote||v.score?.boundaryReason)}
  ${line('工作事项',v.workItems?.join('、'))}
  ${v.sources.map(x=>`<p>${source(x)} · ${e(x.name)}</p>`).join('')}
  ${line('AI 初评','价值 '+(v.score?.aiValue??'—')+' · 可行性 '+(v.score?.aiFeasibility??'—')+' · 来源 +'+v.sourcePoints+' · SOP +'+(v.score?.sopPoints??'—'))}
- ${review?line('人工评估',review.role+' '+review.name+' · '+new Date(review.time).toLocaleString()+' · 价值 '+review.value+' · 可行性 '+review.feasibility)+line('评估意见',review.opinion)+line('推进建议',review.plan):'<p>尚无领导或专家评估</p>'}
- ${v.parents?.map(x=>line('聚合来源 '+x.id,details(x))).join('')||''}
- ${v.lineage?.length?`<details><summary>全部来源 · ${v.lineage.length}</summary>${v.lineage.map(x=>line(e(x.origin),x.title+' · '+x.id)).join('')}</details>`:''}
+ ${v.parents?.map(x=>line('聚合来源',details(x))).join('')||''}
  ${evidence(v,dimensions)}${pilot(v)}
- ${v.changes.length?`<details><summary>修改记录 · ${v.changes.length}</summary>${v.changes.map(x=>`<p>${new Date(x.time).toLocaleString()}</p>${x.before?line('修改前',details(x.before)):''}${line('保存内容',details(x.data))}${x.review?line('人工评估',[x.review.role,x.review.name,x.review.value,x.review.feasibility,x.review.opinion,x.review.plan].join(' · ')):''}`).join('')}</details>`:''}`;
+ ${v.changes.length?`<details><summary>修改记录 · ${v.changes.length}</summary>${v.changes.map(x=>`<p>${new Date(x.time).toLocaleString()}</p>${x.before?line('修改前',details(x.before)):''}${x.attached?line('合并来源',x.attached.title):line('保存内容',details(x.data))}${x.review?line('人工评估',[x.review.role,x.review.name,x.review.value,x.review.feasibility,x.review.opinion,x.review.plan].join(' · ')):''}`).join('')}</details>`:''}</details>`;
 }
 export function reportText(info){
  return ['# AI 应用机会决策报告',`${info.samples} 份调研 · ${info.items.length} 条需求 · ${info.known} 条可估算 · 合计预计净节省 ${info.net??'未知'} h/年`,
@@ -115,6 +116,6 @@ export function centre(info,report,state,stats,query){
  <details class="op-rules" data-keep="rules"><summary>分析口径与运行记录${job.failed?' · 有任务失败':''}</summary>
  <p><b>已启用 Skill：</b>${e(skillText)}</p>
  <p>${e(info.model)} · ${info.version}　${!available?'未配置 DeepSeek，仅显示缓存':job.total?`最近任务 · ${job.mode==='mine'?'应用机会挖掘':'整体需求分析'} ${job.done}/${job.total} · ${job.tokens} tokens · ${job.running?'处理中':job.error||'失败 '+job.failed+' 项'}`:'暂无运行记录'} ${info.pending&&!job.running&&available?button('filter','重试未完成分析'):''}</p>
- <p>价值满分 100，痛点与紧迫性 25、工时 20、业务影响和质量 20、推广 15，来源按自主提报 20、场景改善 16、采纳挖掘 10、候选 5 计分。聚合取最高来源分。可行性按数据 25、规则 20、技术 20、集成 15、验证 10、SOP 完整或填报“有” 10、部分 5、无或不确定 0。两轴已知基础权重各至少 60 分，未知项按有效权重折算。人工评估后 AI 占 40%，人工占 60%。风险独立判断。</p><p>建议按活动分组。预评两轴均达到 60 分按总分排序，每项活动优先推荐一条，最多十条。相似建议折叠保留。仅采纳后进入需求池。</p><p>AI 结论供初筛，风险与权限需人工复核。资料 A 完整、B 基本、C 有限，仅排除空白和同一来源的重复记录。</p></details></div>
+ <p>价值满分 100，痛点与紧迫性 25、工时 20、业务影响和质量 20、推广 15，来源按自主提报 20、场景改善 16、采纳挖掘 10、候选 5 计分。合并沿用目标需求的评分。可行性按数据 25、规则 20、技术 20、集成 15、验证 10、SOP 完整或填报“有” 10、部分 5、无或不确定 0。两轴已知基础权重各至少 60 分，未知项按有效权重折算。人工评估后 AI 占 40%，人工占 60%。风险独立判断。</p><p>建议按活动分组。预评两轴均达到 60 分按总分排序，每项活动优先推荐一条，最多十条。相似建议折叠保留。仅采纳后进入需求池。</p><p>AI 结论供初筛，风险与权限需人工复核。资料 A 完整、B 基本、C 有限，仅排除空白和同一来源的重复记录。</p></details></div>
  ${panel===1?evaluation(items,dimensions,report,job,state):mining(info,state)}${executive(info)}</div>`;
 }

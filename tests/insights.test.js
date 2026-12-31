@@ -237,3 +237,29 @@ test('人工评估、候选独立入池、嵌套聚合均保留来源和原始�
   assert.equal(get().items[0].lineage.length,4);
   assert.deepEqual(ctx.service.aggregate(raw.id).requirements,raw.requirements);
 });
+
+test('合并到已有需求保留目标，连续合并可追溯并拒绝重复提交',t=>{
+  const ctx=createApp({dbPath:':memory:'});
+  t.after(()=>ctx.close());
+  const raw=validSurvey(ctx.service),engine=ctx.service.insights;
+  const records=[{...raw.form,raw,requirements:['核对','归档'].map((name,i)=>({
+    id:'extra'+i,name,problem:name+'耗时',input:'记录',output:'清单',acceptance:'复核'
+  }))}];
+  const get=()=>engine.build(records,analyze(records)).info;
+  const ref=({id,revision})=>({id,revision});
+  const [a,b,c]=get().items;
+  const first={attach:true,refs:[ref(a),ref(b)]};
+  assert.throws(()=>engine.save(get(),{attach:true,refs:[ref(a),ref(a)]}),/不同/);
+  assert.equal(engine.save(get(),first).id,b.id);
+  assert.throws(()=>engine.save(get(),first),/变化/);
+  assert.throws(()=>engine.save(get(),{attach:true,refs:[ref(b),ref(c)]}),/变化/);
+  const combined=get().items.find(x=>x.id===b.id);
+  assert.equal(combined.attached[0].title,a.title);
+  engine.save(get(),{attach:true,refs:[ref(combined),ref(c)]});
+  const {items}=get();
+  assert.equal(items.length,1);
+  assert.equal(items[0].id,c.id);
+  assert.equal(items[0].title,c.title);
+  assert.deepEqual(items[0].attached.map(x=>x.id),[b.id,a.id]);
+  assert.deepEqual(ctx.service.aggregate(raw.id).requirements,raw.requirements);
+});

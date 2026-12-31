@@ -30,12 +30,13 @@ export function createPool(db,opts) {
       const event={...JSON.parse(payload),seq};
       if(!events.has(demand))events.set(demand,[]);
       events.get(demand).push(event);
+      if(event.attached)hidden.set(event.attached.id,demand);
       for(const parent of event.parents||[]) hidden.set(parent.id,demand);
     }
     for(const idea of ideas){
       idea.poolId=digest([idea.sid,idea.id]);
       const history=events.get(idea.poolId)||[];
-      Object.assign(idea,history.at(-1)?.data);
+      Object.assign(idea,history.findLast(x=>x.data)?.data);
       idea.problem=idea.problem??idea.reason;
       idea.acceptance=idea.acceptance??idea.checks;
       idea.sop=idea.sop||'不确定';
@@ -63,13 +64,17 @@ export function createPool(db,opts) {
       if(hidden.has(id)){rows.splice(i,1);continue}
       const origin=r.parents?'聚合需求':r.sourceId?'AI 挖掘':r[9]==='重点场景'?'场景改善':'自主提报';
       const history=events.get(id)||[],latest=history.at(-1);
-      const data=latest?.data;
+      // Attaching a source advances the revision without replacing the target's assessment.
+      const lastEdit=history.findLast(x=>x.data);
+      const data=lastEdit?.data;
+      const attached=history.flatMap(x=>x.attached?[x.attached,...x.attached.included]:[]);
+      const lineage=[...(r.lineage||[]),...attached.map(p=>take(p,['id','title','origin']))];
       if(data)r.splice(3,6,...required.map(k=>data[k]),data.sop);
       const owner=byId.get(r[0]);
       const sourcePoints=r.parents?Math.max(...r.parents.map(p=>p.sourcePoints)):r.sourceId?10:origin==='场景改善'?16:20;
       const sources=r.sources||[{sid:r[0],activity:r[11],workItems:r[10],name:owner.name,role:owner.role,department:owner.department,origin}];
-      r.card={id,origin,sourcePoints,sources,lineage:r.lineage,parents:r.parents,changes:history,revision:latest?.seq||0,
-        ...Object.fromEntries(required.map((k,j)=>[k,r[3+j]])),sop:r[8],riskLevel:data?.riskLevel,riskNote:data?.riskNote,review:latest?.review};
+      r.card={id,origin,sourcePoints,sources,lineage,attached,parents:r.parents,changes:history,revision:latest?.seq||0,
+        ...Object.fromEntries(required.map((k,j)=>[k,r[3+j]])),sop:r[8],riskLevel:data?.riskLevel,riskNote:data?.riskNote,review:lastEdit?.review};
     }
   }
 
@@ -95,8 +100,17 @@ export function createPool(db,opts) {
       throw badRequest('AI 聚合草稿生成失败，请稍后重试或手工编写');
     }
   }
-  function save(info,{refs,data,review}){
+  function save(info,{refs,data,review,attach}){
     const parents=selected(info,refs);
+    if(attach===true){
+      const [source,target]=parents;
+      if(parents.length!==2||!info.items.some(x=>x.id===target.id)||data||review)
+        throw badRequest('请选择一条已有需求作为合并目标');
+      const item=info.items.find(x=>x.id===source.id);
+      const included=(item?.attached||[]).map(({included,...entry})=>entry);
+      insert.run(target.id,JSON.stringify({time:Date.now(),attached:{...source,included}}));
+      return {id:target.id};
+    }
     const merge=parents.length>1;
     if(!data||fields.some(k=>!validText(data[k]))||!data.title.trim()||!sopValues.includes(data.sop)||
        !['','高','中','低'].includes(data.riskLevel)) throw badRequest('请核对需求名称、SOP 与风险字段');

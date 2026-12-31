@@ -546,9 +546,12 @@ body:has(.kg-expanded){overflow:hidden}
 .demand-editor [role=alert] {color:var(--red)}
 .editor-grid:not([hidden]) {display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px 0;padding:0;border:0}
 .editor-grid .field:first-child,.editor-grid .field:last-child {grid-column:1/-1}
-.merge-list {max-height:190px;overflow:auto;margin:16px 0}
-.merge-list label {display:block;background:var(--panel-2);padding:10px;margin:4px 0;cursor:pointer}
-.merge-list small {display:block;color:var(--muted)}
+.merge-editor {width:min(510px,94vw);overflow-wrap:anywhere}
+.merge-editor .field {margin:12px 0}
+.merge-editor select {width:100%;min-width:0}
+.merge-editor [data-problem] {padding:10px 14px;background:var(--panel-2);border-radius:8px;max-height:22vh;overflow:auto}
+.merge-editor small,.pool-more>summary {color:var(--muted)}
+.pool-more {border-top:1px solid var(--line-2);padding-top:12px;font-size:13px}
 @media(max-width:950px){.editor-grid:not([hidden]){grid-template-columns:1fr}}
 
 /* Full-width demand map, then the complete set of cards. */

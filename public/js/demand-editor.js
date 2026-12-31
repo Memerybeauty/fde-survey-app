@@ -20,18 +20,20 @@ export function editDemand(v,info,scope,merge,onSave){
   const options=info.items.filter(x=>x.id!==v.id);
   const dialog=document.createElement('dialog');
   dialog.className='demand-editor';
-  const description=x=>Object.keys(fields).slice(1,5).map(k=>esc(x[k])).filter(Boolean).join(' · ');
-  dialog.innerHTML=`<form><header class="spread"><h2>${merge?'聚合为新需求':'补充需求与评估'}</h2>
+  if(merge)dialog.classList.add('merge-editor');
+  dialog.innerHTML=`<form><header class="spread"><h2>${merge?'合并到已有需求':'补充需求与评估'}</h2>
     <button type="button" class="btn btn--ghost" data-close>取消</button></header>
-    ${merge?`<p>原需求保留历史。确认后仅新卡计入需求池，需重新评分。</p>
-    <strong>${esc(v.title)}</strong><p>${description(v)}</p>
-    <section class="merge-list">${options.map((x,i)=>`<label><input type="checkbox" data-source="${i}"> #${x.index}　${esc(x.title)} · ${esc(x.role)}<small>${description(x)}</small></label>`).join('')||'暂无可聚合的正式需求'}</section>
-    <button type="button" class="btn btn--primary-soft" data-preview ${info.available?'':'disabled'}>AI 重写聚合草稿</button>
-    <small>可手工编写。AI 会将所选描述发送到 DeepSeek，可能产生费用。</small>`:''}
-    <div class="editor-grid">${controls(fields,merge?{sop:'不确定'}:v,merge?Object.keys(fields).slice(0,5):['title'])}</div>
-    ${merge?'':`<label><input type="checkbox" data-review> 录入领导或专家评估（修改描述或 SOP 后原评分留在历史中，需重新评估）</label>
+    ${merge?`<p>将「${esc(v.title)}」合并到</p>
+    <label class="field"><select class="input" required name="target" aria-label="选择已有需求">
+      <option value="">${options.length?'请选择已有需求':'当前范围没有其他需求'}</option>
+      ${options.map((x,i)=>`<option value="${i}">#${x.index} · ${esc(x.title)} · ${esc(x.role)}</option>`).join('')}
+    </select></label>
+    <p data-problem hidden></p>
+    <small>保留目标需求的描述和评分，当前内容归入其来源，不再单独统计。</small>`:
+    `<div class="editor-grid">${controls(fields,v,['title'])}</div>
+    <label><input type="checkbox" data-review> 录入领导或专家评估（修改描述或 SOP 后原评分留在历史中，需重新评估）</label>
     <fieldset disabled hidden class="editor-grid">${controls(reviews,{},Object.keys(reviews))}</fieldset>`}
-    <footer><span role="alert"></span><button class="btn btn--primary">${merge?'确认聚合并入池':'保存需求'}</button></footer></form>`;
+    <footer><span role="alert"></span><button class="btn btn--primary" ${merge?'disabled':''}>${merge?'确认合并':'保存需求'}</button></footer></form>`;
   document.body.append(dialog);
   const form=dialog.querySelector('form'),error=form.querySelector('[role=alert]');
   const review=form.querySelector('[data-review]');
@@ -41,33 +43,30 @@ export function editDemand(v,info,scope,merge,onSave){
   };
   form.querySelector('[data-close]').onclick=()=>dialog.close();
   dialog.onclose=()=>dialog.remove();
-  const refs=()=>[v,...Array.from(form.querySelectorAll('[data-source]:checked'),el=>options[el.dataset.source])].map(x=>({id:x.poolId||x.id,revision:x.revision}));
-  async function send(preview){
-    const sources=refs();
-    if(merge&&sources.length<2){error.textContent='请勾选要一起聚合的需求';return}
+  const target=form.elements.namedItem('target');
+  if(target)target.onchange=()=>{
+    const choice=options[target.value],problem=form.querySelector('[data-problem]');
+    problem.textContent=choice?.problem||'';
+    problem.hidden=!problem.textContent;
+    form.querySelector('footer button').disabled=!choice;
+  };
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    const refs=(merge?[v,options[target.value]]:[v]).map(x=>({id:x.poolId||x.id,revision:x.revision}));
     const values=labels=>Object.fromEntries(Object.keys(labels).map(k=>[k,form.elements.namedItem(k).value.trim()]));
-    const body={refs:sources,preview,data:values(fields)};
+    const body=merge?{refs,attach:true}:{refs,data:values(fields)};
     if(review?.checked){
       body.review=values(reviews);
       for(const k of ['value','feasibility'])body.review[k]=Number(body.review[k]);
     }
-    if(preview&&!confirm('发送所选需求描述至 DeepSeek 并覆盖当前草稿？'))return;
-    if(merge&&!preview&&!confirm('已核对所有来源并确认创建这条聚合需求？'))return;
     form.inert=true;
-    error.textContent=preview?'正在生成聚合描述…':'正在保存…';
+    error.textContent='正在保存…';
     try{
-      const result=await api.post(endpoint,body);
-      if(preview){
-        for(const [k,text] of Object.entries(result))form.elements.namedItem(k).value=text;
-        error.textContent='草稿已生成，请核对后确认。';
-      }else{
-        dialog.close();
-        await onSave();
-      }
+      await api.post(endpoint,body);
+      dialog.close();
+      await onSave();
     }catch(err){error.textContent=err.message}
     finally{form.inert=false}
-  }
-  if(merge)form.querySelector('[data-preview]').onclick=()=>send(true);
-  form.onsubmit=event=>{event.preventDefault();send(false)};
+  };
   dialog.showModal();
 }

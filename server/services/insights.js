@@ -121,7 +121,7 @@ export function createInsights(service){
    const benefit=estimate(entry?.meta.hours,score,entry?.meta.saving[1]);
    items.push({...entry?.meta,sid:s.id,aid:r[1],department:s.department,role:s.role,person:digest(s.employeeNo||s.id),
      ...r.card,riskLevel,name:s.name,activity:r[11],workItems:r[10],adopted:r[2]==='AI 建议已采纳',...benefit,pilot:pilots.get(id)||pilots.get(legacyId),quality,gate,gateReason,risk:gate==='专项风险评估'||gate==='暂不建议实施',high,title:r[3]||r[4],score,index:i});
-   r.push(score?.value,score?.feasibility,score?.confidence,score?.reason,id,r.card.origin,riskLevel,r.card.riskNote,score?.aiValue,score?.aiFeasibility,review?.name,review?.role,review?.value,review?.feasibility,review?.opinion,review?.plan,review?new Date(review.time).toISOString():'',r.parents?.map(v=>v.id).join('、'),r.card.sourcePoints,score?.sopPoints);
+   r.push(score?.value,score?.feasibility,score?.confidence,score?.reason,id,r.card.origin,riskLevel,r.card.riskNote,score?.aiValue,score?.aiFeasibility,review?.name,review?.role,review?.value,review?.feasibility,review?.opinion,review?.plan,review?new Date(review.time).toISOString():'',r.card.lineage.map(v=>v.id).join('、'),r.card.sourcePoints,score?.sopPoints);
   }
   tabs.指标口径.push(['AI 应用机会分析','DeepSeek 依据 V3 活动内容、工时和四段需求描述初评。各轴已知权重至少 60 分。价值按 80 分加来源分，可行性按 90 分加 SOP 分。人工评估后 AI 占 40%，人工占 60%，双轴均达到 60 分为双高。'],
     ['资料等级','需求五项齐全并关联有效活动为 A，至少三项为 B，其余有效需求为 C。仅排除空白和同一来源的重复记录。'],
