@@ -56,6 +56,9 @@ export function renderRecords(state) {
     return [it.profile.name, it.profile.department, it.profile.role, it.profile.employeeNo, it.id, it.section, it.batch].join(' ').toLowerCase().includes(q);
   });
 
+  const analysisQuery = new URLSearchParams({
+    q, status: ({draft:'草稿',submitted:'已提交'})[status] || ''
+  });
   const exports = [
     ['xlsx','Excel 工作簿'], ['summary', '调研汇总'], ['activities', '活动明细'], ['requirements', 'AI 需求'], ['aiScenarios', '在用 AI 场景'], ['json', '完整 JSON']
   ].map(([format, label]) => {
@@ -131,7 +134,10 @@ export function renderRecords(state) {
       ${pageHeader({
         eyebrow: 'RECORDS · 本地持久化',
         title: '调研记录',
-        right: `<div class="row-actions"><button type="button" class="btn btn--ghost btn--sm" disabled aria-disabled="true">分析筛选结果</button><button type="button" class="btn btn--ghost btn--sm" disabled aria-disabled="true">基础数据</button></div>`,
+        right: `<div class="row-actions">
+          <a class="btn btn--ghost btn--sm" href="/analysis.html?${esc(analysisQuery)}#analysis">分析筛选结果</a>
+          <a class="btn btn--ghost btn--sm" href="/analysis.html#settings">基础数据</a>
+        </div>`,
         desc: '所有草稿与已提交调研都保存在服务端 SQLite；可继续填写、导出交付物、复制为新调研或删除。'
       })}
       <div class="stat-grid stat-grid--3">

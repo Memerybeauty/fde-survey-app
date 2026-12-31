@@ -111,9 +111,15 @@ try {
   assert.equal(await page.locator('.stepper .step').count(), 6);
   await page.locator('.topbar [data-action="go-records"]').click();
   await page.locator('.records-card').waitFor();
-  const disabledRecordActions = page.locator('.page-head__right .row-actions button:disabled');
-  assert.equal(await disabledRecordActions.count(), 2);
-  assert.deepEqual(await disabledRecordActions.allTextContents(), ['分析筛选结果', '基础数据']);
+  const recordActions = page.locator('.page-head__right .row-actions a');
+  assert.deepEqual(await recordActions.allTextContents(), ['分析筛选结果', '基础数据']);
+  await page.locator('[data-action="records-status"][data-status="draft"]').click();
+  await page.locator('#recordsSearch').fill('A & B');
+  const scoped=new URL(await recordActions.first().getAttribute('href'),origin);
+  assert.equal(scoped.searchParams.get('q'),'a & b');
+  assert.equal(scoped.searchParams.get('status'),'草稿');
+  await page.locator('#recordsSearch').fill('');
+  await page.locator('[data-action="records-status"][data-status="all"]').click();
   await page.locator('.brand').click();
   await page.locator('.pipeline').waitFor();
   const cookie = await login(origin);
@@ -394,10 +400,12 @@ try {
     await page.locator('.pipeline').waitFor();
     console.log('完成模板', i + 1);
   }
-  await page.goto(origin + '/analysis.html#settings');
+  await page.goto(origin + '/#/records');
+  await recordActions.last().click();
   await page.getByRole('button', { name: '取消' }).click();
   await page.locator('.records-card').waitFor();
-  await page.goto(origin + '/analysis.html#analysis');
+  await page.locator('[data-action="records-status"][data-status="submitted"]').click();
+  await recordActions.first().click();
   const passwordInput = page.locator('.admin-dialog input');
   await passwordInput.fill('incorrect');
   await passwordInput.press('Enter');
