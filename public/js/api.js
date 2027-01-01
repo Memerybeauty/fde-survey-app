@@ -25,7 +25,9 @@ async function request(path, options = {}) {
   const ct = res.headers.get('content-type') || '';
   let data = null;
   if (ct.includes('application/json')) {
-    try { data = await res.json(); } catch { data = null; }
+    try { data = await res.json(); } catch {
+      if (res.ok) throw new ApiError('服务返回的数据格式异常，请重试', res.status, 'INVALID_JSON');
+    }
   } else {
     try { data = await res.text(); } catch { /* ignore */ }
   }
@@ -39,6 +41,7 @@ async function request(path, options = {}) {
 export const api = {
   get: (path, opts) => request(path, { ...opts, method: 'GET' }),
   post: (path, body, opts) => request(path, { ...opts, method: 'POST', body: body ?? {} }),
+  put: (path, body, opts) => request(path, { ...opts, method: 'PUT', body: body ?? {} }),
   patch: (path, body, opts) => request(path, { ...opts, method: 'PATCH', body: body ?? {} }),
   del: (path, opts) => request(path, { ...opts, method: 'DELETE' })
 };

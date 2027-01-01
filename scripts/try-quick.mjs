@@ -73,10 +73,10 @@ try {
       .first()
       .click();
   const type = async (k, v) => page.locator('[data-key="s.' + k + '"]').fill(v);
-  const check = async () => {
+  const check = async (expectedErrors = []) => {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     assert.ok(overflow <= 1, 'horizontal overflow ' + overflow);
-    assert.deepEqual(errors, []);
+    assert.deepEqual(errors, expectedErrors);
   };
   const snap = async (name) => {
     if (process.env.SHOTS) await page.screenshot({ path: join(tmpdir(), 'fde-' + name + '.png') });
@@ -85,6 +85,8 @@ try {
   await page.locator('#startSurveyBtn').waitFor();
   await page.locator('.pipeline').waitFor();
   assert.equal(await page.locator('.home__kicker,.home__desc,.home__meta,.home__foot').count(),0);
+  assert.equal(await page.locator('.pipeline__item').count(), 6);
+  assert.equal(await page.locator('.release-version').innerText(), 'FDE · v' + ctx.service.version);
   await snap('home');
   const help = page.locator('[data-action="open-logic"]');
   assert.equal((await help.innerText()).trim(), '填写说明');
@@ -108,6 +110,10 @@ try {
   assert.equal(await page.locator('.stepper .step').count(), 6);
   await page.locator('.topbar [data-action="go-records"]').click();
   await page.locator('.records-card').waitFor();
+  await page.locator('#recordsSearch').fill('no-match-release-check');
+  await page.locator('[data-action="clear-records"]').click();
+  assert.equal(await page.locator('#recordsSearch').inputValue(), '');
+  await snap('records-dark');
   const disabledRecordActions = page.locator('.page-head__right .row-actions button:disabled');
   assert.equal(await disabledRecordActions.count(), 2);
   assert.deepEqual(await disabledRecordActions.allTextContents(), ['分析筛选结果', '基础数据']);
@@ -621,6 +627,40 @@ try {
   await page.getByText('退出体验',{exact:true}).click();
   await page.locator('#loadSampleBtn').waitFor();
   assert.equal(ctx.db.prepare('SELECT count(*) n FROM surveys').get().n,beforeTrial);
+  for (const width of [360, 768, 1440]) {
+    await page.setViewportSize({width, height: 900});
+    for (const mode of ['dark', 'light']) {
+      if (await page.locator('html').getAttribute('data-theme') !== mode) await page.locator('.theme-btn').click();
+      await check();
+      await snap('home-' + width + '-' + mode);
+    }
+  }
+  await page.locator('#startSurveyBtn').click();
+  const nameField = page.locator('[data-bind="profile.name"]');
+  await nameField.waitFor();
+  const draftUrl = '**/api/surveys/*/draft';
+  await page.route(draftUrl, route => route.abort(), { times: 1 });
+  await nameField.fill('断网重试');
+  await page.locator('#saveStatus.is-error').waitFor();
+  await page.locator('#saveStatus').press('Enter');
+  await page.locator('#saveStatus.is-saved').waitFor();
+  const id = page.url().split('/').at(-2);
+  const endpoint = origin + '/api/surveys/' + id;
+  const latest = await (await page.request.get(endpoint)).json();
+  assert.equal(latest.profile.name, '断网重试');
+  const other = await page.request.patch(endpoint + '/draft', { data: {
+    survey: { step: 1 }, revision: latest.form.revision, acts: {}, reqs: {}
+  }});
+  assert.equal(other.status(), 200);
+  await nameField.fill('冲突后保留');
+  await page.locator('#saveStatus.is-error').filter({hasText:'版本冲突'}).waitFor();
+  const conflict = page.waitForResponse(r => r.url() === endpoint + '/draft' && r.status() === 409);
+  await page.locator('[data-action="go-records"]').click();
+  await conflict;
+  assert.equal(await nameField.inputValue(), '冲突后保留');
+  assert.equal((await (await page.request.get(endpoint)).json()).profile.name, '断网重试');
+  await check(['409 ' + endpoint + '/draft', '409 ' + endpoint + '/draft']);
+  console.log('主题与屏幕适配、断网重试、并发冲突保护通过');
   console.log('顾问运维室副主任示例载入、汇总及退出隔离检查通过');
   console.log('六阶段、六岗、在用 AI 场景、统一记录、看板、评估、设置及旧地址检查通过');
 } finally {

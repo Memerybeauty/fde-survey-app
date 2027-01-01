@@ -1,6 +1,6 @@
 {
   "name": "fde-survey-app",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "description": "九典 AI 业务调研（FDE 版）V3：六阶段岗位调研、预计工时、AI 需求、在用 AI 场景、V3 基础数据与分析导出",
   "type": "module",
@@ -9,6 +9,7 @@
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
     "test": "node --test tests/*.test.js",
+    "test:concurrency": "node scripts/check-survey-concurrency.mjs",
     "test:all": "npm test && npm run test:browser",
     "build:roles": "node scripts/build-roles.mjs",
     "init:data": "node scripts/init-data.mjs",

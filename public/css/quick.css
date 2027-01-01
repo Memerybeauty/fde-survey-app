@@ -178,13 +178,6 @@
 .quick tr:hover td {
   background: var(--row-hover);
 }
-body:has(main.quick) #toastHost:not(:empty) {
-  padding: 12px;
-  background: var(--panel-2);
-  border: 1px solid var(--line-3);
-  border-radius: 10px;
-  color: var(--text);
-}
 @media (min-width: 1100px) {
   .quick .workTable article {
     display: grid;
@@ -527,3 +520,11 @@ body:has(.kg-expanded){overflow:hidden}
 .centre .kg-evidence p{color:var(--text-2);margin:8px 0;font-size:13px}
 .kg-evidence b{color:var(--text)}
 @container(max-width:650px){.kg-evidence{grid-template-columns:1fr}}
+
+.quick .dictionary-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(320px,100%),1fr)); gap: 16px; margin-top: 16px; }
+.quick .dictionary-grid label { display: grid; gap: 8px; font-weight: 600; }
+.quick .dictionary-grid textarea { min-height: 100px; font-weight: 400; line-height: 1.65; }
+.quick .stats > div { background: linear-gradient(135deg,var(--panel),var(--panel-2)); border-top: 3px solid var(--blue); }
+.quick .stats strong { font-variant-numeric: tabular-nums; color: var(--blue-soft); }
+.quick .board-title { padding-left: 12px; border-left: 4px solid var(--blue); margin: 28px 0 16px; }
+.quick [aria-busy="true"] { cursor: progress; opacity: .7; }

@@ -1,4 +1,5 @@
 // Create a consistent SQLite snapshot while the service may still be running.
+import '../server/load-env.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

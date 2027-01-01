@@ -17,7 +17,8 @@
 | 层 | 位置 | 职责 |
 | --- | --- | --- |
 | 页面入口 | `public/*.html` | 调研、分析、案例详情与旧地址兼容 |
-| 前端状态 | `public/js/app.js`、`quick.js` | 路由、自动保存、表单和交互状态 |
+| 前端状态 | `public/js/app.js`、`quick.js` | 路由、表单和交互状态 |
+| 草稿队列 | `public/js/draft-queue.js` | 合并输入、串行写入、传递版本号，失败时保留未保存编辑 |
 | 前端规则 | `public/js/model.js`、`calc.js` | 与后端一致的工时、初筛、完整度、阶段规则和预设描述句转换 |
 | 可视化 | `analysis-charts.js`、`centre.js` | 四象限、需求池、机会挖掘和报告界面 |
 | 分析 Skill | `server/skills/`、`server/services/insight-model.js` | 整体需求分析、应用机会挖掘的指导文档、输出约束与校验 |

@@ -11,9 +11,9 @@ import { renderRecords } from './views/records.js';
 import {
   renderSurvey, renderOverlays, profileCardHtml
 } from './views/survey.js';
-import { STEPS, stepIndex, topbar } from './views/partials.js';
+import { STEPS, stepIndex, topbar, saveStatusHtml } from './views/partials.js';
 
-const EMPTY_PENDING = () => ({ survey: null, acts: {}, reqs: {} });
+import { createDraftQueue } from './draft-queue.js';
 
 const state = {
   meta: null,
@@ -40,9 +40,6 @@ const state = {
   }
 };
 
-let pending = EMPTY_PENDING();
-let saveTimer = null;
-let flushing = null;
 let saveErrorNotified = false;
 let routeToken = 0;
 let actionBusy = false;
@@ -94,10 +91,6 @@ function initTheme() {
 
 /* ============================== save queue ============================== */
 
-function hasPending() {
-  return !!pending.survey || Object.keys(pending.acts).length > 0 || Object.keys(pending.reqs).length > 0;
-}
-
 function isEditable() {
   return !!(state.survey && state.survey.status !== 'submitted');
 }
@@ -105,111 +98,38 @@ function isEditable() {
 function updateSaveStatusDom() {
   const el = document.getElementById('saveStatus');
   if (!el) return;
-  const st = state.saveState;
-  el.className = 'save-status ' + (st === 'saving' ? 'is-saving' : st === 'error' ? 'is-error' : 'is-saved');
-  const text = st === 'saving' ? '保存中…' : st === 'error' ? '保存失败 · 点击重试' : state.saveAt ? `已自动保存 · ${state.saveAt}` : '已自动保存';
-  el.innerHTML = `<i class="save-dot"></i><span>${esc(text)}</span>`;
+  el.outerHTML = saveStatusHtml(state.saveState, state.saveAt);
 }
 
-function setSaveState(st, atIso) {
-  state.saveState = st;
-  if (st === 'saved') state.saveAt = timeHM(atIso || new Date().toISOString());
-  updateSaveStatusDom();
-}
-
-function scheduleFlush(ms = 650) {
-  if (saveTimer) clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => { saveTimer = null; flushSaves().catch(() => {}); }, ms);
-}
-
-function queueSurveySave(patch) {
-  if (!isEditable()) return;
-  pending.survey = { ...(pending.survey || {}), ...patch };
-  setSaveState('saving');
-  scheduleFlush();
-}
-
-function queueActivitySave(aid, patch) {
-  if (!isEditable()) return;
-  pending.acts[aid] = { ...(pending.acts[aid] || {}), ...patch };
-  setSaveState('saving');
-  scheduleFlush();
-}
-
-function queueReqSave(rid, patch) {
-  if (!isEditable()) return;
-  pending.reqs[rid] = { ...(pending.reqs[rid] || {}), ...patch };
-  setSaveState('saving');
-  scheduleFlush();
-}
-
-async function flushSaves(opts = {}) {
-  if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
-  // An in-flight snapshot has already been removed from pending.
-  if (flushing) {
-    await flushing;
-    if (state.saveState === 'error') return;
-    return flushSaves(opts);
+const saves = createDraftQueue({
+  current: () => state.survey,
+  patch: (id, batch, options) => api.patch(`/api/surveys/${id}/draft`, batch, options),
+  onSaving() {
+    if (state.saveState === 'saving') return;
+    state.saveState = 'saving';
+    updateSaveStatusDom();
+  },
+  onSaved(response) {
+    state.survey = response;
+    state.saveState = 'saved';
+    state.saveAt = timeHM(response.updatedAt);
+    saveErrorNotified = false;
+    updateSaveStatusDom();
+    fields.saved();
+    const foot = $('#reqFoot');
+    if (foot) foot.textContent = `共 ${response.metrics.requirementCount} 条 AI 需求 · 三件事已写齐 ${response.metrics.completeRequirementCount} 条`;
+    ensureSelectedActivity();
+  },
+  onError(error) {
+    state.saveState = error.status === 409 ? 'conflict' : 'error';
+    updateSaveStatusDom();
+    if (saveErrorNotified) return;
+    saveErrorNotified = true;
+    const action = error.status === 409 ? '请复制未保存的内容，再刷新核对最新记录' : '请点击保存状态重试';
+    toast(`自动保存失败：${error.message}。${action}`, 'error', 6000);
   }
-  if (!hasPending()) return;
-  if (!state.survey) { pending = EMPTY_PENDING(); return; }
-  const snap = pending;
-  pending = EMPTY_PENDING();
-  const sid = state.survey.id;
-
-  flushing = (async () => {
-    setSaveState('saving');
-    try {
-      const resp=await api.patch(`/api/surveys/${sid}/draft`, {...snap,revision:state.survey.form.revision},opts);
-      if(state.survey?.id!==sid) return;
-      state.survey.form.revision=resp.form.revision;
-      if(pending.survey?.form) pending.survey.form.revision=resp.form.revision;
-      if (resp && !hasPending()) {
-        state.survey = resp;
-        fields.saved();
-        const foot = $('#reqFoot');
-        if (foot) foot.textContent = `共 ${resp.metrics.requirementCount} 条 AI 需求 · 三件事已写齐 ${resp.metrics.completeRequirementCount} 条`;
-        ensureSelectedActivity();
-      }
-      if (!hasPending()) {
-        state.saveState = 'saved';
-        state.saveAt = timeHM(state.survey?.updatedAt || new Date().toISOString());
-        saveErrorNotified = false;
-      } else {
-        state.saveState = 'saving';
-        scheduleFlush(300);
-      }
-    } catch (err) {
-      // Restore unsent snapshot underneath any newer edits.
-      if (snap.survey) pending.survey = { ...snap.survey, ...(pending.survey || {}) };
-      for (const [aid, p] of Object.entries(snap.acts)) pending.acts[aid] = { ...p, ...(pending.acts[aid] || {}) };
-      for (const [rid, p] of Object.entries(snap.reqs)) pending.reqs[rid] = { ...p, ...(pending.reqs[rid] || {}) };
-      if (err instanceof ApiError && err.code === 'ALREADY_SUBMITTED') {
-        pending = EMPTY_PENDING();
-        try {
-          const fresh = await api.get(`/api/surveys/${sid}`);
-          state.survey = fresh;
-          state.saveState = 'saved';
-          state.saveAt = timeHM(fresh.updatedAt);
-          render();
-          toast('该调研已提交，已切换为只读', 'warn');
-        } catch { /* ignore */ }
-      } else {
-        state.saveState = 'error';
-        updateSaveStatusDom();
-        if (!saveErrorNotified) {
-          saveErrorNotified = true;
-          toast(`自动保存失败：${err.message || '网络异常'}，点击右上角状态重试`, 'error', 4200);
-        }
-      }
-    } finally {
-      flushing = null;
-      updateSaveStatusDom();
-    }
-  })();
-  await flushing;
-  if (hasPending() && state.saveState !== 'error') return flushSaves(opts);
-}
+});
+const { queueSurveySave, queueActivitySave, queueReqSave, flushSaves, hasPending } = saves;
 
 /* ============================== helpers ============================== */
 
@@ -225,6 +145,7 @@ function setSurvey(s) {
   }
   state.survey = s;
   state.surveyId = s.id;
+  saveErrorNotified = false;
   state.saveState = 'saved';
   state.saveAt = timeHM(s.updatedAt);
   ensureSelectedActivity();
@@ -307,6 +228,12 @@ function render() {
     html = renderHome(state);
   }
   app.innerHTML = html + `<div id="overlayHost">${renderOverlays(state)}</div>`;
+  const active = app.querySelector('.step[aria-current="step"]');
+  const strip = active?.closest('.stepper');
+  if (strip && strip.scrollWidth > strip.clientWidth) {
+    strip.scrollLeft = active.getBoundingClientRect().left - strip.getBoundingClientRect().left
+      + (active.offsetWidth - strip.clientWidth) / 2;
+  }
   fields.mount();
   sizeTextareas();
   document.body.classList.toggle('modal-open', !!state.ui.modal);
@@ -346,11 +273,11 @@ async function handleRoute() {
   const token = ++routeToken;
   if (state.survey?.demo && r.id !== state.survey.id) {
     // Discard trial edits even when the session expired during an autosave.
-    if (flushing) await flushing;
+    if (saves.active) await saves.active;
     if (token !== routeToken) return;
-    clearTimeout(saveTimer);
-    pending = EMPTY_PENDING();
-  } else if (state.survey && r.id !== state.survey.id && (flushing || hasPending())) {
+    saves.discard();
+    document.querySelectorAll('#toastHost .toast--success').forEach(el => el.remove());
+  } else if (state.survey && r.id !== state.survey.id && (saves.active || hasPending())) {
     await flushSaves();
     if (token !== routeToken) return;
     if (hasPending()) {
@@ -515,7 +442,8 @@ async function loadSample(btn) {
     const s = await api.post('/api/surveys/sample', {});
     setSurvey(s);
     navigate(`survey/${s.id}/s01`);
-    toast('示例体验 · 可自由试填，不生成正式记录，不参与统计或评分', 'success', 3200);
+    const label = s.sampleSource === 'submission' ? '调研示例' : '内置示例';
+    toast(`${label} · 可自由试填，不生成正式记录，不参与统计或评分`, 'success', 3200);
   } catch (e) {
     toast(`载入示例失败：${e.message}`, 'error', 3200);
     if (btn) { btn.disabled = false; btn.innerHTML = original; }
@@ -547,7 +475,8 @@ async function goStep(target) {
       }
     }
   }
-  await flushSaves().catch(() => {});
+  await flushSaves();
+  if (hasPending()) return;
   if (state.step === target && !parseRoute().activityId) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
   state.step = target;
   state.ui.modal = null;
@@ -576,9 +505,9 @@ async function nextStep(from) {
     (missing || document.getElementById('survey-extra'))?.scrollIntoView({block:'center'});
     return;
   }
+  await flushSaves();
   const s = state.survey;
-  if (!s) return;
-  await flushSaves().catch(() => {});
+  if (!s || hasPending()) return;
   if (from === 's01') {
     const labels = { employeeNo: '工号', name: '姓名', department: '部门', role: '岗位' };
     const missing = ['employeeNo', 'name', 'department', 'role'].filter(k => !(s.profile[k] || '').trim());
@@ -1225,10 +1154,14 @@ const actionHandlers = {
   'close-modal': () => closeModal(),
   'close-modal-backdrop': (el, e) => { if (e.target === el) closeModal(); },
   'retry-save': async () => {
+    if (state.saveState === 'conflict') {
+      toast('其他窗口已修改或提交调研。请先复制未保存的内容，再刷新核对最新记录。', 'warn', 6000);
+      return;
+    }
     if (state.saveState !== 'error') return;
     saveErrorNotified = false;
     await flushSaves();
-    toast(state.saveState === 'error' ? '仍然保存失败，请检查服务是否可用' : '已重新保存成功', state.saveState === 'error' ? 'error' : 'success', 2200);
+    if (state.saveState === 'saved') toast('已重新保存成功', 'success', 2200);
   },
   'start-survey': (el) => guard(() => createSurvey(el), '新建调研'),
   'new-survey': (el) => guard(() => createSurvey(el), '新建调研'),
@@ -1278,6 +1211,12 @@ const actionHandlers = {
   'duplicate-survey': (el) => guard(() => duplicateSurvey(el.dataset.id), '复制调研'),
   'delete-survey': (el) => guard(() => deleteSurvey(el.dataset.id), '删除调研'),
   'open-export': (el) => { state.ui.modal = { type: 'export', surveyId: el.dataset.id }; renderOverlaysOnly(); },
+  'clear-records': () => {
+    state.ui.recordsQuery = '';
+    state.ui.recordsStatus = 'all';
+    render();
+    $('#recordsSearch')?.focus();
+  },
   'records-status': (el) => { state.ui.recordsStatus = el.dataset.status; render(); },
   'reload-app': () => location.reload()
 };
@@ -1340,12 +1279,12 @@ document.addEventListener('keydown', e => {
 
 window.addEventListener('hashchange', () => { handleRoute(); });
 window.addEventListener('beforeunload', event => {
-  if (flushing || hasPending()) {
+  if (saves.active || hasPending()) {
     event.preventDefault();
     event.returnValue = true;
   }
   // Avoid racing the ordinary save path with independent activity-only requests.
-  if (!flushing && hasPending() && state.survey) flushSaves({keepalive:true}).catch(()=>{});
+  if (!saves.active && hasPending() && state.survey) flushSaves({keepalive:true}).catch(()=>{});
 });
 
 /* ============================== boot ============================== */

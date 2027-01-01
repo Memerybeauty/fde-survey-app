@@ -58,6 +58,27 @@ function cleanRefCase(rc) {
   return out.t ? out : null;
 }
 
+function prepareDemoSubmission(submission) {
+  const { profile, form } = submission;
+  if (submission.status !== 'submitted' || !form?.integrated || !form.workItems?.length)
+    throw conflict('指定示例缺少已提交的工作事项，请检查示例数据');
+  const aliases = [
+    [profile.employeeNo, 'DEMO001'], [profile.name, '示例填写人'], [profile.supervisor, '负责人']
+  ].filter(([value]) => value?.trim().length >= 2);
+  // Replace repeated identity values in descriptions as well as the structured profile.
+  const sample = JSON.parse(JSON.stringify(submission, (key, value) => {
+    if (typeof value !== 'string' || /^(id|.*Id)$/.test(key)) return value;
+    for (const [original, alias] of aliases) value = value.replaceAll(original, alias);
+    return value;
+  }));
+  Object.assign(sample.profile, { employeeNo: 'DEMO001', name: '示例填写人', supervisor: '' });
+  sample.step = 1;
+  sample.form.generatedActivitySignature = JSON.stringify(sample.form.workItems.map(
+    ({ id, title, description, sourceQuote }) => [id, title, description || '', sourceQuote || '']
+  ));
+  return sample;
+}
+
 export class SurveyService {
   constructor(db, { rolesData, sampleData, rosterData, matcher }) {
     this.db = db;
@@ -230,8 +251,20 @@ export class SurveyService {
     return this.aggregate(id);
   }
 
-  createSample() {
+  // Only the designated submission can be used. A revision keeps its last submitted snapshot.
+  sampleSnapshot(id) {
+    if (!id) return null;
+    const row = this.db.prepare('SELECT snapshot_json FROM surveys WHERE id = ?').get(id);
+    return row?.snapshot_json ? JSON.parse(row.snapshot_json) : null;
+  }
+
+  createSample(submission) {
     if (!this.isTrial) throw conflict('示例只能在体验模式载入');
+    if (submission) {
+      const sample = prepareDemoSubmission(submission);
+      return atomic(this.db, () => this.copySurvey(sample));
+    }
+    // Offline installations without the designated record still have a usable tutorial.
     const sample = structuredClone(this.sample);
     sample.step = 1;
     sample.positioning = '';
@@ -420,7 +453,13 @@ export class SurveyService {
     });
     if(src.form?.integrated){
       const f=structuredClone(src.form);
-      f.activities.forEach(a=>a.id=actIdMap.get(a.id));
+      f.activities.forEach(a => {
+        a.id = actIdMap.get(a.id);
+        a.surveyId = nid;
+      });
+      for (const scenario of f.aiScenarios || []) {
+        if (scenario.linkedActivityId) scenario.linkedActivityId = actIdMap.get(scenario.linkedActivityId) || '';
+      }
       Object.assign(f,{revision:0,status:'草稿',signed:false,times:[0,0,0,0,0,0]});
       saveFields(this,nid,f);
     }

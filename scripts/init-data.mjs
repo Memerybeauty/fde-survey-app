@@ -1,4 +1,5 @@
 // Reuse startup DDL and runtime data loading, without starting HTTP or seeding surveys.
+import '../server/load-env.js';
 import assert from 'node:assert/strict';
 import { createApp } from '../server/app.js';
 import { THRESHOLDS } from '../server/services/calc.js';
@@ -33,7 +34,7 @@ try {
   }
   assert.equal(db.prepare('PRAGMA quick_check').get().quick_check, 'ok');
   assert.equal(db.prepare('PRAGMA foreign_key_check').all().length, 0, '存在无效外键');
-  const counts = db.prepare(`SELECT (SELECT count(*) FROM quick_surveys) AS quickSurveys, (SELECT count(*) FROM surveys) AS surveys,
+  const counts = db.prepare(`SELECT (SELECT count(*) FROM surveys) AS surveys,
     (SELECT count(*) FROM activities) AS activities, (SELECT count(*) FROM requirements) AS requirements`).get();
   console.log('基础数据检查通过', {
     部门: m.departments.length, 岗位: m.roles.length, 职责: m.roles.flatMap(r => r.duties).length,

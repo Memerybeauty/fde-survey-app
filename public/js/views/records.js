@@ -41,7 +41,7 @@ export function renderRecords(state) {
     <section class="screen screen--records">
       ${topbar({ variant: 'records' })}
       <div class="page page--wide">
-        ${pageHeader({ eyebrow: 'RECORDS · 本地持久化', title: '调研记录', desc: '所有草稿与已提交调研都保存在服务端 SQLite。' })}
+        ${pageHeader({ eyebrow: 'RECORDS', title: '调研记录', desc: '正在获取草稿和已提交的调研。' })}
         <div class="card pad loading-block">${state.error ? `<span class="c-red">加载失败：${esc(state.error)}</span><button class="btn btn--ghost btn--sm" data-action="go-records">重试</button>` : '<span class="spinner"></span>正在加载调研记录…'}</div>
       </div>
     </section>`;
@@ -69,9 +69,9 @@ export function renderRecords(state) {
         ${icons.search(15)}
         <input type="search" id="recordsSearch" placeholder="搜索姓名 / 部门 / 科室 / 批次 / 岗位 / 工号" value="${esc(ui.recordsQuery || '')}" aria-label="搜索调研记录">
       </div>
-      <div class="tabs" role="tablist" aria-label="状态筛选">
+      <div class="tabs" role="group" aria-label="状态筛选">
         ${[['all', '全部', r?.overall?.surveys || 0], ['draft', '草稿', overall.drafts], ['submitted', '已提交', overall.submitted]].map(([k, label, n]) => `
-          <button class="tab ${status === k ? 'is-active' : ''}" data-action="records-status" data-status="${k}">${label} <span class="tab__n">${n}</span></button>
+          <button class="tab ${status === k ? 'is-active' : ''}" aria-pressed="${status === k}" data-action="records-status" data-status="${k}">${label} <span class="tab__n">${n}</span></button>
         `).join('')}
       </div>
     </div>`;
@@ -129,10 +129,10 @@ export function renderRecords(state) {
     ${topbar({ variant: 'records' })}
     <div class="page page--wide">
       ${pageHeader({
-        eyebrow: 'RECORDS · 本地持久化',
+        eyebrow: 'RECORDS',
         title: '调研记录',
         right: `<div class="row-actions"><button type="button" class="btn btn--ghost btn--sm" disabled aria-disabled="true">分析筛选结果</button><button type="button" class="btn btn--ghost btn--sm" disabled aria-disabled="true">基础数据</button></div>`,
-        desc: '所有草稿与已提交调研都保存在服务端 SQLite；可继续填写、导出交付物、复制为新调研或删除。'
+        desc: '继续填写草稿，查看已提交的调研，或按筛选结果批量导出。'
       })}
       <div class="stat-grid stat-grid--3">
         <div class="stat"><span class="stat__label">全部记录</span><div class="stat__val"><b>${overall.surveys}</b><small>份</small></div></div>
@@ -159,7 +159,7 @@ export function renderRecords(state) {
           icon: 'search',
           title: r && r.items.length ? '没有符合条件的记录' : '还没有调研记录',
           desc: r && r.items.length ? '换个关键词，或切换状态筛选看看。' : '从首页开始一份新的岗位调研，或先载入示例看看效果。',
-          action: `<button class="btn btn--primary" data-action="new-survey">${icons.plus(15)}<span>新建调研</span></button>`
+          action: r.items.length ? `<button class="btn btn--primary" data-action="clear-records">清除筛选</button>` : `<button class="btn btn--primary" data-action="new-survey">${icons.plus(15)}<span>新建调研</span></button>`
         })}
       </div>
     </div>

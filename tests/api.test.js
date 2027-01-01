@@ -82,6 +82,7 @@ test('基础接口：health / meta / SPA 回退 / 404', async () => {
 
   const meta = await api('GET', '/meta');
   assert.equal(meta.status, 200);
+  assert.equal(meta.json.version, health.json.version);
   assert.equal(meta.json.roles.length, 10);
   assert.ok(meta.json.departments.includes('系统运维部'));
   assert.ok(Array.isArray(meta.json.aiTools) && meta.json.aiTools.length > 0);

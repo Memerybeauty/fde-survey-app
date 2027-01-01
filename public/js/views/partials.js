@@ -2,12 +2,12 @@ import { icons } from '../icons.js';
 import { esc } from '../ui.js';
 
 export const STEPS = [
-  { key: 's01', num: '01', label: '基础信息', en: 'PROFILE', desc: '谁、在哪个部门、有什么工具', output: '→ 画像 meta' },
-  { key: 's02', num: '02', label: '工作事项', en: 'WORK', desc: '填写日常工作，由 AI 拆工作事项并生成业务活动', output: '→ 工作事项与业务活动' },
-  { key: 's03', num: '03', label: '业务矩阵', en: 'MATRIX', desc: '纳入实际活动并填写预计耗时', output: '→ 盘点表 acts' },
-  { key: 's04', num: '04', label: 'AI 需求', en: 'REQ', desc: '问题 · 输入 · 输出三件事，由 AI 生成草案', output: '→ 需求卡片 reqs' },
-  { key: 's05', num: '05', label: '在用 AI', en: 'ADOPTED', desc: '盘点已使用 AI 场景、SOP、智能体与 Skill', output: '→ 在用场景 adopted' },
-  { key: 's06', num: '06', label: '汇总提交', en: 'SUBMIT', desc: '查看岗位、业务活动、AI 需求与在用场景，提交并导出', output: '→ 交付包' }
+  { key: 's01', num: '01', label: '基础信息', desc: '确认岗位、部门和常用 AI 工具' },
+  { key: 's02', num: '02', label: '工作事项', desc: '描述日常工作，核对 AI 拆分的事项' },
+  { key: 's03', num: '03', label: '业务矩阵', desc: '选择实际参与的活动，估算工时' },
+  { key: 's04', num: '04', label: 'AI 需求', desc: '说明问题、可用材料和预期成果' },
+  { key: 's05', num: '05', label: '在用 AI', desc: '记录已在使用的 AI 场景和方法' },
+  { key: 's06', num: '06', label: '汇总提交', desc: '核对调研内容，提交并导出结果' }
 ];
 
 export function stepIndex(key) {
@@ -22,11 +22,14 @@ export function brand() {
 }
 
 export function saveStatusHtml(saveState = 'idle', saveAt = null) {
-  const cls = saveState === 'saving' ? 'is-saving' : saveState === 'error' ? 'is-error' : 'is-saved';
-  let text = saveState === 'saving' ? '保存中…' : saveState === 'error' ? '保存失败 · 点击重试' : saveAt ? `已自动保存 · ${saveAt}` : '已自动保存';
-  return `<span class="save-status ${cls}" id="saveStatus" data-action="retry-save" role="status" aria-live="polite" title="改动会自动保存到服务端">
+  const failed = ['error', 'conflict'].includes(saveState);
+  const cls = failed ? 'is-error' : saveState === 'saving' ? 'is-saving' : 'is-saved';
+  const text = saveState === 'conflict' ? '版本冲突 · 查看处理方法'
+    : saveState === 'error' ? '保存失败 · 点击重试'
+    : saveState === 'saving' ? '保存中…' : saveAt ? `已自动保存 · ${saveAt}` : '已自动保存';
+  return `<button type="button" class="save-status ${cls}" id="saveStatus" data-action="retry-save" aria-live="polite" ${failed ? '' : 'disabled'}>
     <i class="save-dot"></i><span>${esc(text)}</span>
-  </span>`;
+  </button>`;
 }
 
 export function themeToggleHtml() {
@@ -61,7 +64,6 @@ export function topbar({ variant = 'home', survey = null, step = 's01', saveStat
     actions = `
       <button class="btn btn--pill btn--ghost" data-action="open-logic">${icons.info(14)}<span>填写说明</span></button>
       <button class="btn btn--pill btn--ghost" data-action="go-records">${icons.doc(14)}<span>调研记录</span></button>
-      <button class="btn btn--pill btn--surface" data-action="load-sample">${icons.spark(14)}<span>载入示例</span></button>
       ${themeToggleHtml()}`;
   } else if (variant === 'survey') {
     actions = `
@@ -80,6 +82,7 @@ export function topbar({ variant = 'home', survey = null, step = 's01', saveStat
     ${brand()}
     ${center ? `<div class="topbar__center">${center}</div>` : '<div class="topbar__spacer"></div>'}
     <div class="topbar__actions">${actions}</div>
+    ${variant === 'survey' ? `<div class="step-position" aria-hidden="true" style="width:${100 * (stepIndex(step) + 1) / STEPS.length}%"></div>` : ''}
   </header>`;
 }
 
@@ -112,13 +115,16 @@ export function emptyState({ icon = 'doc', title, desc = '', action = '' }) {
 
 export function logicModalBody(guide, step) {
   const [intro, ...sections] = guide.trim().split(/^## /m);
+  // Keep the current step visible above the fold on small screens.
+  const active = step ? sections.findIndex(section => section.startsWith(step.slice(1))) : 0;
+  if (active > 0) sections.unshift(...sections.splice(active, 1));
   return `<div class="logic">
     <div class="logic__core"><span class="logic__tag">六阶段 · 目标 20 分钟</span>
       <p>${esc(intro.split('\n').slice(1).join('').trim())}</p>
     </div>
-    ${sections.map(section => {
+    ${sections.map((section, index) => {
       const [title, ...lines] = section.trim().split('\n');
-      const open = step ? title.startsWith(step.slice(1)) : title.startsWith('开始前');
+      const open = index === 0;
       return `<details class="logic__sec" ${open ? 'open' : ''}>
         <summary>${esc(title)}</summary>
         ${lines.filter(Boolean).map(line => '<p>'+esc(line).replace(/^\*\*(.+?)\*\*/, '<b>$1</b>')+'</p>').join('')}

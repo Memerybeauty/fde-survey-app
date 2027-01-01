@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { analyze } from '../server/services/analysis.js';
+import { buildAiScenariosCsv, buildAnalysisCsv } from '../server/services/export.js';
+import { adoptedAnalysis, adoptedSummary } from '../public/js/analysis-charts.js';
 import { createApp } from '../server/app.js';
 import {
   aiScenarioIssues,
@@ -143,4 +146,34 @@ test('API 保存在用 AI 场景，缺失时阻止提交，完整后可从 Markd
     await new Promise((resolve) => server.close(resolve));
     ctx.close();
   }
+});
+
+test('单份、批量和分析导出区分无、未采集和有但尚未填写明细', () => {
+  for (const use of ['无', '', '有']) {
+    const form = { id: 's1', aiScenarioUse: use, aiScenarios: [] };
+    const agg = { id: form.id, form, profile: {} };
+    const report = analyze([form]);
+    const [headers, row] = report.在用AI场景;
+    assert.equal(row.length, headers.length);
+    assert.deepEqual(row.slice(1), [use, ...Array(9).fill('')]);
+    assert.equal(buildAiScenariosCsv(agg).split('\r\n')[1], row.slice(1).join(','));
+    assert.equal(buildAnalysisCsv([agg], 'aiScenarios').split('\r\n')[1].split(',').slice(7).join(','), row.slice(1).join(','));
+    const html = adoptedAnalysis(report);
+    assert.match(html, use === '有' ? /尚未填写场景明细/ : use === '无' ? /均选择无/ : /尚无已确认/);
+  }
+});
+
+test('旧版字段不入库，保留关联信息，分析统计按实际列取值', (t) => {
+  const ctx = createApp({ dbPath: ':memory:' });
+  t.after(() => ctx.close());
+  const { id } = ctx.service.createSurvey({ integrated: true, role: '法务' });
+  const form = ctx.service.aggregate(id).form;
+  const scenario = { ...validScenario(), linkedActivityId: 'a1', isSkill: '是', embeddedInSystem: '是' };
+  form.aiScenarioUse = '有';
+  form.aiScenarios = [{ ...scenario, agentMode: '旧工作方式', hardwareDetails: '旧组成' }];
+  ctx.service.updateSurvey(id, { form });
+  const { payload } = ctx.db.prepare('SELECT payload FROM survey_details WHERE survey=?').get(id);
+  assert.deepEqual(JSON.parse(payload).aiScenarios, [scenario]);
+  const summary = adoptedSummary(analyze([ctx.service.aggregate(id).form]));
+  assert.deepEqual([summary.agentCount, summary.skillCount, summary.hardwareCount, summary.embeddedCount], [0, 1, 0, 1]);
 });

@@ -35,6 +35,7 @@ curl -fsS http://127.0.0.1:8787/api/ready
 | `PORT` | `8787` | 监听端口 |
 | `HOST` | `127.0.0.1` | 仅本机访问保持默认；共享前配置认证和网络边界 |
 | `FDE_DB_PATH` | `data/fde-survey.sqlite` | 正式数据库路径，需纳入备份 |
+| `FDE_SAMPLE_SURVEY_ID` | 留空 | 使用指定调研最近一次提交的快照作为示例。未指定或没有快照时使用内置示例。仅在受控环境设置，填写人身份会替换，业务描述、部门和岗位仍可见，每次重新提交前请复核内容。 |
 | `FDE_BACKUP_DIR` | `backups` | SQLite 在线备份输出目录 |
 | `DEEPSEEK_API_KEY` | 空 | 敏感凭据，只在服务端 `.env` 或进程环境设置 |
 
@@ -108,12 +109,15 @@ npm run backup:db
 npm ci
 npm test
 npm run test:browser
+npm run test:concurrency
 npm run release:pack
 ```
 
-`release/fde-survey-app-2.0.0.tgz` 是本地源码发布包，`release/SHA256SUMS` 记录 SHA-256。`private: true` 表示不会也不应直接执行 `npm publish`。
+`release/fde-survey-app-2.1.0.tgz` 是本地源码发布包，`release/SHA256SUMS` 记录 SHA-256。`private: true` 表示不会也不应直接执行 `npm publish`。
 
-校验发布包：
+本包包含内部人员名单预设，仅限受控环境。服务、初始化与备份工具共享项目根目录的 `.env`，显式进程变量优先。升级前请先确认数据库绝对路径。开发用 `reset:db` 不加载该文件，禁止在正式环境执行。
+
+在项目根目录执行以下命令校验发布包。
 
 ```bash
 cd release

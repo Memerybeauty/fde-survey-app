@@ -1,3 +1,5 @@
+import { scenarioTextFields } from '../../public/js/ai-scenarios.js';
+
 const md = (value) => String(value ?? '').replace(/\|/g, '\\|').replace(/\r?\n/g, '<br>');
 const cell = (value) => {
   let output = String(value ?? '');
@@ -180,26 +182,19 @@ export function buildRequirementsCsv(agg) {
   return csv([headers, ...rows]);
 }
 
-function aiScenariosTable(agg) {
-  const items = agg.form?.aiScenarioUse === '有' ? agg.form?.aiScenarios || [] : [];
+export const scenarioHeaders = ['是否有在用场景', '场景序号', '场景名称', '使用状态', '场景内容', '是否有 SOP', '是否智能体', '是否 Skill', '是否软硬件结合', '是否嵌入业务系统'];
+
+export function scenarioTable(form = {}) {
+  const use = form.aiScenarioUse || '';
+  const items = use === '有' && Array.isArray(form.aiScenarios) ? form.aiScenarios : [];
   const rows = items.length
-    ? items.map((item, index) => [
-      '有',
-      index + 1,
-      item.name,
-      item.status,
-      item.content,
-      item.hasSop,
-      item.isAgent,
-      item.isSkill,
-      item.hardwareSoftware,
-      item.embeddedInSystem
-    ])
-    : [['', '', '', '', '', '', '', '', '', '']];
-  return {
-    headers: ['是否有在用场景', '场景序号', '场景名称', '使用状态', '场景内容', '是否有 SOP', '是否智能体', '是否 Skill', '是否软硬件结合', '是否嵌入业务系统'],
-    rows
-  };
+    ? items.map((item, index) => [use, index + 1, ...scenarioTextFields.map((key) => item[key] ?? '')])
+    : [[use, ...Array(scenarioHeaders.length - 1).fill('')]];
+  return { headers: scenarioHeaders, rows, count: items.length };
+}
+
+function aiScenariosTable(agg) {
+  return scenarioTable(agg.form);
 }
 
 export function buildAiScenariosCsv(agg) {

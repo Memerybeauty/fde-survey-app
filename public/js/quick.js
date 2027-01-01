@@ -3,22 +3,13 @@ import { selectPool, dashboard } from './analysis-charts.js';
 import { brand, themeToggleHtml, pageHeader } from './views/partials.js';
 import { api } from './api.js';
 import { icons as I } from './icons.js';
-import { esc as e } from './ui.js';
+import { esc as e, toast } from './ui.js';
 
 const $ = (id) => document.getElementById(id),
   root = $('app'),
   url = '/api/quick/';
 const get = (path) => api.get(url + path);
-async function put(path, data) {
-  const r = await fetch(url + path, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data)
-  });
-  const body = await r.json();
-  if (!r.ok) throw Error(body.error?.message || '保存失败');
-  return body;
-}
+const put = (path, data) => api.put(url + path, data);
 let page = 'analysis',
   c,
   records = [],
@@ -61,11 +52,7 @@ const fmt = (n) => Number(n.toFixed(1)).toLocaleString('zh-CN');
 const stats = (arr) =>
   `<div class="stats">${arr.map(([k, v, unit = '']) => `<div><small>${k}</small><strong>${e(v)} <small>${unit}</small></strong></div>`).join('')}</div>`;
 
-function notify(msg) {
-  $('toastHost').textContent = msg;
-  clearTimeout(notify.t);
-  notify.t = setTimeout(() => ($('toastHost').textContent = ''), 4300);
-}
+const notify = (message, type = 'info') => toast(message, type, 3600);
 const title = (title, desc, actions = '') =>
   pageHeader({ title, desc, right: '<div class="row">' + actions + '</div>' });
 
@@ -235,13 +222,13 @@ function settings() {
     ) +
     section(
       '选项字典',
-      ['aiTools','models','usage','departments']
+      '<div class="dictionary-grid">' + ['aiTools','models','usage','departments']
         .map(
           (key, i) =>
             `<label>${['AI 工具','模型','AI 使用频率','部门'][i]}<textarea data-dict="${key}">${e(c[key].join('、'))}</textarea></label>`
         )
-        .join(''),
-      '使用顿号分隔。'
+        .join('') + '</div>',
+      '同一组的多个选项用顿号「、」分隔。'
     ) +
     section('部门与岗位', `<div id="departmentTree">${departmentTree()}</div>`,
       '展开部门勾选岗位。同一岗位可关联多个部门，勾选「所有部门通用」会取消该岗位的单独关联。'
@@ -294,7 +281,7 @@ async function load(next) {
   render();
   scrollTo(0, 0);
   if(next==='analysis'&&info.available&&(info.pending||info.job.running))
-    run('score',token).catch(err=>notify(err.message));
+    run('score',token).catch(err=>notify(err.message, 'error'));
 }
 root.addEventListener('input', (ev) => {
   const t = ev.target,
@@ -361,7 +348,7 @@ async function action(el) {
   if(name==='strategy'){
    if(!info.available||info.job.running||info.pending||!info.samples||scope!==params().toString())return notify('请核对筛选、DeepSeek 配置及评分进度');
    if(confirm('将当前范围的业务需求、机会建议和评估摘要交给 DeepSeek 进行去重与报告分析，可能产生费用。继续？'))
-    run('strategy').catch(err=>notify(err.message));
+    run('strategy').catch(err=>notify(err.message, 'error'));
    return;
   }
   if(['panel','axis','metric','decision','kind','recommend','phase','sort'].includes(name)){
@@ -376,7 +363,7 @@ async function action(el) {
   if(name==='mine'){
     if(info.job.running||params().toString()!==scope)return notify('请等待分析完成并应用筛选');
     if(confirm('将剩余 '+(info.total-info.analyzed)+' 项活动的工作事项、工作描述、交付物、需求描述和预计耗时发送至 DeepSeek，并生成应用机会建议与二次筛选。自由文本可能含业务信息，会产生调用费用。确认开始？'))
-      {el.disabled=true;run('mine').catch(err=>{el.disabled=false;notify(err.message)});}
+      {el.disabled=true;run('mine').catch(err=>{el.disabled=false;notify(err.message, 'error')});}
     return;
   }
   if(['decide','batch','pilot'].includes(name)){
@@ -406,8 +393,8 @@ async function action(el) {
     info=result.info;report=result.report;state.ids=null;render();
     const next=anchor&&root.querySelector('[data-entry="'+anchor.dataset.entry+'"]');
     scrollTo(0,next?scrollY+next.getBoundingClientRect().top-offset:top);
-    notify('已保存');
-    if(info.pending&&info.available)run('score',token).catch(err=>notify(err.message));
+    notify('已保存', 'success');
+    if(info.pending&&info.available)run('score',token).catch(err=>notify(err.message, 'error'));
     return;
   }
   if (Object.hasOwn(names, name)) {
@@ -455,7 +442,7 @@ async function action(el) {
     unassigned.clear();
     rememberDuties();
     render();
-    return notify('已保存，新调研将使用更新后的配置');
+    return notify('已保存，新调研将使用更新后的配置', 'success');
   }
   if (name === 'tab') {
     tab = arg;
@@ -481,18 +468,20 @@ root.addEventListener('click', async (ev) => {
     try {
       location.assign('/');
     } catch (err) {
-      notify(err.message);
+      notify(err.message, 'error');
     }
     return;
   }
   const el = ev.target.closest('[data-do]');
   if (!el || busy) return;
   busy = true;
+  el.setAttribute('aria-busy', 'true');
   try {
     await action(el);
   } catch (err) {
-    notify(err.message);
+    notify(err.message, 'error');
   } finally {
+    el.removeAttribute('aria-busy');
     busy = false;
   }
 });
@@ -503,4 +492,7 @@ root.addEventListener('keydown', (ev) => {
 const initialPage = location.hash.slice(1);
 const activePage = Object.hasOwn(names, initialPage) ? initialPage : 'analysis';
 if (activePage !== initialPage) history.replaceState(null, '', '#' + activePage);
-load(activePage).catch((err) => notify(err.message));
+load(activePage).catch(err => {
+  root.innerHTML = `<div class="boot boot--error" role="alert"><b>页面加载失败</b><span>${e(err.message)}</span><button class="btn btn--primary">重新加载</button></div>`;
+  root.querySelector('button').onclick = () => location.reload();
+});

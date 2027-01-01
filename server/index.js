@@ -1,8 +1,5 @@
+import './load-env.js';
 import { createApp } from './app.js';
-
-import { existsSync } from 'node:fs';
-const envFile = new URL('../.env',import.meta.url);
-if (existsSync(envFile)) process.loadEnvFile(envFile);
 
 const PORT = Number(process.env.PORT) || 8787;
 const HOST = process.env.HOST || '127.0.0.1';

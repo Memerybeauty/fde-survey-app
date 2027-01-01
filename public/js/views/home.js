@@ -2,49 +2,42 @@ import { icons } from '../icons.js';
 import { esc } from '../ui.js';
 import { topbar, STEPS } from './partials.js';
 
-export function renderHome(state) {
+export function renderHome({ meta }) {
   return `
   <section class="screen screen--home">
     ${topbar({ variant: 'home' })}
-    <div class="home">
+    <main class="home">
       <div class="home__hero">
         <div class="home__copy">
-          <h1 class="home__title">
-            <span>先讲清岗位怎么干活，</span>
-            <span>再谈<span class="c-green">AI 能帮什么</span>。</span>
-          </h1>
+          <h1 class="home__title">梳理日常工作，<span>发现 AI 机会</span></h1>
           <div class="home__cta">
             <button class="btn btn--primary btn--lg" data-action="start-survey" id="startSurveyBtn">
-              <span>开始填写调研表</span>${icons.chevronRight(15)}
+              开始填写调研表 ${icons.arrowRight(18)}
             </button>
-            <button class="btn btn--ghost btn--lg" data-action="load-sample" id="loadSampleBtn">载入示例看看</button>
+            <button class="btn btn--ghost btn--lg" data-action="load-sample" id="loadSampleBtn">
+              ${icons.spark(17)} 体验示例
+            </button>
           </div>
         </div>
-
-        <aside class="pipeline" aria-label="调研流水线">
+        <aside class="pipeline" aria-label="调研流程">
           <div class="pipeline__head">
-            <span class="pipeline__title">调研流水线</span>
-            <span class="pipeline__en">PIPELINE · 6 STAGES</span>
+            <span class="pipeline__title">填写流程</span>
+            <span class="pipeline__en">共 ${STEPS.length} 步</span>
           </div>
           <ol class="pipeline__list">
-            ${STEPS.map((s, i) => `
+            ${STEPS.map(s => `
               <li class="pipeline__item">
                 <span class="pipeline__num">${s.num}</span>
                 <span class="pipeline__body">
-                  <span class="pipeline__name">${esc(s.label)} <em>${s.en}</em></span>
+                  <span class="pipeline__name">${esc(s.label)}</span>
                   <span class="pipeline__desc">${esc(s.desc)}</span>
                 </span>
-                <span class="pipeline__out">${esc(s.output)}</span>
-              </li>
-              ${i < STEPS.length - 1 ? '<li class="pipeline__line" aria-hidden="true"></li>' : ''}
-            `).join('')}
+              </li>`).join('')}
           </ol>
-          <div class="pipeline__core">
-            <span class="pipeline__core-tag">CORE QUESTION</span>
-            <p>这条任务，值不值得让 AI 来做？</p>
-          </div>
+          <div class="pipeline__note">${icons.doc(16)} 草稿自动保存，可从「调研记录」继续填写</div>
         </aside>
       </div>
-    </div>
+      ${meta?.version ? `<small class="release-version">FDE · v${esc(meta.version)}</small>` : ''}
+    </main>
   </section>`;
 }

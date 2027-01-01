@@ -26,6 +26,7 @@ const allow = [
   'server',
   'tests'
 ];
+let fileCount;
 const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'fde-release-'));
 // mkdtemp 默认是 0700，归档根目录必须可被服务账号进入。
 fs.chmodSync(stage, 0o755);
@@ -33,9 +34,22 @@ try {
   for (const entry of allow) {
     const source = path.join(root, entry);
     if (!fs.existsSync(source)) throw Error(`发布白名单缺少文件：${entry}`);
-    fs.cpSync(source, path.join(stage, entry), { recursive: true });
+    fs.cpSync(source, path.join(stage, entry), {
+      recursive: true,
+      filter(file) {
+        const name = path.basename(file);
+        if (name === '.DS_Store' || name.startsWith('._')) return false;
+        const envFile = /^\.env(?:\..*)?$/i.test(name) && file !== path.join(root, '.env.example');
+        const privateFile = /\.(?:sqlite(?:-wal|-shm|-journal)?|db|log|pem|key)$/i.test(name);
+        if (fs.lstatSync(file).isSymbolicLink() || envFile || privateFile) {
+          throw Error('发布目录包含不应打包的文件：' + path.relative(root, file));
+        }
+        return true;
+      }
+    });
   }
-  const result = spawnSync('tar', ['-czf', archive, '-C', stage, '.'], { encoding: 'utf8' });
+  fileCount = countFiles(stage);
+  const result = spawnSync('tar', ['-czf', archive, '-C', stage, '.'], { encoding: 'utf8', env: { ...process.env, COPYFILE_DISABLE: '1' } });
   if (result.status !== 0) {
     throw Error(result.stderr || result.stdout || `tar failed with status ${result.status}`);
   }
@@ -49,10 +63,6 @@ function countFiles(dir) {
     0
   );
 }
-const fileCount = allow.reduce((count, entry) => {
-  const target = path.join(root, entry);
-  return count + (fs.statSync(target).isDirectory() ? countFiles(target) : 1);
-}, 0);
 const hash = createHash('sha256').update(fs.readFileSync(archive)).digest('hex');
 fs.writeFileSync(path.join(outDir, 'SHA256SUMS'), `${hash}  ${filename}\n`);
 console.log(JSON.stringify({
